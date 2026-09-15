@@ -30,6 +30,7 @@
 - Bila jarak darat gagal dihitung, tamu mengisi km manual; barisnya `distance_source = manual` dan `needs_review = TRUE`.
 - Penulisan ke Apps Script dicoba maksimal 3 kali (aman karena idempoten per `submission_id`).
 - Env var: `APPS_SCRIPT_URL`, `APPS_SCRIPT_SECRET`, `REVALIDATE_SECRET`, `TURNSTILE_SECRET_KEY`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
+- **Direktori kerja proyek Next.js adalah `web/`** (dibuat Task 1, git repo sudah ada di root sebelum Task 1 — jangan `git init` lagi). Semua path pada Task 2-13 (`app/`, `src/`, `tests/`, `e2e/`) relatif terhadap `web/`. Task 14 beroperasi dari **root repo**, bukan `web/`, karena menyentuh `docs/` dan `README.md` tingkat repo.
 
 **Sudah ada, jangan dibangun ulang:**
 - Gateway Apps Script `1KLttMxbZICWIKO10CBU-VXfP_OC7HHCOJvi4VzKvjt6EurvmfSUPpUA-`, kode di `apps-script/`, sudah di-deploy dan terverifikasi. Action: `ping`, `health`, `config`, `rateCard`, `airports`, `geocode`, `route`, `append`.
@@ -86,7 +87,7 @@ Alasan pemisahan: `calc.ts` dan `ratecard.ts` tidak menyentuh jaringan sama seka
 
 ```bash
 cd C:/Project/carbon_calculator
-npx create-next-app@latest web --ts --app --no-tailwind --no-src-dir --import-alias "@/*" --eslint
+npx create-next-app@latest web --ts --app --no-tailwind --no-src-dir --import-alias "@/*" --eslint --disable-git
 cd web
 npm pkg set name="event-carbon-calculator"
 npm i -D tailwindcss @tailwindcss/postcss vitest @vitejs/plugin-react jsdom @testing-library/react
@@ -225,7 +226,6 @@ Expected: typecheck bersih, 1 tes lolos.
 - [ ] **Step 8: Commit**
 
 ```bash
-git init
 git add .
 git commit -m "chore: scaffold Next.js app with CarbonEthics brand tokens"
 ```
@@ -688,7 +688,7 @@ git commit -m "feat: parse rate card into form options"
 **Files:**
 - Create: `src/lib/ratecard-cache.ts`
 - Create: `app/api/revalidate/route.ts`
-- Modify: `apps-script/Code.js` (tambah `installOnEditTrigger()` dan `onEditPing()`)
+- Modify: `../apps-script/Code.js` (tambah `installOnEditTrigger()` dan `onEditPing()`)
 - Test: `tests/ratecard-cache.test.ts`
 
 **Interfaces:**
@@ -784,7 +784,7 @@ export async function POST(req: Request) {
 
 - [ ] **Step 5: Trigger di Apps Script**
 
-Tambahkan ke `apps-script/Code.js`:
+Tambahkan ke `../apps-script/Code.js` (relatif dari `web/`):
 ```js
 /** Jalankan sekali dari editor setelah REVALIDATE_URL dan REVALIDATE_SECRET diisi. */
 function installOnEditTrigger() {
@@ -1353,6 +1353,7 @@ export const hotelSchema = z.object({
 });
 
 export const GUEST_CATEGORIES = ["Undangan / VIP", "Peserta", "Panitia Organisasi"] as const;
+export type GuestCategory = (typeof GUEST_CATEGORIES)[number];
 
 export const submissionSchema = z
   .object({
@@ -2153,19 +2154,19 @@ export function Intro({ event, onStart }: { event: string; onStart: () => void }
 `src/features/calculator/screens/About.tsx`:
 ```tsx
 import { useState } from "react";
-import { GUEST_CATEGORIES } from "@/src/lib/schema";
+import { GUEST_CATEGORIES, type GuestCategory } from "@/src/lib/schema";
 import { ArrowButton } from "../components/ArrowButton";
 import { Field } from "../components/Field";
 import { StickyNav } from "../components/StickyNav";
 
-const LABEL: Record<(typeof GUEST_CATEGORIES)[number], string> = {
+const LABEL: Record<GuestCategory, string> = {
   "Undangan / VIP": "Invited guest / VIP",
   Peserta: "Participant",
   "Panitia Organisasi": "Organizing committee",
 };
 
 interface Props {
-  value: { name: string; email: string; guestCategory: string };
+  value: { name: string; email: string; guestCategory: GuestCategory };
   onChange: (v: Partial<Props["value"]>) => void;
   onNext: () => void;
   onBack: () => void;
@@ -2293,7 +2294,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
         <section className="flex flex-1 flex-col px-5 pt-5">
           {step === "intro" && <Intro event={event} onStart={next} />}
           {step === "about" && (
-            <About value={draft.data} onChange={(v) => dispatch({ type: "setData", data: v as never })} onNext={next} onBack={back} />
+            <About value={draft.data} onChange={(v) => dispatch({ type: "setData", data: v })} onNext={next} onBack={back} />
           )}
           {step === "modes" && (
             <Modes value={draft.modes} onChange={(m) => dispatch({ type: "setModes", modes: m })} onNext={next} onBack={back} />
@@ -2848,7 +2849,7 @@ export function Hotel({ rateCard, value, onChange, onNext, onBack }: Props) {
 
 - [ ] **Step 7: Sambungkan ke Wizard**
 
-Di `src/features/calculator/Wizard.tsx`, ganti komentar `{/* ground, flight, hotel: Task 11 ... */}` dengan:
+Di `src/features/calculator/Wizard.tsx`, cari baris komentar berbunyi persis `{/* ground, flight, hotel: Task 11. review, result: Task 12. */}` dan ganti dengan:
 ```tsx
 {step === "ground" && (
   <Ground rateCard={rateCard} value={draft.data.ground}
