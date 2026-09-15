@@ -1,10 +1,8 @@
-export default function Home() {
-  return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center">
-      <h1 className="text-2xl font-semibold text-navy">Event Carbon Calculator</h1>
-      <p className="text-label">
-        Estimate the carbon footprint of your trip to this event.
-      </p>
-    </main>
-  );
+import { Wizard } from "@/src/features/calculator/Wizard";
+import { getRateCard } from "@/src/lib/ratecard-cache";
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ event?: string }> }) {
+  const { event } = await searchParams;
+  const rateCard = await getRateCard();
+  return <Wizard rateCard={rateCard} event={(event ?? "").slice(0, 60)} />;
 }

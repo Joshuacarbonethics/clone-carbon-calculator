@@ -1,0 +1,108 @@
+import type { Submission } from "@/src/lib/schema";
+
+export type Step = "intro" | "about" | "modes" | "ground" | "flight" | "hotel" | "review" | "result";
+export interface Modes { ground: boolean; flight: boolean; hotel: boolean }
+
+export interface Draft {
+  submissionId: string;
+  modes: Modes;
+  data: Submission;
+}
+
+export interface Result { groundKg: number; flightKg: number; hotelKg: number; totalKg: number }
+
+export interface WizardState {
+  step: Step;
+  returnToReview: boolean;
+  draft: Draft;
+  result: Result | null;
+}
+
+export type WizardAction =
+  | { type: "next" }
+  | { type: "back" }
+  | { type: "goto"; step: Step }
+  | { type: "setModes"; modes: Modes }
+  | { type: "setData"; data: Partial<Submission> }
+  | { type: "done"; result: Result }
+  | { type: "restore"; draft: Draft };
+
+export function stepsFor(m: Modes): Step[] {
+  const s: Step[] = ["intro", "about", "modes"];
+  if (m.ground) s.push("ground");
+  if (m.flight) s.push("flight");
+  if (m.hotel) s.push("hotel");
+  return [...s, "review", "result"];
+}
+
+function newId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function initialState(event: string): WizardState {
+  return {
+    step: "intro",
+    returnToReview: false,
+    result: null,
+    draft: {
+      submissionId: newId(),
+      modes: { ground: false, flight: false, hotel: false },
+      data: { event, name: "", email: "", guestCategory: "Peserta", ground: [], flights: [], hotels: [] },
+    },
+  };
+}
+
+export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
+  const steps = stepsFor(state.draft.modes);
+  const i = steps.indexOf(state.step);
+  switch (action.type) {
+    case "next":
+      if (state.returnToReview && state.step !== "modes") return { ...state, step: "review", returnToReview: false };
+      return { ...state, step: steps[Math.min(i + 1, steps.length - 1)] };
+    case "back":
+      return { ...state, step: steps[Math.max(i - 1, 0)] };
+    case "goto":
+      return { ...state, step: action.step, returnToReview: state.step === "review" };
+    case "setModes":
+      return {
+        ...state,
+        draft: {
+          ...state.draft,
+          modes: action.modes,
+          data: {
+            ...state.draft.data,
+            ground: action.modes.ground ? state.draft.data.ground : [],
+            flights: action.modes.flight ? state.draft.data.flights : [],
+            hotels: action.modes.hotel ? state.draft.data.hotels : [],
+          },
+        },
+      };
+    case "setData":
+      return { ...state, draft: { ...state.draft, data: { ...state.draft.data, ...action.data } } };
+    case "done":
+      return { ...state, step: "result", result: action.result };
+    case "restore":
+      return { ...state, draft: action.draft };
+  }
+}
+
+const KEY = "ecc-draft-v1";
+
+export function loadDraft(): Draft | null {
+  try {
+    const raw = localStorage.getItem(KEY);
+    return raw ? (JSON.parse(raw) as Draft) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDraft(d: Draft): void {
+  try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* storage diblokir: abaikan */ }
+}
+
+export function clearDraft(): void {
+  try { localStorage.removeItem(KEY); } catch { /* abaikan */ }
+}

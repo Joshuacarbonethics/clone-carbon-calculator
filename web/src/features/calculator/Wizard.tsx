@@ -1,0 +1,49 @@
+"use client";
+
+import { useEffect, useReducer } from "react";
+import type { RateCard } from "@/src/lib/ratecard";
+import { Progress } from "./components/Progress";
+import { About } from "./screens/About";
+import { Intro } from "./screens/Intro";
+import { Modes } from "./screens/Modes";
+import { initialState, loadDraft, saveDraft, stepsFor, wizardReducer } from "./state";
+
+export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string }) {
+  const [state, dispatch] = useReducer(wizardReducer, event, initialState);
+  const { draft, step } = state;
+  const next = () => dispatch({ type: "next" });
+  const back = () => dispatch({ type: "back" });
+
+  useEffect(() => {
+    const saved = loadDraft();
+    if (saved) dispatch({ type: "restore", draft: { ...saved, data: { ...saved.data, event } } });
+  }, [event]);
+
+  useEffect(() => {
+    if (step !== "result") saveDraft(draft);
+  }, [draft, step]);
+
+  useEffect(() => {
+    document.querySelector("h1")?.focus();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [step]);
+
+  return (
+    // Satu kolom, di tengah, lebar maksimal 480px. Tidak ada panel samping.
+    <main className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col px-4 py-4 sm:py-8">
+      <div className="flex min-h-[560px] flex-1 flex-col overflow-hidden rounded-3xl border border-frost-300 bg-[var(--white)] shadow-[0_2px_4px_rgba(15,57,89,.12)]">
+        <Progress steps={stepsFor(draft.modes)} step={step} />
+        <section className="flex flex-1 flex-col px-5 pt-5">
+          {step === "intro" && <Intro event={event} onStart={next} />}
+          {step === "about" && (
+            <About value={draft.data} onChange={(v) => dispatch({ type: "setData", data: v })} onNext={next} onBack={back} />
+          )}
+          {step === "modes" && (
+            <Modes value={draft.modes} onChange={(m) => dispatch({ type: "setModes", modes: m })} onNext={next} onBack={back} />
+          )}
+          {/* ground, flight, hotel: Task 11. review, result: Task 12. */}
+        </section>
+      </div>
+    </main>
+  );
+}
