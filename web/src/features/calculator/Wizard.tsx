@@ -9,15 +9,23 @@ import { Modes } from "./screens/Modes";
 import { initialState, loadDraft, saveDraft, stepsFor, wizardReducer } from "./state";
 
 export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string }) {
-  const [state, dispatch] = useReducer(wizardReducer, event, initialState);
+  // Draft tersimpan dipulihkan secara sinkron di initializer (bukan di useEffect terpisah).
+  // `loadDraft()` aman dipanggil saat SSR (localStorage tidak ada di server -> tertangkap
+  // oleh try/catch-nya, hasilnya null). Kalau restore dilakukan lewat efek terpisah yang
+  // berjalan setelah efek saveDraft (mount-nya sama), saveDraft sempat menulis draft kosong
+  // memakai closure lama SEBELUM restore diterapkan -- di React Strict Mode (aktif secara
+  // default di App Router saat `next dev`) ini nyata menimpa draft tersimpan dengan draft
+  // kosong secara permanen setiap kali halaman dimuat ulang (diverifikasi dengan Playwright:
+  // reload menghapus nama/email yang sudah diisi di `next dev`, tapi aman di `next build`
+  // + `next start`). Inisialisasi sinkron menghindari race ini sama sekali.
+  const [state, dispatch] = useReducer(wizardReducer, event, (ev) => {
+    const base = initialState(ev);
+    const saved = loadDraft();
+    return saved ? { ...base, draft: { ...saved, data: { ...saved.data, event: ev } } } : base;
+  });
   const { draft, step } = state;
   const next = () => dispatch({ type: "next" });
   const back = () => dispatch({ type: "back" });
-
-  useEffect(() => {
-    const saved = loadDraft();
-    if (saved) dispatch({ type: "restore", draft: { ...saved, data: { ...saved.data, event } } });
-  }, [event]);
 
   useEffect(() => {
     if (step !== "result") saveDraft(draft);
