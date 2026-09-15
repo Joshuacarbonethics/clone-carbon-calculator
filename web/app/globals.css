@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+:root{
+  --navy:#0A3E6D; --ink:#2A2728; --label:#564E50; --muted:#949494;
+  --line:#E0E0E0; --white:#FDFDFD;
+  --frost-25:#f3fbfd; --frost-50:#e9f6fe; --frost-200:#EAF6FD; --frost-300:#D9F1F8;
+  --frost-400:#BCDEED; --frost-700:#6E8FA6;
+  --sand-100:#FDF8E5; --sand-400:#E6D29E; --sand-500:#CDB582; --sand-800:#806D48;
+  --turquoise-500:#5EB7A9; --coral-100:#FDEAEC; --coral-500:#BC787A; --coral-700:#825050;
+  --radius:0.625rem;
+  --font-sans: var(--font-public-sans), system-ui, -apple-system, sans-serif;
+}
+@theme inline{
+  --breakpoint-lg: 64.0625rem;
+  --color-navy:var(--navy); --color-ink:var(--ink); --color-label:var(--label);
+  --color-muted:var(--muted); --color-line:var(--line);
+  --color-frost-25:var(--frost-25); --color-frost-50:var(--frost-50);
+  --color-frost-200:var(--frost-200); --color-frost-300:var(--frost-300);
+  --color-frost-400:var(--frost-400); --color-frost-700:var(--frost-700);
+  --color-sand-100:var(--sand-100); --color-sand-400:var(--sand-400);
+  --color-sand-500:var(--sand-500); --color-sand-800:var(--sand-800);
+  --color-turquoise-500:var(--turquoise-500);
+  --color-coral-100:var(--coral-100); --color-coral-500:var(--coral-500);
+  --color-coral-700:var(--coral-700);
+  --font-sans:var(--font-sans);
+}
