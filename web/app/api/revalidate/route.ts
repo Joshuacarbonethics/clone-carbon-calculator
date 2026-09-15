@@ -7,9 +7,11 @@ export async function POST(req: Request) {
   if (!process.env.REVALIDATE_SECRET || secret !== process.env.REVALIDATE_SECRET) {
     return NextResponse.json({ ok: false, error: "secret tidak cocok" }, { status: 401 });
   }
-  // Next.js 16: revalidateTag butuh argumen kedua (profil cacheLife). "max" = kedaluwarsa
-  // segera, setara perilaku revalidateTag(tag) satu-argumen di versi Next sebelumnya.
-  revalidateTag(RATE_CARD_TAG, "max");
+  // { expire: 0 } memaksa cache miss keras secara langsung. Profil bernama "max" hanya
+  // menandai entry stale-but-still-served (tetap disajikan sambil refetch di background),
+  // jadi edit sheet baru akan terlihat setelah request berikutnya - bukan yang ini. Lihat
+  // panduan revalidateTag Next.js untuk kasus webhook/route handler yang memicu invalidasi.
+  revalidateTag(RATE_CARD_TAG, { expire: 0 });
   try {
     const rc = await getRateCard();
     return NextResponse.json({ ok: true, groundModes: rc.groundModes.length, hotel: rc.hotel.length });
