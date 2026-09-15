@@ -15,7 +15,7 @@ describe("callGateway", () => {
   });
 
   it("mengirim secret di body dan mengembalikan data", async () => {
-    const spy = vi.fn(async () =>
+    const spy = vi.fn(async (_input: RequestInfo | URL, _init: RequestInit) =>
       new Response(JSON.stringify({ ok: true, data: { rowCount: 0, rows: [] } }), { status: 200 }));
     vi.stubGlobal("fetch", spy);
     const data = await callGateway<{ rowCount: number }>("rateCard");
