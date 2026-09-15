@@ -9,7 +9,9 @@ import { Ground } from "./screens/Ground";
 import { Hotel } from "./screens/Hotel";
 import { Intro } from "./screens/Intro";
 import { Modes } from "./screens/Modes";
-import { initialState, loadDraft, saveDraft, stepsFor, wizardReducer } from "./state";
+import { Result } from "./screens/Result";
+import { Review } from "./screens/Review";
+import { clearDraft, initialState, loadDraft, saveDraft, stepsFor, wizardReducer } from "./state";
 
 export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string }) {
   // Draft tersimpan dipulihkan secara sinkron di initializer (bukan di useEffect terpisah).
@@ -68,7 +70,12 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
             <Hotel rateCard={rateCard} value={draft.data.hotels}
               onChange={(v) => dispatch({ type: "setData", data: { hotels: v } })} onNext={next} onBack={back} />
           )}
-          {/* review, result: Task 12. */}
+          {step === "review" && (
+            <Review draft={draft} onBack={back}
+              onEdit={(s) => dispatch({ type: "goto", step: s })}
+              onDone={(r) => { clearDraft(); dispatch({ type: "done", result: r }); }} />
+          )}
+          {step === "result" && state.result && <Result result={state.result} showFlight={draft.modes.flight} />}
         </section>
       </div>
     </main>
