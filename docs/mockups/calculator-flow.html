@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Event Carbon Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Token diambil dari web_carbonethics/src/app/globals.css */
+  :root{
+    --navy:#0A3E6D; --navy-800:#0c4678; --ink:#2A2728; --label:#564E50; --muted:#949494;
+    --placeholder:#ADAAAA; --line:#E0E0E0; --white:#FDFDFD;
+    --frost-25:#f3fbfd; --frost-50:#e9f6fe; --frost-200:#EAF6FD; --frost-300:#D9F1F8; --frost-400:#BCDEED; --frost-700:#6E8FA6;
+    --sand-100:#FDF8E5; --sand-400:#E6D29E; --sand-500:#CDB582; --sand-800:#806D48;
+    --turq-500:#5EB7A9; --coral-100:#FDEAEC; --coral-500:#BC787A; --coral-700:#825050;
+    --focus:0 0 0 3px rgba(10,62,109,.35);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Public Sans',system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--frost-25);-webkit-font-smoothing:antialiased}
+  a{color:var(--navy)}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  .banner{background:var(--sand-100);border-bottom:1px solid var(--sand-400);color:var(--sand-800);font-size:13px;padding:8px 16px;text-align:center}
+  .topbar{background:var(--navy);color:#fff;padding:14px 24px;display:flex;align-items:center;gap:10px;font-size:15px}
+  .topbar .mark{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#71cdbf,#51afa1)}
+  .topbar .sep{opacity:.5}
+
+  .wrap{max-width:1120px;margin:0 auto;padding:32px 24px 64px;display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:40px;align-items:start}
+  @media (max-width:860px){.wrap{grid-template-columns:1fr;padding:16px 16px 48px;gap:20px}}
+
+  .phone{background:var(--white);border-radius:28px;border:1px solid var(--frost-300);box-shadow:0 2px 4px rgba(15,57,89,.12),0 24px 48px rgba(15,57,89,.08);overflow:hidden}
+  @media (max-width:860px){.phone{border-radius:18px}}
+  .app-head{padding:18px 22px 0}
+  .progress{height:4px;background:var(--frost-200);border-radius:99px;overflow:hidden}
+  .progress i{display:block;height:100%;background:var(--navy);transition:width .3s}
+  .step-label{display:flex;justify-content:space-between;margin:8px 0 0;font-size:12px;color:var(--muted)}
+  .screen{padding:20px 22px 0;min-height:540px;display:flex;flex-direction:column}
+
+  h1{font-size:26px;line-height:1.15;letter-spacing:-.02em;font-weight:600;color:var(--navy);margin:4px 0 10px}
+  h1:focus{outline:none}
+  .lead{font-size:15px;line-height:1.6;color:var(--label);margin:0 0 18px}
+  .fl{display:block;font-size:14px;font-weight:600;color:var(--label);margin:0 0 6px;padding:0}
+  .hint{font-size:13px;color:var(--muted);line-height:1.45;margin:-2px 0 8px}
+  .field{margin:0 0 16px;border:0;padding:0;min-width:0}
+  input[type=text],input[type=email],input[type=number],select{width:100%;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font:inherit;font-size:16px;color:var(--ink);background:#fff}
+  input::placeholder{color:var(--placeholder)}
+  input:focus,select:focus{outline:none;border-color:var(--navy);box-shadow:var(--focus)}
+  button:focus-visible{outline:none;box-shadow:var(--focus)}
+  .num{max-width:120px}
+
+  /* error di field-nya sendiri */
+  .err-msg{display:flex;gap:6px;align-items:flex-start;margin:6px 0 0;font-size:13px;font-weight:600;color:var(--coral-700)}
+  .err-msg::before{content:"!";display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:var(--coral-700);color:#fff;font-size:11px;flex:none;margin-top:1px}
+  .has-err input[type=text],.has-err input[type=email],.has-err input[type=number],.has-err select{border-color:var(--coral-500);background:#fffafa}
+  .has-err > .fl{color:var(--coral-700)}
+
+  .pill{display:inline-block;align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--navy);background:var(--frost-50);border:1px solid var(--frost-300);padding:4px 10px;border-radius:999px;margin-bottom:10px}
+  .need{background:var(--frost-25);border:1px solid var(--frost-300);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+  .need ul{margin:6px 0 0;padding-left:18px;font-size:15px;line-height:1.7}
+  .assume{display:flex;gap:10px;align-items:flex-start;background:var(--frost-50);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;color:var(--label);margin-bottom:14px}
+  .assume b{color:var(--navy)}
+  .privacy{font-size:13px;color:var(--muted);line-height:1.5;margin:0}
+
+  .opt{display:block;margin-bottom:10px;cursor:pointer;position:relative}
+  .opt input{position:absolute;opacity:0;pointer-events:none}
+  .opt-in{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#fff;transition:border-color .15s,background .15s}
+  .opt .ic{width:40px;height:40px;border-radius:10px;background:var(--frost-50);color:var(--navy);display:grid;place-items:center;flex:none}
+  .opt b{display:block;font-size:16px;font-weight:600}
+  .opt small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+  .opt .tick{margin-left:auto;width:22px;height:22px;border-radius:6px;border:1.5px solid var(--frost-400);flex:none;background:#fff}
+  .opt.radio .tick{border-radius:50%}
+  .opt input:checked+.opt-in{border-color:var(--navy);background:var(--frost-25);box-shadow:inset 0 0 0 1px var(--navy)}
+  .opt input:checked+.opt-in .tick{background:var(--navy) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/14px no-repeat;border-color:var(--navy)}
+  .opt.radio input:checked+.opt-in .tick{background:var(--navy);box-shadow:inset 0 0 0 5px #fff}
+  .opt input:focus-visible+.opt-in{box-shadow:var(--focus)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{position:relative}
+  .chip input{position:absolute;opacity:0;pointer-events:none}
+  .chip span{display:inline-flex;align-items:center;min-height:42px;padding:0 16px;border:1px solid var(--line);border-radius:999px;font-size:15px;background:#fff;cursor:pointer;transition:all .15s}
+  .chip input:checked+span{background:var(--navy);border-color:var(--navy);color:#fff}
+  .chip input:focus-visible+span{box-shadow:var(--focus)}
+  .chip input:disabled+span{opacity:.45;cursor:not-allowed;text-decoration:line-through}
+
+  .card{border:1px solid var(--frost-300);border-radius:16px;padding:16px;margin-bottom:14px;background:#fff}
+  .card-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .card h2{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--frost-700);margin:0}
+  .row{display:flex;gap:12px}.row .field{flex:1}.row .num{max-width:none}
+
+  .link-btn{background:none;border:0;padding:6px 0;font:inherit;font-size:14px;font-weight:600;color:var(--navy);cursor:pointer;text-decoration:underline;text-underline-offset:3px;border-radius:4px}
+  .add-btn{width:100%;min-height:48px;border:1.5px dashed var(--frost-400);background:var(--frost-25);color:var(--navy);border-radius:14px;font:inherit;font-weight:600;cursor:pointer;margin-bottom:4px}
+  .add-btn:hover{background:var(--frost-50)}
+  .btn-sec{height:46px;padding:0 16px;border-radius:999px;border:1px solid var(--navy);background:#fff;color:var(--navy);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+  .btn-sec[disabled]{opacity:.6;cursor:progress}
+
+  .search{display:flex;gap:8px}
+  .cands{margin:8px 0 0;padding:0;border:1px solid var(--frost-300);border-radius:12px;overflow:hidden}
+  .cands-h{margin:0;padding:10px 14px;font-size:13px;font-weight:600;color:var(--label);background:var(--frost-25)}
+  .cand{display:flex;gap:10px;align-items:flex-start;width:100%;padding:12px 14px;border:0;border-top:1px solid var(--frost-200);background:#fff;font:inherit;font-size:14px;line-height:1.4;text-align:left;cursor:pointer}
+  .cand input{accent-color:var(--navy);margin-top:2px}
+  .cand.none{color:var(--navy);font-weight:600}
+  .chosen{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--frost-50);border-radius:12px;padding:8px 12px;font-size:14px}
+  .dist{font-size:13px;color:var(--frost-700);margin:-6px 0 14px}
+
+  /* nav: tombol tidak full width, menempel di bawah */
+  .nav{position:sticky;bottom:0;margin-top:auto;display:flex;gap:8px;align-items:center;justify-content:flex-end;
+       padding:14px 0 18px;background:linear-gradient(to top,var(--white) 72%,rgba(253,253,253,0));}
+  .nav.has-back{justify-content:space-between}
+  .back{background:none;border:0;font:inherit;font-weight:600;color:var(--label);padding:12px 8px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;border-radius:6px}
+
+  .arrow-btn{flex:0 0 auto;min-width:150px;display:inline-flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px 12px 20px;border-radius:17px;border:1px solid var(--navy);color:#fff;font:inherit;font-size:16px;font-weight:600;cursor:pointer;
+    background-color:transparent;background-image:linear-gradient(to left,var(--navy) 50%,transparent 50%);background-size:250% 100%;background-position:92% 0;background-repeat:no-repeat;transition:background-position .3s ease,color .3s}
+  .arrow-btn:hover{background-position:8% 0;color:var(--navy)}
+  .arrow-btn .circ{width:28px;height:28px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none;transition:background .3s}
+  .arrow-btn svg{stroke:var(--navy);transition:stroke .3s}
+  .arrow-btn:hover .circ{background:var(--navy)}
+  .arrow-btn:hover svg{stroke:#fff}
+  .arrow-btn[disabled]{cursor:progress;opacity:.75}
+  .arrow-btn.outline{color:var(--navy);background-image:linear-gradient(to left,#fff 50%,transparent 50%)}
+  .arrow-btn.outline:hover{color:#fff;background-color:var(--navy)}
+
+  .rev{border-top:1px solid var(--frost-200);padding:14px 0}
+  .rev-h{display:flex;justify-content:space-between;align-items:center}
+  .rev h2{font-size:15px;font-weight:600;margin:0}
+  .rev ul{margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.6;color:var(--label)}
+  .turnstile{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px;margin-top:8px;background:#fafafa}
+  .turnstile small{margin-left:auto;color:var(--muted);font-size:11px}
+  .ts-box{width:22px;height:22px;border:2px solid #bbb;border-radius:4px;background:#fff}
+  .errors{background:var(--coral-100);border-left:4px solid var(--coral-700);color:var(--coral-700);border-radius:8px;padding:12px 14px;font-size:14px;margin-bottom:16px}
+  .errors:focus{outline:none;box-shadow:var(--focus)}
+
+  .total{background:var(--navy);color:#fff;border-radius:18px;padding:22px;margin:6px 0 18px}
+  .t-label{margin:0;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.8}
+  .t-num{margin:8px 0 0;font-size:44px;line-height:1;font-weight:600;letter-spacing:-.02em}
+  .t-num span{font-size:18px;font-weight:500;letter-spacing:0}
+  .t-sub{margin:8px 0 0;font-size:14px;opacity:.8}
+  .bars{display:grid;gap:10px;margin-bottom:18px}
+  .bar-row{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;font-size:14px}
+  .bar{height:10px;border-radius:99px;background:var(--frost-200);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px}
+  .c-ground{background:var(--turq-500)} .c-flight{background:var(--navy)} .c-hotel{background:var(--sand-500)}
+  .fact{border:1px solid var(--sand-400);background:var(--sand-100);border-radius:16px;padding:18px;margin-bottom:14px;color:var(--sand-800)}
+  .fact-h{margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+  .fact p{margin:0 0 8px;font-size:14px;line-height:1.55}
+  .fact p:last-child{margin-bottom:0}
+  .cta{border:1px solid var(--frost-300);background:var(--frost-25);border-radius:16px;padding:18px;margin-bottom:14px}
+  a.arrow-btn{text-decoration:none}
+  .cta h2{margin:0 0 6px;font-size:18px;font-weight:600;color:var(--navy)}
+  .cta p{margin:0 0 14px;font-size:14px;line-height:1.55;color:var(--label)}
+  .badge{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:var(--sand-100);color:var(--sand-800);border:1px solid var(--sand-400);vertical-align:1px}
+  .fine{padding-left:18px;font-size:12.5px;color:var(--muted);line-height:1.6;margin:0 0 4px}
+
+  .notes{position:sticky;top:24px;display:grid;gap:16px}
+  @media (max-width:860px){.notes{position:static}}
+  .note-card{background:#fff;border:1px solid var(--frost-300);border-radius:16px;padding:20px 22px}
+  .eyebrow{margin:0;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--frost-700)}
+  .note-card h2{margin:4px 0 10px;font-size:22px;font-weight:600;letter-spacing:-.01em;color:var(--navy)}
+  .nlist{margin:0;padding-left:18px;font-size:14.5px;line-height:1.65;color:var(--label)}
+  .nlist li{margin-bottom:8px}
+  code{font-size:.88em;background:var(--frost-50);padding:1px 5px;border-radius:4px}
+  .pend{display:inline-block;font-size:11px;font-weight:700;background:var(--sand-100);color:var(--sand-800);border:1px solid var(--sand-400);border-radius:999px;padding:1px 7px;margin-right:4px}
+  .blok{display:inline-block;font-size:11px;font-weight:700;background:var(--coral-100);color:var(--coral-700);border:1px solid var(--coral-500);border-radius:999px;padding:1px 7px;margin-right:4px}
+  .sim{display:flex;gap:8px;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid var(--frost-200);font-size:14px;font-weight:600;color:var(--coral-700);cursor:pointer}
+  .flow ol{margin:8px 0 0;padding-left:20px;font-size:14px;line-height:1.9}
+  .flow li.cur{font-weight:700;color:var(--navy)}
+  .flow li.off{color:var(--placeholder)}
+</style>
+</head>
+<body>
+
+<div class="banner">MOCKUP: gambaran alur, bukan desain final. Angka memakai rate card 2026-09-15 dengan jarak darat palsu.</div>
+<header class="topbar"><span class="mark" aria-hidden="true"></span><strong>CarbonEthics</strong><span class="sep">·</span><span>Event Carbon Calculator</span></header>
+
+<div class="wrap">
+  <main class="phone" id="app"></main>
+  <aside class="notes" id="notes"></aside>
+</div>
+
+<script>
+/* ============ RATE CARD 2026-09-15 (kg CO2e per unit = kolom J) ============ */
+const FUELS = {
+  car: [
+    {id:'Petrol',      label:'Petrol',      kg:0.162,  geo:'United Kingdom', row:'Petrol'},
+    {id:'Diesel',      label:'Diesel',      kg:0.173,  geo:'United Kingdom', row:'Diesel'},
+    {id:'Electricity', label:'Electricity', kg:0.0295, geo:'United Kingdom', row:'Battery Electric Vehicle', proxy:true},
+    {id:'Unknown',     label:'Unknown',     kg:0.166,  geo:'United Kingdom', row:'Unknown'},
+  ],
+  motorcycle: [
+    {id:'Petrol',      label:'Petrol',      kg:0.0791,  geo:'New Zealand', row:'Motorcycle: Average, petrol'},
+    {id:'Electricity', label:'Electricity', kg:0.00565, geo:'New Zealand', row:'Motorcycle: Average, electricity', proxy:true},
+    {id:'Unknown',     label:'Unknown',     kg:0.0791,  geo:'New Zealand', row:'Motorcycle: Average, petrol', fallback:true},
+  ],
+  bus: [
+    {id:'Diesel',      label:'Diesel',      kg:0.145,   geo:'New Zealand', row:'Average Bus'},
+    {id:'Electricity', label:'Electricity', kg:0.0176,  geo:'New Zealand', row:'Electric Bus', proxy:true},
+    {id:'Unknown',     label:'Unknown',     kg:0.145,   geo:'New Zealand', row:'Average Bus', fallback:true},
+  ],
+  minibus: [
+    {id:'NO CHOICE',   label:'NO CHOICE',   kg:0.123,   row:'Mini Bus (Angkot/Jaklingko)'},
+  ],
+};
+const MODES = [
+  {id:'car',        label:'Car',                 unit:'km'},
+  {id:'motorcycle', label:'Motorcycle',          unit:'km'},
+  {id:'bus',        label:'Bus',                 unit:'passenger.km'},
+  {id:'minibus',    label:'Mini Bus (Angkot / Jaklingko)', unit:'passenger.km'},
+];
+const FLIGHT_EF = { SH:{Economy:1.26e-1, Business:1.89e-1}, LH:{Economy:1.17e-1, Business:3.39e-1} };
+const HAUL_KM = 3700;                                   // <= 3700 short-haul, > 3700 long-haul
+const haulOf = km => km <= HAUL_KM ? 'SH' : 'LH';
+const HOTEL = {2:{kg:28.5,geo:'Guangdong Province'}, 3:{kg:43.1,geo:'Jakarta'}, 4:{kg:55.4,geo:'Jakarta'}, 5:{kg:70.4,geo:'Malaysia'}};
+const AIRPORTS = [
+  {code:'CGK', city:'Jakarta',         name:'Soekarno–Hatta',        lat:-6.1256, lon:106.6558},
+  {code:'HLP', city:'Jakarta',         name:'Halim Perdanakusuma',   lat:-6.2666, lon:106.8910},
+  {code:'SUB', city:'Surabaya',        name:'Juanda',                lat:-7.3798, lon:112.7868},
+  {code:'DPS', city:'Denpasar (Bali)', name:'I Gusti Ngurah Rai',    lat:-8.7482, lon:115.1672},
+  {code:'YIA', city:'Yogyakarta',      name:'Yogyakarta Intl',       lat:-7.9007, lon:110.0573},
+  {code:'KNO', city:'Medan',           name:'Kualanamu',             lat:3.6422,  lon:98.8853},
+  {code:'UPG', city:'Makassar',        name:'Sultan Hasanuddin',     lat:-5.0617, lon:119.5540},
+  {code:'BPN', city:'Balikpapan',      name:'Sultan Aji M. Sulaiman',lat:-1.2683, lon:116.8945},
+  {code:'SIN', city:'Singapore',       name:'Changi',                lat:1.3644,  lon:103.9915},
+  {code:'KUL', city:'Kuala Lumpur',    name:'KLIA',                  lat:2.7456,  lon:101.7099},
+  {code:'AMS', city:'Amsterdam',       name:'Schiphol',              lat:52.3086, lon:4.7639},
+];
+const AP = Object.fromEntries(AIRPORTS.map(a => [a.code, a]));
+const CLASSES = [['Economy','Economy'],['Business','Business']];
+const GRID = 0.8;                       // kg CO2e/kWh, grid Jamali
+const up = n => Math.ceil(n).toLocaleString('en-US');
+function funFacts(kg){                  // rumus dari tab Did You Know
+  const pilihan = [
+    `Battery check! Your footprint is comparable to fully charging a smartphone approximately ${up(kg / 0.0124)} times.`,
+    `That's illuminating! Your footprint could keep a 10-watt LED light glowing continuously for approximately ${up(kg / (0.01 * 24 * GRID))} days.`,
+    `In everyday terms, your footprint is similar to using a laptop for approximately ${up(kg / (0.05 * 8 * GRID))} working days.`,
+    `Here's a cool comparison: your footprint is similar to running an air conditioner for approximately ${up(kg / (0.8 * 8 * GRID))} nights.`,
+  ];
+  return {
+    mangrove: `It would take approximately ${up(kg / 110)} mangrove trees growing for 20 years to potentially sequester an amount comparable to your footprint.`,
+    acak: pilihan[Math.floor(Math.random() * pilihan.length)],
+  };
+}
+const EVENT = (new URLSearchParams(location.search).get('event') || '').slice(0, 60);
+
+/* ============ STATE ============ */
+const place   = () => ({q:'', cands:null, chosen:'', loading:false});
+const newTrip   = () => ({mode:'', fuel:'', from:place(), to:place()});
+const newFlight = () => ({from:'', to:'', stop:'direct', via:'', cls:''});
+const newStay   = () => ({city:'', stars:'', rooms:1, nights:1});
+const S = {
+  step:'intro', about:{name:'', email:'', cat:''},
+  modes:{ground:false, flight:false, hotel:false},
+  ground:[newTrip()], flight:[newFlight()], hotel:[newStay()],
+  errors:{}, saving:false, saveError:false, failSave:false, returnToReview:false,
+};
+const STEP_META = {intro:'Intro', about:'About you', modes:'How did you travel?', ground:'Ground trips', flight:'Flights', hotel:'Hotel stays', review:'Review', result:'Result'};
+function path(){
+  const p = ['intro','about','modes'];
+  if (S.modes.ground) p.push('ground');
+  if (S.modes.flight) p.push('flight');
+  if (S.modes.hotel)  p.push('hotel');
+  return p.concat(['review','result']);
+}
+
+/* ============ HELPERS ============ */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Number(n).toLocaleString('en-US', {maximumFractionDigits:1});
+const plural = (n, one, many) => n === 1 ? one : (many || one + 's');
+const short = s => String(s).split(',')[0];
+const idOf = p => p.replace(/\./g, '-');
+function fakeKm(a, b){ let h = 0; for (const c of a + '|' + b) h = (h * 31 + c.charCodeAt(0)) >>> 0; return Math.round((3 + (h % 420) / 10) * 10) / 10; }
+function gcd(A, B){ const r = Math.PI/180, R = 6371; const dLat = (B.lat-A.lat)*r, dLon = (B.lon-A.lon)*r;
+  const x = Math.sin(dLat/2)**2 + Math.cos(A.lat*r)*Math.cos(B.lat*r)*Math.sin(dLon/2)**2; return R*2*Math.asin(Math.sqrt(x)); }
+const segments = f => f.stop === 'stop' ? [[f.from, f.via], [f.via, f.to]] : [[f.from, f.to]];
+function fakeCands(q){ const b = q.trim(); return [`${b}, Kuningan, Jakarta Selatan`, `${b}, Menteng, Jakarta Pusat`, `${b}, BSD, Tangerang Selatan`]; }
+const err = k => S.errors[k] ? `<p class="err-msg" id="${k}-err">${esc(S.errors[k])}</p>` : '';
+const bad = k => S.errors[k] ? ' has-err' : '';
+const aria = k => S.errors[k] ? `aria-invalid="true" aria-describedby="${k}-err"` : '';
+
+const ICON = {
+  car:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>',
+  plane:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>',
+  bed:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>',
+};
+
+/* ============ KOMPONEN ============ */
+function textField(p, label, type, val, hint = '', extra = ''){
+  const id = idOf(p);
+  return `<div class="field${bad(id)}"><label class="fl" for="${id}">${label}</label>${hint ? `<p class="hint">${hint}</p>` : ''}
+    <input type="${type}" id="${id}" data-bind="${p}" value="${esc(val)}" ${aria(id)} ${extra}>${err(id)}</div>`;
+}
+function numField(p, label, val, hint = ''){
+  const id = idOf(p);
+  return `<div class="field${bad(id)}"><label class="fl" for="${id}">${label}</label>${hint ? `<p class="hint">${hint}</p>` : ''}
+    <input type="number" class="num" id="${id}" data-bind="${p}" value="${val}" min="1" inputmode="numeric" ${aria(id)}>${err(id)}</div>`;
+}
+function chipGroup(legend, p, opts, cur, idp, hint = ''){
+  return `<fieldset class="field${bad(idp)}"><legend class="fl">${legend}</legend>${hint ? `<p class="hint">${hint}</p>` : ''}
+    <div class="chips">${opts.map(([v, l, disabled], k) =>
+      `<label class="chip"><input type="radio" id="${idp}${k}" name="${idp}" data-bind="${p}" value="${esc(v)}" ${String(cur) === String(v) ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span>${esc(l)}</span></label>`).join('')}</div>${err(idp)}</fieldset>`;
+}
+function arrowBtn(label, act, opts = {}){
+  return `<button class="arrow-btn${opts.outline ? ' outline' : ''}" data-act="${act}" ${opts.disabled ? 'disabled' : ''}><span>${label}</span><span class="circ" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span></button>`;
+}
+const nav = (label = 'Continue') => `<div class="nav has-back"><button class="back" data-act="back">Back</button>${arrowBtn(label, 'next')}</div>`;
+const removeBtn = (list, i) => S[list].length > 1 ? `<button class="link-btn" data-act="remove" data-list="${list}" data-i="${i}">Remove</button>` : '';
+
+function placeField(i, end, label){
+  const p = S.ground[i][end], id = `g${i}-${end}`;
+  if (p.chosen) return `<div class="field"><span class="fl">${label}</span><div class="chosen"><span>${esc(p.chosen)}</span><button class="link-btn" data-act="unchoose" data-i="${i}" data-end="${end}">Change</button></div></div>`;
+  return `<div class="field${bad(id)}"><label class="fl" for="${id}">${label}</label>
+    <div class="search"><input type="text" id="${id}" data-bind="ground.${i}.${end}.q" value="${esc(p.q)}" placeholder="Address, building or area" autocomplete="off" ${aria(id)}>
+    <button class="btn-sec" data-act="search" data-i="${i}" data-end="${end}" ${p.loading ? 'disabled' : ''}>${p.loading ? 'Searching…' : 'Search'}</button></div>
+    ${p.cands ? `<fieldset class="cands"><legend class="sr">Choose the matching place</legend><p class="cands-h">Which one did you mean?</p>
+      ${p.cands.map(c => `<label class="cand"><input type="radio" name="${id}-c" data-bind="ground.${i}.${end}.chosen" value="${esc(c)}"><span>${esc(c)}</span></label>`).join('')}
+      <button class="cand none" data-act="none" data-i="${i}" data-end="${end}">None of these, search again</button></fieldset>` : ''}${err(id)}</div>`;
+}
+function tripCard(t, i){
+  const fuels = t.mode ? FUELS[t.mode] : [];
+  return `<div class="card"><div class="card-h"><h2>Trip ${i + 1}</h2>${removeBtn('ground', i)}</div>
+    ${chipGroup('How did you travel?', `ground.${i}.mode`, MODES.map(x => [x.id, x.label]), t.mode, `g${i}m`)}
+    ${t.mode && fuels.length > 1 ? chipGroup('Fuel', `ground.${i}.fuel`, fuels.map(f => [f.id, f.label]), t.fuel, `g${i}f`) : ''}
+    ${placeField(i, 'from', 'From')}
+    ${placeField(i, 'to', 'To')}
+    ${t.from.chosen && t.to.chosen ? `<p class="dist">≈ ${fmt(fakeKm(t.from.chosen, t.to.chosen))} km each way</p>` : ''}
+  </div>`;
+}
+function apSelect(p, label, val, pinFirst){
+  const id = idOf(p);
+  const list = pinFirst ? [AP.CGK, ...AIRPORTS.filter(a => a.code !== 'CGK')] : AIRPORTS;
+  return `<div class="field${bad(id)}"><label class="fl" for="${id}">${label}</label><select id="${id}" data-bind="${p}" ${aria(id)}><option value="">Select airport</option>${list.map(a =>
+    `<option value="${a.code}" ${val === a.code ? 'selected' : ''}>${a.city} (${a.code})</option>`).join('')}</select>${err(id)}</div>`;
+}
+function flightCard(f, i){
+  const ready = f.from && f.to && f.from !== f.to && (f.stop === 'direct' || (f.stop === 'stop' && f.via));
+  const total = ready ? segments(f).reduce((a, [x, y]) => a + gcd(AP[x], AP[y]), 0) : 0;
+  return `<div class="card"><div class="card-h"><h2>Flight ${i + 1}</h2>${removeBtn('flight', i)}</div>
+    ${apSelect(`flight.${i}.from`, 'From', f.from)}
+    ${apSelect(`flight.${i}.to`, 'To', f.to, true)}
+    ${chipGroup('Journey', `flight.${i}.stop`, [['direct', 'Direct'], ['stop', 'With a stop']], f.stop, `f${i}s`)}
+    ${f.stop === 'stop' ? apSelect(`flight.${i}.via`, 'Connecting airport', f.via) : ''}
+    ${ready ? `<p class="dist">≈ ${fmt(total)} km each way</p>` : ''}
+    ${chipGroup('Cabin class', `flight.${i}.cls`, CLASSES, f.cls, `f${i}c`)}</div>`;
+}
+
+/* ============ HITUNGAN ============ */
+function calc(){
+  const items = [];
+  if (S.modes.ground) S.ground.forEach(t => {
+    const m = MODES.find(x => x.id === t.mode), fuel = FUELS[t.mode].find(x => x.id === t.fuel);
+    const km = fakeKm(t.from.chosen, t.to.chosen);
+    items.push({scope:'ground', title:`${m.label} · ${fuel.label}`, sub:`${short(t.from.chosen)} → ${short(t.to.chosen)}`,
+      kg: fuel.kg == null ? null : km * 2 * fuel.kg, missing: fuel.kg == null, geo:fuel.geo, proxy:!!fuel.proxy});
+  });
+  if (S.modes.flight) S.flight.forEach(f => {
+    let kg = 0, km = 0;
+    segments(f).forEach(([a, b]) => { const d = gcd(AP[a], AP[b]); km += d; kg += d * 2 * FLIGHT_EF[haulOf(d)][f.cls]; });
+    items.push({scope:'flight', title:`Flight ${segments(f).map(s => s.join(' → ')).join(', ')}`, sub:`${f.cls} class · ${fmt(km)} km each way`, kg, rf:true});
+  });
+  if (S.modes.hotel) S.hotel.forEach(h => {
+    const ef = HOTEL[h.stars];
+    items.push({scope:'hotel', title:`${h.stars}-star hotel`, sub:h.city, kg:h.rooms * h.nights * ef.kg, geo:ef.geo});
+  });
+  return items;
+}
+
+/* ============ LAYAR ============ */
+const CAT = [['Undangan / VIP', 'Invited guest / VIP'], ['Peserta', 'Participant'], ['Panitia Organisasi', 'Organizing committee']];
+const SCREENS = {
+  intro: () => `
+    ${EVENT ? `<span class="pill">Event: ${esc(EVENT)}</span>` : ''}
+    <h1>What’s the carbon footprint of your trip to this event?</h1>
+    <p class="lead">Tell us how you travelled and where you stayed, and we’ll estimate the emissions. It takes about 3 minutes.</p>
+    <div class="assume"><span aria-hidden="true">↔</span><span><b>We assume round trip travel.</b> Just tell us where you came from, and we’ll count the journey there and back.</span></div>
+    <div class="need"><span class="fl">Have these ready</span><ul><li>Where you travelled from</li><li>Your airports, if you flew</li><li>Your hotel city and number of nights</li></ul></div>
+    <p class="privacy">We use your name and email only to match your answers to your event registration. <a href="#" onclick="return false">Privacy notice</a></p>
+    <div class="nav">${arrowBtn('Start', 'next')}</div>`,
+
+  about: () => `<h1>About you</h1>
+    ${textField('about.name', 'Full name', 'text', S.about.name, '', 'autocomplete="name"')}
+    ${textField('about.email', 'Email address', 'email', S.about.email, 'So we can match your answers to your registration.', 'autocomplete="email" inputmode="email"')}
+    <fieldset class="field${bad('cat')}"><legend class="fl">Guest category</legend>
+      ${CAT.map(([v, l], k) => `<label class="opt radio"><input type="radio" id="cat${k}" name="cat" data-bind="about.cat" value="${esc(v)}" ${S.about.cat === v ? 'checked' : ''}><span class="opt-in"><span><b>${l}</b></span><span class="tick"></span></span></label>`).join('')}
+      ${err('cat')}
+    </fieldset>${nav()}`,
+
+  modes: () => `<h1>How did you travel to this event?</h1>
+    <p class="lead">Select all that apply. We’ll only ask about what you choose.</p>
+    <fieldset class="field${bad('modes')}"><legend class="sr">Ways you travelled</legend>
+      ${[['ground', 'Ground transport', 'Car, motorcycle, bus, minibus', ICON.car], ['flight', 'Flight', 'Including flights with a stop', ICON.plane], ['hotel', 'Hotel stay', 'Nights you stayed for the event', ICON.bed]].map(([k, t, d, ic]) =>
+        `<label class="opt"><input type="checkbox" id="mode-${k}" data-bind="modes.${k}" ${S.modes[k] ? 'checked' : ''}><span class="opt-in"><span class="ic">${ic}</span><span><b>${t}</b><small>${d}</small></span><span class="tick"></span></span></label>`).join('')}
+      ${err('modes')}
+    </fieldset>${nav()}`,
+
+  ground: () => `<h1>Ground trips</h1><p class="lead">Add each trip you made by road.</p>
+    ${S.ground.map(tripCard).join('')}<button class="add-btn" data-act="add" data-list="ground">+ Add another trip</button>${nav()}`,
+
+  flight: () => `<h1>Flights</h1><p class="lead">Add each flight. If you had a stop, we count each part separately.</p>
+    ${S.flight.map(flightCard).join('')}<button class="add-btn" data-act="add" data-list="flight">+ Add another flight</button>${nav()}`,
+
+  hotel: () => `<h1>Hotel stays</h1><p class="lead">Add each hotel where you stayed for this event.</p>
+    ${S.hotel.map((h, i) => `<div class="card"><div class="card-h"><h2>Stay ${i + 1}</h2>${removeBtn('hotel', i)}</div>
+      ${textField(`hotel.${i}.city`, 'City', 'text', h.city)}
+      ${chipGroup('Star rating', `hotel.${i}.stars`, [['2', '2 ★'], ['3', '3 ★'], ['4', '4 ★'], ['5', '5 ★']], h.stars, `h${i}s`)}
+      <div class="row">${numField(`hotel.${i}.rooms`, 'Rooms', h.rooms)}${numField(`hotel.${i}.nights`, 'Nights', h.nights)}</div></div>`).join('')}
+    <button class="add-btn" data-act="add" data-list="hotel">+ Add another stay</button>${nav()}`,
+
+  review: () => {
+    const sec = (step, title, lines) => `<div class="rev"><div class="rev-h"><h2>${title}</h2><button class="link-btn" data-act="goto" data-step="${step}">Change</button></div><ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul></div>`;
+    let h = S.saveError ? `<div class="errors" role="alert" id="err-sum" tabindex="-1"><b>Not saved yet</b><br>We couldn’t save your answers. Nothing was lost. Please try again.</div>` : '';
+    h += `<h1>Check your answers</h1>`;
+    h += sec('about', 'About you', [esc(S.about.name), esc(S.about.email), CAT.find(c => c[0] === S.about.cat)[1]]);
+    if (S.modes.ground) h += sec('ground', 'Ground trips', S.ground.map(t => {
+      const m = MODES.find(x => x.id === t.mode);
+      return `${m.label} · ${t.fuel}: ${esc(short(t.from.chosen))} → ${esc(short(t.to.chosen))}`;
+    }));
+    if (S.modes.flight) h += sec('flight', 'Flights', S.flight.map(f => `${segments(f).map(s => s.join(' → ')).join(', ')} · ${f.cls}`));
+    if (S.modes.hotel) h += sec('hotel', 'Hotel stays', S.hotel.map(x => `${esc(x.city)} · ${x.stars}★ · ${x.rooms} ${plural(x.rooms, 'room')} × ${x.nights} ${plural(x.nights, 'night')}`));
+    h += `<div class="turnstile" aria-hidden="true"><span class="ts-box"></span>Verify you are human<small>Cloudflare Turnstile</small></div>`;
+    h += `<div class="nav has-back"><button class="back" data-act="back">Back</button>${arrowBtn(S.saving ? 'Saving…' : 'Submit', 'submit', {disabled:S.saving})}</div>`;
+    return h;
+  },
+
+  result: () => {
+    const items = calc();
+    const sum = k => items.filter(x => x.scope === k && x.kg != null).reduce((a, b) => a + b.kg, 0);
+    const parts = [['ground', 'Ground', sum('ground')], ['flight', 'Flights', sum('flight')], ['hotel', 'Hotel', sum('hotel')]].filter(([k]) => S.modes[k]);
+    const total = parts.reduce((a, p) => a + p[2], 0), max = Math.max(...parts.map(p => p[2]), 1);
+    return `<h1>Your travel footprint</h1>
+      <div class="total"><p class="t-label">Estimated emissions · round trip</p><p class="t-num">${fmt(total)} <span>kg CO₂e</span></p>
+        <p class="t-sub">${(total / 1000).toLocaleString('en-US', {maximumFractionDigits:2})} tonnes CO₂e</p></div>
+      <div class="bars">${parts.map(([k, l, v]) => `<div class="bar-row"><span>${l}</span><div class="bar"><i class="c-${k}" style="width:${v > 0 ? Math.max(v / max * 100, 2) : 0}%"></i></div><b>${fmt(v)} kg</b></div>`).join('')}</div>
+      ${(() => { const f = funFacts(total); return `<div class="fact"><p class="fact-h">Did you know?</p>
+        <p>${f.mangrove}</p><p>${f.acak}</p></div>`; })()}
+      <div class="cta"><h2>Want to do something about it?</h2>
+        <p>CarbonEthics helps organisations measure, reduce and offset the emissions of their events.</p>
+        <a class="arrow-btn outline" href="https://carbonethics.co" target="_blank" rel="noopener"><span>Learn more</span><span class="circ" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span></a></div>
+      <ul class="fine">
+        ${items.some(x => x.rf) ? '<li>Flight emissions include non-CO₂ effects (radiative forcing).</li>' : ''}
+        ${items.some(x => x.proxy) ? '<li>Electric vehicle factors are not yet adjusted for Indonesia’s electricity grid.</li>' : ''}
+        <li>Factors: UK Government (DESNZ) 2026, NZ Ministry for the Environment 2026, Greenview 2026.</li>
+      </ul>
+      <div class="nav"><button class="back" data-act="restart">Start over</button></div>`;
+  },
+};
+
+/* ============ CATATAN DESAIN ============ */
+const P = '<span class="pend">⏳ riset</span>', B = '<span class="blok">⛔ menunggu ESG</span>';
+const NOTES = {
+  intro:  {t:'Intro', b:[
+    '<b>"We assume round trip travel"</b> masuk di sini, karena pertanyaan one way / return dihapus. Semua jarak otomatis dikali 2.',
+    'Kalau link membawa <code>?event=...</code>, nilainya ikut tersimpan. Coba buka dengan <code>?event=jakarta-summit</code>.',
+    `${P} Label "about 3 minutes". Fun fact ditunda, jadi belum ada di layar hasil.`]},
+  about:  {t:'About you', b:[
+    'Kategori tampil dalam bahasa Inggris, disimpan sebagai <code>Undangan / VIP</code>, <code>Peserta</code>, <code>Panitia Organisasi</code>.',
+    'Tekan Continue dengan form kosong: <b>error muncul tepat di bawah field-nya</b>, tidak lagi sebagai ringkasan di atas.']},
+  modes:  {t:'How did you travel?', b:[
+    'Hanya bagian yang dicentang yang muncul. Lihat daftar Alur di bawah.',
+    'MRT/LRT/KRL ditunda, jadi belum ada di daftar moda. Kereta jarak jauh tetap di luar scope.']},
+  ground: {t:'Ground trips', b:[
+    '<b>Tidak ada lagi pertanyaan jumlah kendaraan atau jumlah orang.</b> Satu submission = satu orang. Rumusnya tinggal <code>km × 2 × EF</code>.',
+    '<code>Don\'t know</code> sudah diganti <code>Unknown</code>.',
+    '<b>Unknown</b> tersedia di semua moda darat. Kalau rate card belum punya barisnya (motor, bus, minibus), faktornya jatuh ke baris <i>petrol</i> atau <i>average</i> moda itu. Baris yang benar-benar dipakai tetap tercatat di sheet submission.',
+'<b>LRT / MRT / KRL masih ditunda</b>, jadi belum ada di daftar moda.',
+    '<b>Mini Bus (Angkot / Jaklingko)</b> sekarang punya faktornya sendiri di rate card (1,23E-04) dan tanpa pilihan bahan bakar, jadi pertanyaan bahan bakarnya tidak muncul.',
+    'Pemetaan pilihan form ke baris rate card <b>ditulis di kode</b>, mengikuti tabel ringkas dari ESG. Rate card 20 kolom tetap jadi sumber angkanya.',
+    'Alamat memakai pola <b>cari lalu pilih</b>. Jarak di mockup ini palsu.']},
+  flight: {t:'Flights', b:[
+    '<b>Default Direct</b>, transit jadi opsional. <b>CGK ditaruh paling atas</b> di dropdown To.',
+    'Kata "great-circle" dihapus. Transit hanya menampilkan <b>total km</b>, walau hitungannya tetap per segmen.',
+    `Haul ditentukan per segmen: <b>≤ ${(3700).toLocaleString('en-US')} km short-haul</b>, di atas itu long-haul. Coba Jakarta → Singapore → Amsterdam: segmen pertama short, kedua long.`,
+    'Kelas kabin Economy / Business. Tanpa opsi Unknown, karena tamu pasti ingat.',
+    'Opsi "My airport isn\'t listed" dan pertanyaan jumlah penumpang sudah dihapus.']},
+  hotel:  {t:'Hotel stays', b:[
+    'Nama hotel dihapus, kota tetap.',
+    'Bintang 2–5 dari rate card. Tanpa opsi Unknown, tamu memilih sendiri.',
+    'Jumlah kamar masih ditanya. Ini satu-satunya pertanyaan jumlah yang tersisa, dan belum dikonfirmasi apakah tetap atau ikut diasumsikan 1.']},
+  review: {t:'Review', b:[
+    `${P} Layar ini perlu atau langsung ke hasil.`,
+    'Turnstile diverifikasi di server sebelum data dikirim ke Apps Script.',
+    'Centang <b>Simulasikan gagal simpan</b> lalu Submit: tamu melihat pesan jujur dan isiannya tetap utuh.']},
+  result: {t:'Result', b:[
+    '<b>"How we calculated this" sudah dihapus.</b> Diganti CTA di bawah angka.',
+    'CTA sementara mengarah ke <code>carbonethics.co</code>, menunggu tujuan final.',
+    '<b>Did you know</b> memakai rumus dari tab di spreadsheet: mangrove selalu tampil, satu dari empat lainnya dipilih acak. Muat ulang layar hasil untuk melihat yang lain.',
+    'Rumus AC di mockup ini sudah <b>diperbaiki ke 0,8 kW</b>. Di spreadsheet masih tertulis 0,08 kW, hasilnya 10x kebanyakan.',
+    'Ditampilkan dalam kg, disimpan dalam tCO2e.',
+    'Semua angka X dibulatkan ke atas, sesuai catatan di sheet.']},
+};
+const NAV_NOTE = [
+  '<b>Tombol tidak lagi full width</b> dan <b>menempel di bawah layar</b> saat halaman digulir.',
+  '<b>Error tampil di field-nya masing-masing</b>, dengan warna dan ikon.',
+];
+
+/* ============ RENDER ============ */
+const app = document.getElementById('app'), notes = document.getElementById('notes');
+function render(opts = {}){
+  const activeId = document.activeElement && document.activeElement.id;
+  const p = path(), idx = p.indexOf(S.step), total = p.length - 2;
+  const showProgress = !['intro', 'result'].includes(S.step);
+  app.innerHTML = `${showProgress ? `<div class="app-head"><div class="progress" aria-hidden="true"><i style="width:${Math.round(idx / total * 100)}%"></i></div>
+      <p class="step-label"><span>Step ${idx} of ${total}</span><span>${STEP_META[S.step]}</span></p></div>` : ''}
+    <section class="screen">${SCREENS[S.step]()}</section>`;
+  renderNotes(p);
+  if (opts.focus) { const el = app.querySelector(opts.focus); if (el) { if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1'); el.focus({preventScroll:true}); } }
+  else if (activeId) { const el = document.getElementById(activeId); if (el) el.focus({preventScroll:true}); }
+}
+function renderNotes(p){
+  const n = NOTES[S.step];
+  notes.innerHTML = `<div class="note-card"><p class="eyebrow">Catatan desain</p><h2>${n.t}</h2>
+      <ul class="nlist">${n.b.concat(S.step === 'intro' || S.step === 'result' ? [] : NAV_NOTE).map(x => `<li>${x}</li>`).join('')}</ul>
+      <label class="sim"><input type="checkbox" id="fail" ${S.failSave ? 'checked' : ''}> Simulasikan gagal simpan</label></div>
+    <div class="note-card flow"><p class="eyebrow">Alur</p><ol>${['intro', 'about', 'modes', 'ground', 'flight', 'hotel', 'review', 'result'].map(s =>
+      `<li class="${s === S.step ? 'cur' : ''} ${p.includes(s) ? '' : 'off'}">${STEP_META[s]}${p.includes(s) ? '' : ' (dilewati)'}</li>`).join('')}</ol></div>`;
+  document.getElementById('fail').onchange = e => { S.failSave = e.target.checked; };
+}
+function scrollTop(){ (window.innerWidth < 860 ? app : document.body).scrollIntoView({behavior:'smooth', block:'start'}); }
+
+/* ============ AKSI ============ */
+function setPath(p, v){ const k = p.split('.'); let o = S; for (let j = 0; j < k.length - 1; j++) o = o[k[j]]; o[k[k.length - 1]] = v; }
+function validate(step){
+  const e = {};
+  if (step === 'about') {
+    if (!S.about.name.trim()) e['about-name'] = 'Enter your full name';
+    if (!/^\S+@\S+\.\S+$/.test(S.about.email)) e['about-email'] = 'Enter a valid email address';
+    if (!S.about.cat) e['cat'] = 'Choose your guest category';
+  }
+  if (step === 'modes' && !S.modes.ground && !S.modes.flight && !S.modes.hotel) e['modes'] = 'Select at least one';
+  if (step === 'ground') S.ground.forEach((t, i) => {
+    if (!t.mode) { e[`g${i}m`] = 'Choose how you travelled'; return; }
+    if (!t.fuel) e[`g${i}f`] = 'Choose the fuel';
+    if (!t.from.chosen) e[`g${i}-from`] = 'Search and choose where you started';
+    if (!t.to.chosen) e[`g${i}-to`] = 'Search and choose where you went';
+  });
+  if (step === 'flight') S.flight.forEach((f, i) => {
+    if (!f.from) e[`flight-${i}-from`] = 'Choose the departure airport';
+    if (!f.to) e[`flight-${i}-to`] = 'Choose the arrival airport';
+    else if (f.from === f.to) e[`flight-${i}-to`] = 'Departure and arrival must differ';
+    if (f.stop === 'stop' && !f.via) e[`flight-${i}-via`] = 'Choose the connecting airport';
+    if (!f.cls) e[`f${i}c`] = 'Choose your cabin class';
+  });
+  if (step === 'hotel') S.hotel.forEach((h, i) => {
+    if (!h.city.trim()) e[`hotel-${i}-city`] = 'Enter the city';
+    if (!h.stars) e[`h${i}s`] = 'Choose a star rating';
+    if (!(h.rooms >= 1)) e[`hotel-${i}-rooms`] = 'At least 1';
+    if (!(h.nights >= 1)) e[`hotel-${i}-nights`] = 'At least 1';
+  });
+  return e;
+}
+function next(){
+  const e = validate(S.step);
+  if (Object.keys(e).length) { S.errors = e; render(); const first = app.querySelector('.has-err input, .has-err select'); if (first) first.focus(); return; }
+  S.errors = {};
+  const p = path();
+  if (S.returnToReview && S.step !== 'modes') { S.returnToReview = false; S.step = 'review'; }
+  else { if (S.step === 'modes') S.returnToReview = false; S.step = p[p.indexOf(S.step) + 1]; }
+  render({focus:'h1'}); scrollTop();
+}
+function back(){ const p = path(); S.errors = {}; S.saveError = false; S.step = p[Math.max(0, p.indexOf(S.step) - 1)]; render({focus:'h1'}); scrollTop(); }
+function doSearch(i, end){
+  const pl = S.ground[i][end];
+  if (pl.q.trim().length < 3) { S.errors[`g${i}-${end}`] = 'Type at least 3 characters'; pl.cands = null; render(); return; }
+  delete S.errors[`g${i}-${end}`];
+  pl.loading = true; pl.cands = null; render();
+  setTimeout(() => { pl.loading = false; pl.cands = fakeCands(pl.q); render({focus:`input[name="g${i}-${end}-c"]`}); }, 650);
+}
+function submit(){
+  S.saving = true; S.saveError = false; render();
+  setTimeout(() => {
+    S.saving = false;
+    if (S.failSave) { S.saveError = true; render({focus:'#err-sum'}); scrollTop(); return; }
+    S.step = 'result'; render({focus:'h1'}); scrollTop();
+  }, 900);
+}
+
+app.addEventListener('input', e => {
+  const el = e.target, p = el.dataset.bind;
+  if (!p || ['checkbox', 'radio'].includes(el.type) || el.tagName === 'SELECT') return;
+  setPath(p, el.type === 'number' ? (el.value === '' ? 0 : Number(el.value)) : el.value);
+});
+app.addEventListener('change', e => {
+  const el = e.target, p = el.dataset.bind;
+  if (!p) return;
+  if (el.type === 'checkbox') { setPath(p, el.checked); render(); return; }
+  if (el.type !== 'radio' && el.tagName !== 'SELECT') return;
+  setPath(p, el.value);
+  const m = p.match(/^ground\.(\d+)\.mode$/);
+  if (m) { const t = S.ground[+m[1]], f = FUELS[t.mode]; t.fuel = f.length === 1 ? f[0].id : ''; }
+  const s = p.match(/^flight\.(\d+)\.stop$/);
+  if (s && el.value === 'direct') S.flight[+s[1]].via = '';
+  render();
+});
+app.addEventListener('keydown', e => {
+  const el = e.target;
+  if (e.key === 'Enter' && el.dataset.bind && /\.q$/.test(el.dataset.bind)) { e.preventDefault(); const [, i, end] = el.dataset.bind.split('.'); doSearch(+i, end); }
+});
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const a = b.dataset.act, i = +b.dataset.i, end = b.dataset.end;
+  if (a === 'next') next();
+  else if (a === 'back') back();
+  else if (a === 'add') { const L = b.dataset.list; S[L].push(L === 'ground' ? newTrip() : L === 'flight' ? newFlight() : newStay()); S.errors = {}; render(); }
+  else if (a === 'remove') { S[b.dataset.list].splice(i, 1); S.errors = {}; render(); }
+  else if (a === 'search') doSearch(i, end);
+  else if (a === 'none') { S.ground[i][end].cands = null; render({focus:`#g${i}-${end}`}); }
+  else if (a === 'unchoose') { const pl = S.ground[i][end]; pl.chosen = ''; pl.cands = null; render({focus:`#g${i}-${end}`}); }
+  else if (a === 'goto') { S.step = b.dataset.step; S.returnToReview = true; S.errors = {}; S.saveError = false; render({focus:'h1'}); scrollTop(); }
+  else if (a === 'submit') submit();
+  else if (a === 'cta') { /* tujuan belum ditentukan */ }
+  else if (a === 'restart') location.reload();
+});
+
+render();
+</script>
+</body>
+</html>
