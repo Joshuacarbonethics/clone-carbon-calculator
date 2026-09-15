@@ -1,0 +1,59 @@
+import { unstable_cache } from "next/cache";
+import { callGateway } from "@/src/lib/gateway";
+
+export interface Airport {
+  iata: string; name: string; city: string; country: string;
+  lat: number; lng: number; type: string;
+}
+
+const RANK: Record<string, number> = { large_airport: 0, medium_airport: 1, small_airport: 2 };
+
+export function parseAirports(headers: string[], rows: unknown[][]): Airport[] {
+  const i = (nama: string) => headers.findIndex((h) => h.trim().toLowerCase() === nama.toLowerCase());
+  const iIata = i("IATA"), iName = i("Airport"), iCity = i("City / Municipality");
+  const iCountry = i("Country"), iLat = i("Latitude"), iLng = i("Longitude"), iType = i("Airport Type");
+  if (iIata < 0 || iLat < 0 || iLng < 0) throw new Error("tab Airport Data kehilangan kolom wajib");
+
+  const out: Airport[] = [];
+  for (const r of rows) {
+    const iata = String(r[iIata] ?? "").trim().toUpperCase();
+    const lat = Number(r[iLat]), lng = Number(r[iLng]);
+    if (!iata || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    out.push({
+      iata,
+      name: String(r[iName] ?? "").trim(),
+      city: String(r[iCity] ?? "").trim(),
+      country: String(r[iCountry] ?? "").trim(),
+      lat, lng,
+      type: String(r[iType] ?? "").trim(),
+    });
+  }
+  return out;
+}
+
+export function searchAirports(list: Airport[], q: string, limit = 8): Airport[] {
+  const s = q.trim().toLowerCase();
+  if (s.length < 2) return [];
+  const skor = (a: Airport): number | null => {
+    if (a.iata.toLowerCase() === s) return 0;
+    if (a.city.toLowerCase().startsWith(s)) return 1;
+    if (a.name.toLowerCase().includes(s)) return 2;
+    if (a.city.toLowerCase().includes(s)) return 3;
+    return null;
+  };
+  return list
+    .map((a) => ({ a, s: skor(a) }))
+    .filter((x): x is { a: Airport; s: number } => x.s !== null)
+    .sort((x, y) => x.s - y.s || (RANK[x.a.type] ?? 9) - (RANK[y.a.type] ?? 9) || x.a.iata.localeCompare(y.a.iata))
+    .slice(0, limit)
+    .map((x) => x.a);
+}
+
+export const getAirports = unstable_cache(
+  async (): Promise<Airport[]> => {
+    const d = await callGateway<{ headers: string[]; rows: unknown[][] }>("airports");
+    return parseAirports(d.headers, d.rows);
+  },
+  ["airports"],
+  { tags: ["airports"], revalidate: 86_400 },
+);

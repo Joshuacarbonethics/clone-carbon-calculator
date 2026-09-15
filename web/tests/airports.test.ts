@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { parseAirports, searchAirports } from "@/src/lib/airports";
+
+const headers = ["IATA", "Airport", "City / Municipality", "Country", "Latitude", "Longitude", "Airport Type", "Data Updated"];
+const rows = [
+  ["CGK", "Soekarno-Hatta International Airport", "Jakarta", "Indonesia", -6.125567, 106.655897, "large_airport", "2026-01-01"],
+  ["HLP", "Halim Perdanakusuma International Airport", "Jakarta", "Indonesia", -6.26661, 106.891014, "medium_airport", "2026-01-01"],
+  ["YIA", "Yogyakarta International Airport", "Yogyakarta", "Indonesia", -7.9007, 110.0573, "large_airport", "2026-01-01"],
+  ["", "Tanpa kode", "Entah", "Indonesia", 0, 0, "small_airport", ""],
+];
+
+describe("parseAirports", () => {
+  it("membaca lewat nama header, bukan posisi", () => {
+    const list = parseAirports(headers, rows);
+    expect(list).toHaveLength(3);
+    expect(list[0].iata).toBe("CGK");
+    expect(list[0].lat).toBeCloseTo(-6.125567, 6);
+  });
+});
+
+describe("searchAirports", () => {
+  const list = parseAirports(headers, rows);
+  it("cocok dengan kode IATA persis lebih dulu", () => {
+    expect(searchAirports(list, "hlp")[0].iata).toBe("HLP");
+  });
+  it("cocok dengan nama kota", () => {
+    expect(searchAirports(list, "yogya").map((a) => a.iata)).toEqual(["YIA"]);
+  });
+  it("large_airport diutamakan saat kota sama", () => {
+    expect(searchAirports(list, "jakarta")[0].iata).toBe("CGK");
+  });
+  it("membatasi jumlah hasil", () => {
+    expect(searchAirports(list, "a", 2).length).toBeLessThanOrEqual(2);
+  });
+});
