@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { callGateway, verifyTurnstile } = vi.hoisted(() => ({
+const { callGateway, verifyTurnstile, allow } = vi.hoisted(() => ({
   callGateway: vi.fn(),
   verifyTurnstile: vi.fn(),
+  allow: vi.fn(),
 }));
 
 vi.mock("@/src/lib/gateway", () => ({ callGateway, GatewayError: class extends Error {} }));
 vi.mock("@/src/lib/turnstile", () => ({ verifyTurnstile }));
+vi.mock("@/src/lib/ratelimit", () => ({ allow, clientIp: () => "127.0.0.1" }));
 vi.mock("@/src/lib/airports", () => ({ getAirports: async () => [] }));
 vi.mock("@/src/lib/ratecard-cache", async () => {
   const { buildRateCard } = await import("@/src/lib/ratecard");
@@ -37,9 +39,20 @@ const req = (body: unknown) =>
 beforeEach(() => {
   callGateway.mockReset();
   verifyTurnstile.mockReset();
+  allow.mockReset();
+  allow.mockReturnValue(true);
 });
 
 describe("POST /api/submit", () => {
+  it("rate limit terlampaui -> 429, verifyTurnstile dan gateway tidak dipanggil", async () => {
+    allow.mockReturnValue(false);
+    const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload }));
+    expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({ ok: false, error: "Too many requests" });
+    expect(verifyTurnstile).not.toHaveBeenCalled();
+    expect(callGateway).not.toHaveBeenCalled();
+  });
+
   it("token Turnstile salah -> 400, gateway tidak dipanggil", async () => {
     verifyTurnstile.mockResolvedValue(false);
     const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "x", payload }));

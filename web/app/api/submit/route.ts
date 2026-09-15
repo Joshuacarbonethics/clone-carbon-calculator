@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getAirports } from "@/src/lib/airports";
 import { callGateway } from "@/src/lib/gateway";
-import { clientIp } from "@/src/lib/ratelimit";
+import { allow, clientIp } from "@/src/lib/ratelimit";
 import { getRateCard } from "@/src/lib/ratecard-cache";
 import { buildDetailRows, buildSubmissionRow, computeSubmission, rateCardVersion } from "@/src/lib/rows";
 import { submissionSchema } from "@/src/lib/schema";
@@ -16,6 +16,10 @@ function jakartaNow(): string {
 }
 
 export async function POST(req: Request) {
+  if (!allow(`submit:${clientIp(req)}`, 20, 60_000)) {
+    return NextResponse.json({ ok: false, error: "Too many requests" }, { status: 429 });
+  }
+
   const raw = (await req.json().catch(() => null)) as
     | { submissionId?: string; turnstileToken?: string; honeypot?: string; payload?: unknown }
     | null;
