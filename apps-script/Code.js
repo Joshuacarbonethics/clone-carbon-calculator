@@ -10,7 +10,7 @@
  * Vercel wajib memeriksa `ok`, bukan status HTTP.
  */
 
-var VERSION = '2026-09-15.11';   // dinaikkan tiap push, supaya bisa dicek dari luar lewat ping
+var VERSION = '2026-09-15.12';   // dinaikkan tiap push, supaya bisa dicek dari luar lewat ping
 
 var PROPS = PropertiesService.getScriptProperties();
 
@@ -25,7 +25,9 @@ var CONFIG_DEFAULTS = {
   AIRPORT_TAB: 'Airport Data',
   SUBMISSIONS_SHEET_ID: SHEET_ID,
   SUBMISSIONS_TAB: 'Submissions',   // ringkas, satu baris per tamu
-  DETAILS_TAB: 'Details'            // rinci, satu baris per perjalanan
+  DETAILS_TAB: 'Details',           // rinci, satu baris per perjalanan
+  REVALIDATE_URL: '',               // isi manual: https://<domain-vercel>/api/revalidate
+  REVALIDATE_SECRET: ''             // isi manual: sama dengan env REVALIDATE_SECRET di Vercel
 };
 
 /**
@@ -513,4 +515,41 @@ function tulisBaris_(sh, rows) {
     return c;
   });
   sh.getRange(sh.getLastRow() + 1, 1, padded.length, width).setValues(padded);
+}
+
+/* ---------- revalidate Vercel saat rate card berubah ---------- */
+
+/** Jalankan sekali dari editor setelah REVALIDATE_URL dan REVALIDATE_SECRET diisi. */
+function installOnEditTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'onEditPing') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('onEditPing')
+    .forSpreadsheet(prop_('EF_SHEET_ID'))
+    .onEdit()
+    .create();
+  Logger.log('Trigger onEditPing terpasang.');
+}
+
+/** Memberi tahu Vercel bahwa rate card berubah. */
+function onEditPing(e) {
+  var url = PROPS.getProperty('REVALIDATE_URL');
+  var secret = PROPS.getProperty('REVALIDATE_SECRET');
+  if (!url || !secret) return;
+  if (e && e.range && e.range.getSheet().getName() !== PROPS.getProperty('EF_TAB')) return;
+  try {
+    var res = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({ secret: secret }),
+      muteHttpExceptions: true,
+    });
+    if (res.getResponseCode() !== 200) {
+      MailApp.sendEmail(Session.getEffectiveUser().getEmail(),
+        'Rate card ditolak kalkulator',
+        'Respons: ' + res.getResponseCode() + '\n\n' + res.getContentText());
+    }
+  } catch (err) {
+    Logger.log('onEditPing gagal: %s', err);
+  }
 }
