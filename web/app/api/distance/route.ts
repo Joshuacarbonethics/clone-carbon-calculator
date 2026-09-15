@@ -11,7 +11,8 @@ export async function POST(req: Request) {
   if (!allow(`distance:${clientIp(req)}`)) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
-  const body = (await req.json().catch(() => ({}))) as Body;
+  const parsed = (await req.json().catch(() => null)) as Body | null;
+  const body: Body = parsed && typeof parsed === "object" ? parsed : {};
   if (!valid(body.from) || !valid(body.to)) {
     return NextResponse.json({ error: "Invalid points" }, { status: 400 });
   }
