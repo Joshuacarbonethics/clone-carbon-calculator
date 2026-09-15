@@ -4,6 +4,9 @@ import { useEffect, useReducer } from "react";
 import type { RateCard } from "@/src/lib/ratecard";
 import { Progress } from "./components/Progress";
 import { About } from "./screens/About";
+import { Flight } from "./screens/Flight";
+import { Ground } from "./screens/Ground";
+import { Hotel } from "./screens/Hotel";
 import { Intro } from "./screens/Intro";
 import { Modes } from "./screens/Modes";
 import { initialState, loadDraft, saveDraft, stepsFor, wizardReducer } from "./state";
@@ -53,7 +56,19 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
           {step === "modes" && (
             <Modes value={draft.modes} onChange={(m) => dispatch({ type: "setModes", modes: m })} onNext={next} onBack={back} />
           )}
-          {/* ground, flight, hotel: Task 11. review, result: Task 12. */}
+          {step === "ground" && (
+            <Ground rateCard={rateCard} value={draft.data.ground}
+              onChange={(v) => dispatch({ type: "setData", data: { ground: v } })} onNext={next} onBack={back} />
+          )}
+          {step === "flight" && (
+            <Flight value={draft.data.flights}
+              onChange={(v) => dispatch({ type: "setData", data: { flights: v } })} onNext={next} onBack={back} />
+          )}
+          {step === "hotel" && (
+            <Hotel rateCard={rateCard} value={draft.data.hotels}
+              onChange={(v) => dispatch({ type: "setData", data: { hotels: v } })} onNext={next} onBack={back} />
+          )}
+          {/* review, result: Task 12. */}
         </section>
       </div>
     </main>
