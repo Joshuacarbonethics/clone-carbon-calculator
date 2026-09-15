@@ -9,12 +9,23 @@ const rows = [
   ["", "Tanpa kode", "Entah", "Indonesia", 0, 0, "small_airport", ""],
 ];
 
+const rowsBlankCoord = [
+  ...rows,
+  ["ABC", "Bandara Uji", "Kota Uji", "Indonesia", "", 106.655897, "small_airport", "2026-01-01"],
+];
+
 describe("parseAirports", () => {
   it("membaca lewat nama header, bukan posisi", () => {
     const list = parseAirports(headers, rows);
     expect(list).toHaveLength(3);
     expect(list[0].iata).toBe("CGK");
     expect(list[0].lat).toBeCloseTo(-6.125567, 6);
+  });
+
+  it("membuang baris dengan IATA valid tapi sel koordinat kosong (bukan jadi 0,0)", () => {
+    const list = parseAirports(headers, rowsBlankCoord);
+    expect(list).toHaveLength(3);
+    expect(list.find((a) => a.iata === "ABC")).toBeUndefined();
   });
 });
 

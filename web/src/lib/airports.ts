@@ -13,11 +13,18 @@ export function parseAirports(headers: string[], rows: unknown[][]): Airport[] {
   const iIata = i("IATA"), iName = i("Airport"), iCity = i("City / Municipality");
   const iCountry = i("Country"), iLat = i("Latitude"), iLng = i("Longitude"), iType = i("Airport Type");
   if (iIata < 0 || iLat < 0 || iLng < 0) throw new Error("tab Airport Data kehilangan kolom wajib");
+  if (iName < 0) console.warn("parseAirports: kolom 'Airport' tidak ditemukan, name akan kosong");
+  if (iCity < 0) console.warn("parseAirports: kolom 'City / Municipality' tidak ditemukan, city akan kosong");
+  if (iCountry < 0) console.warn("parseAirports: kolom 'Country' tidak ditemukan, country akan kosong");
+  if (iType < 0) console.warn("parseAirports: kolom 'Airport Type' tidak ditemukan, type akan kosong");
 
   const out: Airport[] = [];
   for (const r of rows) {
     const iata = String(r[iIata] ?? "").trim().toUpperCase();
-    const lat = Number(r[iLat]), lng = Number(r[iLng]);
+    const rawLat = String(r[iLat] ?? "").trim();
+    const rawLng = String(r[iLng] ?? "").trim();
+    const lat = rawLat === "" ? NaN : Number(rawLat);
+    const lng = rawLng === "" ? NaN : Number(rawLng);
     if (!iata || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
     out.push({
       iata,
