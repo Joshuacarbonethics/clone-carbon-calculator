@@ -31,6 +31,10 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
     if (step !== "result") saveDraft(draft);
   }, [draft, step]);
 
+  // Plain <h1> tidak masuk natural focus order browser -- .focus() di elemen non-interaktif
+  // tanpa tabindex adalah no-op senyap (tidak ada efek, tidak ada error). Supaya heading tiap
+  // step bisa jadi target fokus di sini, setiap screen (Intro/About/Modes, dan ground/flight/
+  // hotel/review/result yang menyusul) WAJIB memberi `tabIndex={-1}` di elemen <h1>-nya.
   useEffect(() => {
     document.querySelector("h1")?.focus();
     window.scrollTo({ top: 0, behavior: "smooth" });

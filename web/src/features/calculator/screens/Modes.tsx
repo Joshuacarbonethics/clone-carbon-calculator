@@ -20,7 +20,7 @@ export function Modes({ value, onChange, onNext, onBack }: {
   }
   return (
     <>
-      <h1 className="mb-2.5 text-[26px] font-semibold tracking-tight text-navy">How did you travel to this event?</h1>
+      <h1 className="mb-2.5 text-[26px] font-semibold tracking-tight text-navy" tabIndex={-1}>How did you travel to this event?</h1>
       <p className="mb-4 text-[15px] text-label">Select all that apply. We’ll only ask about what you choose.</p>
       <fieldset className="border-0 p-0">
         <legend className="sr-only">Ways you travelled</legend>

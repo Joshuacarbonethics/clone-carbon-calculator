@@ -9,7 +9,7 @@ export function Intro({ event, onStart }: { event: string; onStart: () => void }
           Event: {event}
         </span>
       )}
-      <h1 className="mb-2.5 text-[26px] font-semibold leading-tight tracking-tight text-navy">
+      <h1 className="mb-2.5 text-[26px] font-semibold leading-tight tracking-tight text-navy" tabIndex={-1}>
         What’s the carbon footprint of your trip to this event?
       </h1>
       <p className="mb-4 text-[15px] leading-relaxed text-label">

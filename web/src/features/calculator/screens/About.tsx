@@ -32,7 +32,7 @@ export function About({ value, onChange, onNext, onBack }: Props) {
 
   return (
     <>
-      <h1 className="mb-2.5 text-[26px] font-semibold tracking-tight text-navy">About you</h1>
+      <h1 className="mb-2.5 text-[26px] font-semibold tracking-tight text-navy" tabIndex={-1}>About you</h1>
       <Field label="Full name" error={errors.name}>
         {(a) => <input {...a} className={input} autoComplete="name" value={value.name} onChange={(e) => onChange({ name: e.target.value })} />}
       </Field>
