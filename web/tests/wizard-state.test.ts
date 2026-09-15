@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialState, stepsFor, wizardReducer } from "@/src/features/calculator/state";
+import { initialState, stepsFor, wizardReducer, type WizardState } from "@/src/features/calculator/state";
 
 describe("stepsFor", () => {
   it("hanya menampilkan bagian yang dipilih", () => {
@@ -27,7 +27,10 @@ describe("wizardReducer", () => {
   });
 
   it("goto dari review kembali ke review setelah next", () => {
-    let s = { ...initialState(""), step: "review" as const };
+    // Anotasi tipe eksplisit: tanpa ini, TS menyempitkan `step` jadi literal "review"
+    // dari object literal (bahkan dengan `as const` dihapus), sehingga reassignment
+    // `s = wizardReducer(...)` (mengembalikan `step: Step`) gagal tsc --noEmit.
+    let s: WizardState = { ...initialState(""), step: "review" };
     s = wizardReducer(s, { type: "setModes", modes: { ground: true, flight: false, hotel: false } });
     s = wizardReducer(s, { type: "goto", step: "ground" });
     s = wizardReducer(s, { type: "next" });
