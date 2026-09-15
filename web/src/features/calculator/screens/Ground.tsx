@@ -37,6 +37,15 @@ function toLocal(t: Trip): Local {
   };
 }
 
+// Identitas pasangan from/to yang unik dalam scope layar ini -- dipakai untuk mendeteksi apakah
+// respons /api/distance yang baru resolve masih relevan untuk pilihan trip SAAT INI, atau sudah
+// basi karena guest mengganti From/To selagi request itu berjalan.
+function samePlace(a: Place | null, b: Place | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.lat === b.lat && a.lng === b.lng && a.label === b.label;
+}
+
 function toTrip(l: Local): Trip | null {
   const km = l.distanceFailed ? Number(l.manualKm) : l.km;
   if (!l.mode || !l.choice || !l.from || !l.to || !km || km <= 0) return null;
@@ -62,10 +71,12 @@ export function Ground({ rateCard, value, onChange, onNext, onBack }: Props) {
   // dan menekan Continue lagi akan menimpa Submission.ground dengan array kosong/salah.
   const [trips, setTrips] = useState<Local[]>(() => (value.length ? value.map(toLocal) : [empty()]));
   const [errors, setErrors] = useState<Record<string, string>>({});
-  // Menandai trip mana yang sedang punya request /api/distance berjalan, supaya perubahan
-  // state lain (mis. mengetik km manual di trip lain) tidak memicu fetch duplikat untuk
-  // trip yang requestnya belum selesai.
-  const pending = useRef<Set<string>>(new Set());
+  // Menandai trip mana yang sedang punya request /api/distance berjalan -- dan UNTUK PASANGAN
+  // from/to yang mana -- supaya perubahan state lain (mis. mengetik km manual di trip lain)
+  // tidak memicu fetch duplikat selama pasangan from/to-nya belum berubah. Kalau pasangannya
+  // berubah (guest klik "Change" dan pilih tujuan lain) selagi request lama masih berjalan,
+  // entry di sini akan ditimpa oleh request baru -- lihat pengecekan di bawah.
+  const pending = useRef<Map<string, { from: Place; to: Place }>>(new Map());
 
   const update = (id: string, patch: Partial<Local>) =>
     setTrips((t) => t.map((x) => (x.id === id ? { ...x, ...patch } : x)));
@@ -75,16 +86,41 @@ export function Ground({ rateCard, value, onChange, onNext, onBack }: Props) {
   // jarak nyasar ke trip yang salah setelah index bergeser.
   useEffect(() => {
     trips.forEach((t) => {
-      if (!t.from || !t.to || t.km !== null || t.distanceFailed || pending.current.has(t.id)) return;
-      pending.current.add(t.id);
-      fetch("/api/distance", { method: "POST", body: JSON.stringify({ from: t.from, to: t.to }) })
+      if (!t.from || !t.to || t.km !== null || t.distanceFailed) return;
+      const from = t.from;
+      const to = t.to;
+      const inFlight = pending.current.get(t.id);
+      // Request untuk pasangan from/to yang SAMA sudah berjalan -- jangan duplikasi.
+      if (inFlight && samePlace(inFlight.from, from) && samePlace(inFlight.to, to)) return;
+      const requested = { from, to };
+      pending.current.set(t.id, requested);
+      fetch("/api/distance", { method: "POST", body: JSON.stringify({ from, to }) })
         .then(async (res) => {
           const data = (await res.json().catch(() => ({}))) as { km?: number };
-          if (res.ok && typeof data.km === "number" && data.km > 0) update(t.id, { km: data.km });
-          else update(t.id, { distanceFailed: true });
+          const ok = res.ok && typeof data.km === "number" && data.km > 0;
+          // Sebelum menerapkan hasil, pastikan trip ini MASIH punya from/to yang sama dengan
+          // yang diminta. Kalau guest sudah ganti pilihan selagi request ini berjalan, respons
+          // ini basi -- buang diam-diam. Re-run effect (dipicu oleh perubahan trips saat guest
+          // mengganti from/to) sudah menembakkan request baru yang benar untuk pasangan saat ini.
+          setTrips((ts) => ts.map((x) => {
+            if (x.id !== t.id || !samePlace(x.from, requested.from) || !samePlace(x.to, requested.to)) return x;
+            return ok ? { ...x, km: data.km! } : { ...x, distanceFailed: true };
+          }));
         })
-        .catch(() => update(t.id, { distanceFailed: true }))
-        .finally(() => pending.current.delete(t.id));
+        .catch(() => {
+          setTrips((ts) => ts.map((x) =>
+            x.id === t.id && samePlace(x.from, requested.from) && samePlace(x.to, requested.to)
+              ? { ...x, distanceFailed: true }
+              : x));
+        })
+        .finally(() => {
+          // Hanya bersihkan entry kalau masih menunjuk ke request INI -- kalau sudah ditimpa
+          // oleh request yang lebih baru (pasangan from/to berbeda), biarkan entry itu.
+          const cur = pending.current.get(t.id);
+          if (cur && samePlace(cur.from, requested.from) && samePlace(cur.to, requested.to)) {
+            pending.current.delete(t.id);
+          }
+        });
     });
   }, [trips]);
 

@@ -55,7 +55,7 @@ export function PlaceField({ label, value, onChange, error }: Props) {
         <input aria-label={label} value={q} placeholder="Address, building or area" autoComplete="off"
           aria-invalid={shown ? true : undefined}
           onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void search(); } }}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (!loading) void search(); } }}
           className="h-[46px] w-full rounded-xl border border-line px-3.5 text-base aria-[invalid=true]:border-coral-500" />
         <button type="button" onClick={search} disabled={loading}
           className="h-[46px] whitespace-nowrap rounded-full border border-navy px-4 font-semibold text-navy disabled:opacity-60">
