@@ -161,8 +161,14 @@ export function buildSubmissionRow(
   id: string, at: string, input: Submission, c: Computed, appVersion: string,
 ): unknown[] {
   const r1 = (n: number) => Math.round(n * 10) / 10;
+  // total_kg WAJIB sama dengan ground_kg + flight_kg + hotel_kg yang sudah dibulatkan
+  // (bukan hasil pembulatan terpisah dari totalKg mentah) supaya baris ini cross-foot
+  // persis untuk audit ESG. Lihat OPEN_ISSUES / task-8 fix round 1.
+  const groundKg = r1(c.groundKg);
+  const flightKg = r1(c.flightKg);
+  const hotelKg = r1(c.hotelKg);
   return [
     id, at, input.event, input.name, input.email, input.guestCategory,
-    r1(c.groundKg), r1(c.flightKg), r1(c.hotelKg), r1(c.totalKg), c.totalTco2e, appVersion,
+    groundKg, flightKg, hotelKg, groundKg + flightKg + hotelKg, c.totalTco2e, appVersion,
   ];
 }

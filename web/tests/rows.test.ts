@@ -49,6 +49,15 @@ describe("computeSubmission", () => {
     for (const r of buildDetailRows("id-1", AT, input, c, "1.0.0", V)) expect(r).toHaveLength(42);
   });
 
+  it("total_kg di baris submission = ground_kg + flight_kg + hotel_kg yang sudah dibulatkan (cross-foot exact)", () => {
+    const row = buildSubmissionRow("id-1", AT, input, c, "1.0.0");
+    const [groundKg, flightKg, hotelKg, totalKg] = [row[6], row[7], row[8], row[9]] as number[];
+    // Bukan cek terhadap c.totalKg mentah -- itu bisa beda 0.1 kg dari hasil
+    // pembulatan independen. Yang wajib benar adalah penjumlahan tiga nilai
+    // yang SUDAH dibulatkan dan tertulis di kolom sebelah-sebelahnya di sheet.
+    expect(totalKg).toBe(groundKg + flightKg + hotelKg);
+  });
+
   it("jarak manual ditandai perlu ditinjau", () => {
     const manual: Submission = { ...input, ground: [{ ...input.ground[0], distanceSource: "manual" }] };
     const rows = buildDetailRows("id-2", AT, manual, computeSubmission(manual, rc, airports), "1.0.0", V);
