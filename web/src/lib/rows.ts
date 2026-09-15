@@ -1,0 +1,168 @@
+import type { Airport } from "@/src/lib/airports";
+import { emissionTco2e, haulOf, haversineKm, hotelQuantity, LEGS, travelQuantity } from "@/src/lib/calc";
+import type { RateCardRow } from "@/src/lib/gateway";
+import { efKey, type RateCard } from "@/src/lib/ratecard";
+import type { Submission } from "@/src/lib/schema";
+
+export type Scope = "ground" | "flight" | "accommodation";
+
+export interface ComputedItem {
+  scope: Scope;
+  itemNo: number;
+  segmentNo: number | "";
+  row: RateCardRow;
+  oneWayKm: number | "";
+  haulBand: "short" | "long" | "";
+  quantity: number;
+  tco2e: number;
+  needsReview: boolean;
+  reviewReason: string;
+}
+
+export interface Computed {
+  items: ComputedItem[];
+  groundKg: number;
+  flightKg: number;
+  hotelKg: number;
+  totalKg: number;
+  totalTco2e: number;
+}
+
+export function computeSubmission(input: Submission, rc: RateCard, airports: Airport[]): Computed {
+  const items: ComputedItem[] = [];
+  const ap = new Map(airports.map((a) => [a.iata, a]));
+
+  input.ground.forEach((g, i) => {
+    const mode = rc.groundModes.find((m) => m.id === g.mode);
+    const choice = mode?.choices.find((c) => c.id === g.choice);
+    if (!mode || !choice) throw new Error(`pilihan darat tidak dikenal: ${g.mode}/${g.choice}`);
+    // Unit = km -> pengali jarak adalah jumlah leg (satu kendaraan per tamu).
+    const quantity = travelQuantity(g.oneWayKm);
+    const manual = g.distanceSource === "manual";
+    items.push({
+      scope: "ground", itemNo: i + 1, segmentNo: "", row: choice.row,
+      oneWayKm: g.oneWayKm, haulBand: "", quantity,
+      tco2e: emissionTco2e(quantity, choice.row.ef),
+      needsReview: manual, reviewReason: manual ? "distance entered manually" : "",
+    });
+  });
+
+  input.flights.forEach((f, i) => {
+    const legs = f.via ? [[f.from, f.via], [f.via, f.to]] : [[f.from, f.to]];
+    legs.forEach(([a, b], s) => {
+      const A = ap.get(a);
+      const B = ap.get(b);
+      if (!A || !B) throw new Error(`bandara tidak dikenal: ${A ? b : a}`);
+      // Band dari jarak SEKALI JALAN per segmen, sebelum dikali 2.
+      const km = haversineKm({ lat: A.lat, lng: A.lng }, { lat: B.lat, lng: B.lng });
+      const band = haulOf(km);
+      const row = rc.flight[band][f.cabinClass];
+      // Unit = passenger.km -> pengali jarak adalah leg x penumpang (satu tamu per submission).
+      const quantity = travelQuantity(km);
+      items.push({
+        scope: "flight", itemNo: i + 1, segmentNo: s + 1, row,
+        oneWayKm: km, haulBand: band, quantity,
+        tco2e: emissionTco2e(quantity, row.ef),
+        needsReview: false, reviewReason: "",
+      });
+    });
+  });
+
+  input.hotels.forEach((h, i) => {
+    const opt = rc.hotel.find((o) => o.star === h.star);
+    if (!opt) throw new Error(`bintang hotel tidak dikenal: ${h.star}`);
+    // Unit = room-night -> kamar x malam. Menginap bukan perjalanan: TIDAK dikali LEGS.
+    const quantity = hotelQuantity(h.rooms, h.nights);
+    items.push({
+      scope: "accommodation", itemNo: i + 1, segmentNo: "", row: opt.row,
+      oneWayKm: "", haulBand: "", quantity,
+      tco2e: emissionTco2e(quantity, opt.row.ef),
+      needsReview: false, reviewReason: "",
+    });
+  });
+
+  const kg = (s: Scope) => items.filter((x) => x.scope === s).reduce((t, x) => t + x.tco2e, 0) * 1000;
+  const groundKg = kg("ground");
+  const flightKg = kg("flight");
+  const hotelKg = kg("accommodation");
+  const totalKg = groundKg + flightKg + hotelKg;
+  return { items, groundKg, flightKg, hotelKg, totalKg, totalTco2e: totalKg / 1000 };
+}
+
+/** Sidik jari isi rate card (FNV-1a 32 bit). Isi identik -> versi identik. */
+export function rateCardVersion(rc: RateCard): string {
+  const text = JSON.stringify([...rc.byKey.values()].map((r) => [r.activity, r.unit, r.factorCategory, r.ef]));
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+const latlng = (p?: { lat: number; lng: number }) => (p ? `${p.lat},${p.lng}` : "");
+
+/**
+ * Urutan kolom WAJIB sama dengan DETAIL_HEADERS di apps-script/Code.js (42 kolom).
+ * Komentar indeks di bawah memakai nama kolom persis seperti di array itu.
+ */
+export function buildDetailRows(
+  id: string, at: string, input: Submission, c: Computed, appVersion: string, rcVersion: string,
+): unknown[][] {
+  const base = [id, at, input.event, input.name, input.email, input.guestCategory];
+  return c.items.map((it) => {
+    const g = it.scope === "ground" ? input.ground[it.itemNo - 1] : undefined;
+    const f = it.scope === "flight" ? input.flights[it.itemNo - 1] : undefined;
+    const h = it.scope === "accommodation" ? input.hotels[it.itemNo - 1] : undefined;
+    const seg = !f ? ["", ""] : !f.via ? [f.from, f.to] : it.segmentNo === 1 ? [f.from, f.via] : [f.via, f.to];
+    return [
+      // 0-5   submission_id, submitted_at, event, name, email, guest_category
+      ...base,
+      // 6-8   scope, item_no, segment_no
+      it.scope, it.itemNo, it.segmentNo,
+      // 9     mode
+      g?.mode ?? "",
+      // 10    fuel
+      g && it.row.factorCategory !== "NO CHOICE" ? it.row.factorCategory : "",
+      // 11-13 origin_typed, origin_selected, origin_latlng
+      g?.originTyped ?? "", g?.originLabel ?? "", latlng(g?.originLatLng),
+      // 14-16 destination_typed, destination_selected, destination_latlng
+      g?.destinationTyped ?? "", g?.destinationLabel ?? "", latlng(g?.destinationLatLng),
+      // 17-21 origin_airport, transit_airport, destination_airport, haul_band, cabin_class
+      seg[0], f?.via ?? "", seg[1], it.haulBand, f?.cabinClass ?? "",
+      // 22-25 city, star_rating, rooms, nights
+      h?.city ?? "", h?.star ?? "", h?.rooms ?? "", h?.nights ?? "",
+      // 26    one_way_km
+      it.oneWayKm,
+      // 27    distance_source
+      g ? g.distanceSource : f ? "haversine" : "",
+      // 28    legs
+      it.scope === "accommodation" ? "" : LEGS,
+      // 29-30 quantity, unit
+      it.quantity, it.row.unit,
+      // 31-33 ef_key, ef_row, ef_tco2e_per_unit
+      efKey(it.row), `${it.row.row}: ${efKey(it.row)}`, it.row.ef,
+      // 34-36 ef_source, ef_geography, ef_dataset_year
+      it.row.source, it.row.geography, it.row.datasetYear,
+      // 37-38 rate_card_version, emission_tco2e
+      rcVersion, it.tco2e,
+      // 39-41 needs_review, review_reason, app_version
+      it.needsReview, it.reviewReason, appVersion,
+    ];
+  });
+}
+
+/**
+ * Urutan kolom WAJIB sama dengan SUBMISSION_HEADERS di apps-script/Code.js (12 kolom):
+ * submission_id, submitted_at, event, name, email, guest_category,
+ * ground_kg, flight_kg, hotel_kg, total_kg, total_tco2e, app_version.
+ */
+export function buildSubmissionRow(
+  id: string, at: string, input: Submission, c: Computed, appVersion: string,
+): unknown[] {
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  return [
+    id, at, input.event, input.name, input.email, input.guestCategory,
+    r1(c.groundKg), r1(c.flightKg), r1(c.hotelKg), r1(c.totalKg), c.totalTco2e, appVersion,
+  ];
+}

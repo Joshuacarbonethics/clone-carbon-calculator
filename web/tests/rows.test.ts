@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { buildDetailRows, buildSubmissionRow, computeSubmission, rateCardVersion } from "@/src/lib/rows";
+import { buildRateCard } from "@/src/lib/ratecard";
+import type { Submission } from "@/src/lib/schema";
+import type { Airport } from "@/src/lib/airports";
+import { RATE_CARD_ROWS } from "./fixtures/ratecard";
+
+const rc = buildRateCard(RATE_CARD_ROWS);
+const V = rateCardVersion(rc);
+const AT = "2026-09-20T09:00:00+07:00";
+const airports: Airport[] = [
+  { iata: "CGK", name: "Soekarno-Hatta", city: "Jakarta", country: "Indonesia", lat: -6.125567, lng: 106.655897, type: "large_airport" },
+  { iata: "SIN", name: "Changi", city: "Singapore", country: "Singapore", lat: 1.36442, lng: 103.991531, type: "large_airport" },
+  { iata: "AMS", name: "Schiphol", city: "Amsterdam", country: "Netherlands", lat: 52.308601, lng: 4.76389, type: "large_airport" },
+];
+
+const input: Submission = {
+  event: "jakarta-summit",
+  name: "Test Guest",
+  email: "guest@example.com",
+  guestCategory: "Peserta",
+  ground: [{
+    mode: "car", choice: "petrol",
+    originTyped: "Sme Tower", originLabel: "Sme Tower, Kuningan", originLatLng: { lat: -6.2, lng: 106.8 },
+    destinationTyped: "Pejaten", destinationLabel: "Pejaten, Jakarta", destinationLatLng: { lat: -6.28, lng: 106.83 },
+    oneWayKm: 35.3, distanceSource: "maps",
+  }],
+  flights: [{ from: "CGK", via: "SIN", to: "AMS", cabinClass: "Economy" }],
+  hotels: [{ city: "Jakarta", star: 4, rooms: 1, nights: 2 }],
+};
+
+describe("computeSubmission", () => {
+  const c = computeSubmission(input, rc, airports);
+
+  it("darat dikali 2", () => expect(c.groundKg).toBeCloseTo(11.4, 1));
+  it("pesawat memakai haul per segmen", () => expect(c.flightKg).toBeCloseTo(2682.6, 0));
+  it("hotel tidak dikali 2", () => expect(c.hotelKg).toBeCloseTo(110.8, 1));
+  it("total konsisten", () => expect(c.totalKg).toBeCloseTo(c.groundKg + c.flightKg + c.hotelKg, 6));
+  it("menyimpan tCO2e", () => expect(c.totalTco2e).toBeCloseTo(c.totalKg / 1000, 9));
+
+  it("transit jadi dua baris detail dengan band berbeda", () => {
+    const rows = buildDetailRows("id-1", AT, input, c, "1.0.0", V).filter((r) => r[6] === "flight");
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r[20])).toEqual(["short", "long"]);
+  });
+
+  it("Submissions 12 kolom, Details 42 kolom", () => {
+    expect(buildSubmissionRow("id-1", AT, input, c, "1.0.0")).toHaveLength(12);
+    for (const r of buildDetailRows("id-1", AT, input, c, "1.0.0", V)) expect(r).toHaveLength(42);
+  });
+
+  it("jarak manual ditandai perlu ditinjau", () => {
+    const manual: Submission = { ...input, ground: [{ ...input.ground[0], distanceSource: "manual" }] };
+    const rows = buildDetailRows("id-2", AT, manual, computeSubmission(manual, rc, airports), "1.0.0", V);
+    expect(rows[0][27]).toBe("manual");
+    expect(rows[0][39]).toBe(true);
+  });
+
+  it("pilihan Unknown tercatat bersama baris rate card yang dipakai", () => {
+    const unk: Submission = { ...input, ground: [{ ...input.ground[0], choice: "unknown" }] };
+    const rows = buildDetailRows("id-3", AT, unk, computeSubmission(unk, rc, airports), "1.0.0", V);
+    expect(rows[0][10]).toBe("Unknown");
+    expect(String(rows[0][32])).toBe("5: Car|km|Unknown");
+  });
+
+  it("rateCardVersion stabil untuk isi yang sama", () => {
+    expect(rateCardVersion(buildRateCard(RATE_CARD_ROWS))).toBe(V);
+  });
+});
+
+/**
+ * Penjaga tambahan. Kasus CGK-SIN-AMS di atas menghasilkan band yang sama
+ * ("short", "long") baik band dihitung dari jarak sekali jalan maupun dari
+ * jarak pulang-pergi, jadi tes itu TIDAK bisa menangkap kesalahan urutan.
+ * CGK-HKG sekali jalan 3259 km (short), pulang-pergi 6518 km (long):
+ * kalau band salah dihitung setelah dikali 2, band jadi "long" dan tes ini merah.
+ */
+describe("haul band dihitung sebelum dikali LEGS", () => {
+  const ap: Airport[] = [
+    { iata: "CGK", name: "Soekarno-Hatta", city: "Jakarta", country: "Indonesia", lat: -6.125567, lng: 106.655897, type: "large_airport" },
+    { iata: "HKG", name: "Hong Kong Intl", city: "Hong Kong", country: "Hong Kong", lat: 22.308919, lng: 113.914603, type: "large_airport" },
+  ];
+  const s: Submission = {
+    event: "", name: "Guest", email: "g@example.com", guestCategory: "Peserta",
+    ground: [], flights: [{ from: "CGK", to: "HKG", cabinClass: "Economy" }], hotels: [],
+  };
+  const c = computeSubmission(s, rc, ap);
+
+  it("band short, bukan long", () => {
+    expect(c.items[0].haulBand).toBe("short");
+    expect(c.items[0].oneWayKm).toBeCloseTo(3259.0, 1);
+  });
+
+  it("quantity tetap pulang-pergi", () => {
+    expect(c.items[0].quantity).toBeCloseTo(Number(c.items[0].oneWayKm) * 2, 9);
+    // 6518.08 passenger.km x 1.26e-4 tCO2e = 0.8213 tCO2e = 821.3 kg
+    expect(c.flightKg).toBeCloseTo(821.3, 1);
+  });
+});
