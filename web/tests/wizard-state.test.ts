@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { initialState, stepsFor, wizardReducer, type WizardState } from "@/src/features/calculator/state";
+import { afterEach, describe, expect, it } from "vitest";
+import { initialState, loadDraft, saveDraft, stepsFor, wizardReducer, type Draft, type WizardState } from "@/src/features/calculator/state";
 
 describe("stepsFor", () => {
   it("hanya menampilkan bagian yang dipilih", () => {
@@ -35,5 +35,59 @@ describe("wizardReducer", () => {
     s = wizardReducer(s, { type: "goto", step: "ground" });
     s = wizardReducer(s, { type: "next" });
     expect(s.step).toBe("review");
+  });
+});
+
+describe("loadDraft — kompatibilitas draft lama (sebelum phoneNumber/organization ada)", () => {
+  afterEach(() => localStorage.clear());
+
+  it("draft lama yang cuma punya guestCategory tetap terbaca, dua field baru default ke string kosong", () => {
+    const draftLama = {
+      submissionId: "s-lama",
+      modes: { ground: false, flight: false, hotel: false },
+      // Sengaja TANPA key phoneNumber/organization sama sekali -- persis draft yang
+      // tersimpan sebelum fitur ini ada.
+      data: { event: "", name: "Guest Lama", email: "lama@example.com", guestCategory: "Undangan / VIP", ground: [], flights: [], hotels: [] },
+    };
+    localStorage.setItem("ecc-draft-v1", JSON.stringify(draftLama));
+
+    const loaded = loadDraft();
+    expect(loaded?.data.guestCategory).toBe("Undangan / VIP");
+    expect(loaded?.data.phoneNumber).toBe("");
+    expect(loaded?.data.organization).toBe("");
+  });
+
+  it("guestCategory draft lama TIDAK PERNAH dipetakan ke organization", () => {
+    const draftLama = {
+      submissionId: "s-lama2",
+      modes: { ground: false, flight: false, hotel: false },
+      data: { event: "", name: "Guest Lama", email: "lama@example.com", guestCategory: "Panitia Organisasi", ground: [], flights: [], hotels: [] },
+    };
+    localStorage.setItem("ecc-draft-v1", JSON.stringify(draftLama));
+
+    const loaded = loadDraft();
+    expect(loaded?.data.organization).not.toBe("Panitia Organisasi");
+    expect(loaded?.data.organization).toBe("");
+  });
+
+  it("draft baru yang sudah punya phoneNumber/organization TIDAK ditimpa default kosong", () => {
+    const draftBaru: Draft = {
+      submissionId: "s-baru",
+      modes: { ground: false, flight: false, hotel: false },
+      data: {
+        event: "", name: "Guest Baru", email: "baru@example.com", guestCategory: "Peserta",
+        phoneNumber: "+62 812-345-678", organization: "CarbonEthics",
+        ground: [], flights: [], hotels: [],
+      },
+    };
+    saveDraft(draftBaru);
+
+    const loaded = loadDraft();
+    expect(loaded?.data.phoneNumber).toBe("+62 812-345-678");
+    expect(loaded?.data.organization).toBe("CarbonEthics");
+  });
+
+  it("tidak ada draft tersimpan -> null", () => {
+    expect(loadDraft()).toBeNull();
   });
 });

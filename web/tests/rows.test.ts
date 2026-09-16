@@ -22,6 +22,8 @@ const input: Submission = {
   name: "Test Guest",
   email: "guest@example.com",
   guestCategory: "Peserta",
+  phoneNumber: "",
+  organization: "",
   ground: [{
     mode: "car", choice: "petrol",
     originTyped: "Sme Tower", originLabel: "Sme Tower, Kuningan", originLatLng: { lat: -6.2, lng: 106.8 },
@@ -42,19 +44,24 @@ describe("computeSubmission", () => {
   it("menyimpan tCO2e", () => expect(c.totalTco2e).toBeCloseTo(c.totalKg / 1000, 9));
 
   it("transit jadi dua baris detail dengan band berbeda", () => {
-    const rows = buildDetailRows("id-1", AT, input, c, "1.0.0", V).filter((r) => r[6] === "flight");
+    const rows = buildDetailRows("id-1", AT, input, c, "1.0.0", V).filter((r) => r[8] === "flight");
     expect(rows).toHaveLength(2);
-    expect(rows.map((r) => r[20])).toEqual(["short", "long"]);
+    expect(rows.map((r) => r[22])).toEqual(["short", "long"]);
   });
 
-  it("Submissions 12 kolom, Details 42 kolom", () => {
-    expect(buildSubmissionRow("id-1", AT, input, c, "1.0.0")).toHaveLength(12);
-    for (const r of buildDetailRows("id-1", AT, input, c, "1.0.0", V)) expect(r).toHaveLength(42);
+  it("Submissions 14 kolom, Details 44 kolom (phone_number + organization disisipkan setelah guest_category)", () => {
+    const summaryRow = buildSubmissionRow("id-1", AT, input, c, "1.0.0");
+    expect(summaryRow).toHaveLength(14);
+    expect(summaryRow.slice(0, 8)).toEqual(["id-1", AT, "jakarta-summit", "Test Guest", "guest@example.com", "Peserta", "", ""]);
+    for (const r of buildDetailRows("id-1", AT, input, c, "1.0.0", V)) {
+      expect(r).toHaveLength(44);
+      expect(r.slice(0, 8)).toEqual(["id-1", AT, "jakarta-summit", "Test Guest", "guest@example.com", "Peserta", "", ""]);
+    }
   });
 
   it("total_kg di baris submission = ground_kg + flight_kg + hotel_kg yang sudah dibulatkan (cross-foot exact)", () => {
     const row = buildSubmissionRow("id-1", AT, input, c, "1.0.0");
-    const [groundKg, flightKg, hotelKg, totalKg] = [row[6], row[7], row[8], row[9]] as number[];
+    const [groundKg, flightKg, hotelKg, totalKg] = [row[8], row[9], row[10], row[11]] as number[];
     // Bukan cek terhadap c.totalKg mentah -- itu bisa beda 0.1 kg dari hasil
     // pembulatan independen. Yang wajib benar adalah penjumlahan tiga nilai
     // yang SUDAH dibulatkan dan tertulis di kolom sebelah-sebelahnya di sheet.
@@ -64,15 +71,21 @@ describe("computeSubmission", () => {
   it("jarak manual ditandai perlu ditinjau", () => {
     const manual: Submission = { ...input, ground: [{ ...input.ground[0], distanceSource: "manual" }] };
     const rows = buildDetailRows("id-2", AT, manual, computeSubmission(manual, rc, airports), "1.0.0", V);
-    expect(rows[0][27]).toBe("manual");
-    expect(rows[0][39]).toBe(true);
+    expect(rows[0][29]).toBe("manual");
+    expect(rows[0][41]).toBe(true);
   });
 
   it("pilihan Unknown tercatat bersama baris rate card yang dipakai", () => {
     const unk: Submission = { ...input, ground: [{ ...input.ground[0], choice: "unknown" }] };
     const rows = buildDetailRows("id-3", AT, unk, computeSubmission(unk, rc, airports), "1.0.0", V);
-    expect(rows[0][10]).toBe("Unknown");
-    expect(String(rows[0][32])).toBe("5: Car|km|Unknown");
+    expect(rows[0][12]).toBe("Unknown");
+    expect(String(rows[0][34])).toBe("5: Car|km|Unknown");
+  });
+
+  it("phone_number dan organization terisi kalau input punya nilainya, dan guest_category tidak pernah dipetakan ke organization", () => {
+    const withNew: Submission = { ...input, guestCategory: undefined, phoneNumber: "+62 812-345-678", organization: "CarbonEthics" };
+    const row = buildSubmissionRow("id-4", AT, withNew, computeSubmission(withNew, rc, airports), "1.0.0");
+    expect(row.slice(0, 8)).toEqual(["id-4", AT, "jakarta-summit", "Test Guest", "guest@example.com", "", "+62 812-345-678", "CarbonEthics"]);
   });
 
   it("rateCardVersion stabil untuk isi yang sama", () => {
@@ -106,8 +119,8 @@ describe("rate card dari snapshot menandai setiap baris perlu ditinjau", () => {
     const c = computeSubmission(input, snapshotRc, airports);
     const rows = buildDetailRows("id-snap", AT, input, c, "1.0.0", V);
     for (const r of rows) {
-      expect(r[39]).toBe(true);
-      expect(r[40]).toBe(SNAPSHOT_REVIEW_REASON);
+      expect(r[41]).toBe(true);
+      expect(r[42]).toBe(SNAPSHOT_REVIEW_REASON);
     }
   });
 
@@ -129,7 +142,7 @@ describe("roundedKg", () => {
     const r = roundedKg(c);
     expect(r.totalKg).toBe(r.groundKg + r.flightKg + r.hotelKg);
     const row = buildSubmissionRow("id-1", AT, input, c, "1.0.0");
-    expect([row[6], row[7], row[8], row[9]]).toEqual([r.groundKg, r.flightKg, r.hotelKg, r.totalKg]);
+    expect([row[8], row[9], row[10], row[11]]).toEqual([r.groundKg, r.flightKg, r.hotelKg, r.totalKg]);
   });
 });
 
@@ -147,6 +160,7 @@ describe("haul band dihitung sebelum dikali LEGS", () => {
   ];
   const s: Submission = {
     event: "", name: "Guest", email: "g@example.com", guestCategory: "Peserta",
+    phoneNumber: "", organization: "",
     ground: [], flights: [{ from: "CGK", to: "HKG", cabinClass: "Economy" }], hotels: [],
   };
   const c = computeSubmission(s, rc, ap);

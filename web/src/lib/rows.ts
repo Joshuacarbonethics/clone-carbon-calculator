@@ -118,50 +118,57 @@ export function rateCardVersion(rc: RateCard): string {
 const latlng = (p?: { lat: number; lng: number }) => (p ? `${p.lat},${p.lng}` : "");
 
 /**
- * Urutan kolom WAJIB sama dengan DETAIL_HEADERS di apps-script/Code.js (42 kolom).
+ * Urutan kolom WAJIB sama dengan DETAIL_HEADERS di apps-script/Code.js (44 kolom).
  * Komentar indeks di bawah memakai nama kolom persis seperti di array itu.
+ *
+ * phone_number/organization (7-8) disisipkan SETELAH guest_category (6), bukan menggantikannya
+ * -- guest_category legacy compatibility field buat kiriman dari UI lama, tidak pernah dipetakan
+ * ke organization. guestCategory sekarang opsional di schema, jadi default ke "" di sini.
  */
 export function buildDetailRows(
   id: string, at: string, input: Submission, c: Computed, appVersion: string, rcVersion: string,
 ): unknown[][] {
-  const base = [id, at, input.event, input.name, input.email, input.guestCategory];
+  const base = [
+    id, at, input.event, input.name, input.email,
+    input.guestCategory ?? "", input.phoneNumber, input.organization,
+  ];
   return c.items.map((it) => {
     const g = it.scope === "ground" ? input.ground[it.itemNo - 1] : undefined;
     const f = it.scope === "flight" ? input.flights[it.itemNo - 1] : undefined;
     const h = it.scope === "accommodation" ? input.hotels[it.itemNo - 1] : undefined;
     const seg = !f ? ["", ""] : !f.via ? [f.from, f.to] : it.segmentNo === 1 ? [f.from, f.via] : [f.via, f.to];
     return [
-      // 0-5   submission_id, submitted_at, event, name, email, guest_category
+      // 0-7   submission_id, submitted_at, event, name, email, guest_category, phone_number, organization
       ...base,
-      // 6-8   scope, item_no, segment_no
+      // 8-10  scope, item_no, segment_no
       it.scope, it.itemNo, it.segmentNo,
-      // 9     mode
+      // 11    mode
       g?.mode ?? "",
-      // 10    fuel
+      // 12    fuel
       g && it.row.factorCategory !== "NO CHOICE" ? it.row.factorCategory : "",
-      // 11-13 origin_typed, origin_selected, origin_latlng
+      // 13-15 origin_typed, origin_selected, origin_latlng
       g?.originTyped ?? "", g?.originLabel ?? "", latlng(g?.originLatLng),
-      // 14-16 destination_typed, destination_selected, destination_latlng
+      // 16-18 destination_typed, destination_selected, destination_latlng
       g?.destinationTyped ?? "", g?.destinationLabel ?? "", latlng(g?.destinationLatLng),
-      // 17-21 origin_airport, transit_airport, destination_airport, haul_band, cabin_class
+      // 19-23 origin_airport, transit_airport, destination_airport, haul_band, cabin_class
       seg[0], f?.via ?? "", seg[1], it.haulBand, f?.cabinClass ?? "",
-      // 22-25 city, star_rating, rooms, nights
+      // 24-27 city, star_rating, rooms, nights
       h?.city ?? "", h?.star ?? "", h?.rooms ?? "", h?.nights ?? "",
-      // 26    one_way_km
+      // 28    one_way_km
       it.oneWayKm,
-      // 27    distance_source
+      // 29    distance_source
       g ? g.distanceSource : f ? "haversine" : "",
-      // 28    legs
+      // 30    legs
       it.scope === "accommodation" ? "" : LEGS,
-      // 29-30 quantity, unit
+      // 31-32 quantity, unit
       it.quantity, it.row.unit,
-      // 31-33 ef_key, ef_row, ef_tco2e_per_unit
+      // 33-35 ef_key, ef_row, ef_tco2e_per_unit
       efKey(it.row), `${it.row.row}: ${efKey(it.row)}`, it.row.ef,
-      // 34-36 ef_source, ef_geography, ef_dataset_year
+      // 36-38 ef_source, ef_geography, ef_dataset_year
       it.row.source, it.row.geography, it.row.datasetYear,
-      // 37-38 rate_card_version, emission_tco2e
+      // 39-40 rate_card_version, emission_tco2e
       rcVersion, it.tco2e,
-      // 39-41 needs_review, review_reason, app_version
+      // 41-43 needs_review, review_reason, app_version
       it.needsReview, it.reviewReason, appVersion,
     ];
   });
@@ -186,8 +193,8 @@ export function roundedKg(c: Computed): { groundKg: number; flightKg: number; ho
 }
 
 /**
- * Urutan kolom WAJIB sama dengan SUBMISSION_HEADERS di apps-script/Code.js (12 kolom):
- * submission_id, submitted_at, event, name, email, guest_category,
+ * Urutan kolom WAJIB sama dengan SUBMISSION_HEADERS di apps-script/Code.js (14 kolom):
+ * submission_id, submitted_at, event, name, email, guest_category, phone_number, organization,
  * ground_kg, flight_kg, hotel_kg, total_kg, total_tco2e, app_version.
  */
 export function buildSubmissionRow(
@@ -195,7 +202,8 @@ export function buildSubmissionRow(
 ): unknown[] {
   const { groundKg, flightKg, hotelKg, totalKg } = roundedKg(c);
   return [
-    id, at, input.event, input.name, input.email, input.guestCategory,
+    id, at, input.event, input.name, input.email,
+    input.guestCategory ?? "", input.phoneNumber, input.organization,
     groundKg, flightKg, hotelKg, totalKg, c.totalTco2e, appVersion,
   ];
 }

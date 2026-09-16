@@ -53,12 +53,35 @@ export const hotelSchema = z.object({
 export const GUEST_CATEGORIES = ["Undangan / VIP", "Peserta", "Panitia Organisasi"] as const;
 export type GuestCategory = (typeof GUEST_CATEGORIES)[number];
 
+/**
+ * Permisif buat nomor internasional -- angka, `+`, spasi, tanda kurung, dan `-`. Jangan
+ * dipersempit ke digit doang, banyak format sah pakai semua karakter ini (mis. "+62 812
+ * (345) 678-90").
+ */
+const PHONE_PATTERN = /^[0-9+()\-\s]+$/;
+
+/**
+ * Legacy compatibility field: UI lama (main) masih kirim guestCategory. UI baru (branch
+ * feat/onboarding-ui-redesign) kirim phoneNumber + organization sebagai gantinya. Jangan
+ * pernah memetakan salah satu ke yang lain -- keduanya independen, dan guestCategory TIDAK
+ * pernah dianggap sebagai organization.
+ */
+export const phoneNumberSchema = z.string().trim().refine(
+  (v) => v === "" || (v.length >= 6 && v.length <= 30 && PHONE_PATTERN.test(v)),
+  { message: "Enter a valid phone number (6-30 characters)" },
+);
+
+export const organizationSchema = z.string().trim().max(120, "Organization must be at most 120 characters");
+
 export const submissionSchema = z
   .object({
     event: z.string().max(60).default(""),
     name: z.string().trim().min(1),
     email: z.string().trim().email(),
-    guestCategory: z.enum(GUEST_CATEGORIES),
+    // Optional, bukan dihapus: baris historis dan UI lama di main masih mengandalkan ini.
+    guestCategory: z.enum(GUEST_CATEGORIES).optional(),
+    phoneNumber: phoneNumberSchema.default(""),
+    organization: organizationSchema.default(""),
     ground: z.array(groundTripSchema).max(LIMITS.itemsPerScope.max).default([]),
     flights: z.array(flightSchema).max(LIMITS.itemsPerScope.max).default([]),
     hotels: z.array(hotelSchema).max(LIMITS.itemsPerScope.max).default([]),

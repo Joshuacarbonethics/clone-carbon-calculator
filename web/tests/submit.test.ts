@@ -113,7 +113,25 @@ describe("POST /api/submit", () => {
     const [action, body] = callGateway.mock.calls[0];
     expect(action).toBe("stage");
     expect(body.rows).toHaveLength(1);
-    expect(body.summary).toHaveLength(12);
+    expect(body.summary).toHaveLength(14);
+  });
+
+  // Payload UI baru (branch feat/onboarding-ui-redesign): phoneNumber + organization,
+  // TANPA guestCategory. Harus tetap lolos lewat data layer yang sama di main.
+  it("payload baru (phoneNumber + organization, tanpa guestCategory) -> row 44/14 kolom, urutan kolom benar", async () => {
+    verifyTurnstile.mockResolvedValue(true);
+    callGateway.mockResolvedValue({ staged: true, submissionId: "abcdefgh" });
+    const { guestCategory: _dropped, ...withoutGuestCategory } = payload;
+    const newFormatPayload = { ...withoutGuestCategory, phoneNumber: "+62 812-345-678", organization: "CarbonEthics" };
+    const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload: newFormatPayload }));
+    expect(res.status).toBe(200);
+    const [, body] = callGateway.mock.calls[0];
+    expect(body.summary).toHaveLength(14);
+    expect(body.summary.slice(0, 8)).toEqual(["abcdefgh", body.summary[1], "", "Guest", "guest@example.com", "", "+62 812-345-678", "CarbonEthics"]);
+    for (const row of body.rows) {
+      expect(row).toHaveLength(44);
+      expect(row.slice(0, 8)).toEqual(["abcdefgh", row[1], "", "Guest", "guest@example.com", "", "+62 812-345-678", "CarbonEthics"]);
+    }
   });
 
   it("gateway terus gagal -> dicoba 3 kali lalu 502 Not saved yet", async () => {
@@ -151,7 +169,7 @@ describe("POST /api/submit", () => {
     const { groundKg, flightKg, hotelKg, totalKg } = json.result;
     expect(totalKg).toBe(groundKg + flightKg + hotelKg);
     const summary = callGateway.mock.calls[0][1].summary as number[];
-    expect([groundKg, flightKg, hotelKg, totalKg]).toEqual([summary[6], summary[7], summary[8], summary[9]]);
+    expect([groundKg, flightKg, hotelKg, totalKg]).toEqual([summary[8], summary[9], summary[10], summary[11]]);
   });
 
   // I-3: getAirports() hanya dibutuhkan untuk segmen pesawat, tidak punya fallback snapshot,
