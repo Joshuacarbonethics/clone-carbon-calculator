@@ -23,15 +23,13 @@ function geocodeResponse(label: string, lat: number, lng: number) {
   return Promise.resolve(new Response(JSON.stringify({ candidates: [{ label, lat, lng }] }), { status: 200 }));
 }
 
-// Ketik query, klik Search DI DALAM baris field yang benar (bukan sembarang tombol "Search" di
-// layar -- From dan To bisa sama-sama dalam mode edit), lalu pilih kandidat yang muncul.
+// Ketik query -> live-suggestion otomatis menembak /api/geocode (didebounce) -> klik kandidat
+// begitu muncul. Nama kandidat dibuat unik per test jadi tidak perlu discope ke row tertentu.
 async function pickPlace(fieldLabel: string, query: string, candidateLabel: string) {
   const input = screen.getByLabelText(fieldLabel);
   fireEvent.change(input, { target: { value: query } });
-  const row = input.parentElement!;
-  fireEvent.click(within(row).getByRole("button", { name: "Search" }));
-  const radio = await screen.findByLabelText(candidateLabel);
-  fireEvent.click(radio);
+  const option = await screen.findByRole("button", { name: candidateLabel });
+  fireEvent.click(option);
 }
 
 // Klik "Change" pada field yang SAAT INI menampilkan `displayedLabel` (bukan field lain yang

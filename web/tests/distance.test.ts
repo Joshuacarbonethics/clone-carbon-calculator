@@ -18,11 +18,13 @@ describe("distance", () => {
     await expect(getDistanceKm({ lat: 1, lng: 1 }, { lat: 2, lng: 2 })).rejects.toThrow(/rute/i);
   });
 
-  it("geocode mengembalikan maksimal 3 kandidat", async () => {
+  it("geocode (fallback 'Search more') mengembalikan maksimal 3 kandidat, placeId dibuang", async () => {
     callGateway.mockResolvedValueOnce({
       status: "OK",
-      candidates: [1, 2, 3, 4].map((n) => ({ label: `L${n}`, lat: n, lng: n, placeId: null })),
+      candidates: [1, 2, 3, 4].map((n) => ({ label: `L${n}`, lat: n, lng: n, placeId: `p${n}` })),
     });
-    expect(await geocode("sme tower")).toHaveLength(3);
+    const result = await geocode("sme tower");
+    expect(result).toHaveLength(3);
+    expect(result[0]).toEqual({ label: "L1", lat: 1, lng: 1 });
   });
 });
