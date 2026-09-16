@@ -28,6 +28,9 @@ export interface Computed {
   totalTco2e: number;
 }
 
+/** Alasan tinjau ketika hitungan memakai snapshot beku, bukan rate card hidup. */
+export const SNAPSHOT_REVIEW_REASON = "rate card snapshot fallback";
+
 export function computeSubmission(input: Submission, rc: RateCard, airports: Airport[]): Computed {
   const items: ComputedItem[] = [];
   const ap = new Map(airports.map((a) => [a.iata, a]));
@@ -80,6 +83,18 @@ export function computeSubmission(input: Submission, rc: RateCard, airports: Air
       needsReview: false, reviewReason: "",
     });
   });
+
+  // Rate card diambil dari snapshot beku (gateway tak terjangkau) -> SEMUA baris hasil
+  // hitungan ini perlu ditinjau, apa pun alasannya sendiri. Faktornya bisa sudah basi
+  // terhadap sheet, dan tanpa penanda ini baris snapshot tidak bisa dibedakan dari baris
+  // yang dihitung memakai rate card hidup. Alasan lain (mis. jarak manual) TIDAK ditimpa,
+  // digabung supaya jejak tinjauannya lengkap.
+  if (rc.source === "snapshot") {
+    for (const it of items) {
+      it.reviewReason = it.reviewReason ? `${it.reviewReason}; ${SNAPSHOT_REVIEW_REASON}` : SNAPSHOT_REVIEW_REASON;
+      it.needsReview = true;
+    }
+  }
 
   const kg = (s: Scope) => items.filter((x) => x.scope === s).reduce((t, x) => t + x.tco2e, 0) * 1000;
   const groundKg = kg("ground");
@@ -153,6 +168,24 @@ export function buildDetailRows(
 }
 
 /**
+ * Angka kg yang dibulatkan satu desimal — SATU-SATUNYA sumber angka kg yang dipublikasikan.
+ * total_kg WAJIB sama dengan ground_kg + flight_kg + hotel_kg yang SUDAH dibulatkan (bukan
+ * hasil pembulatan terpisah dari totalKg mentah) supaya baris sheet cross-foot persis untuk
+ * audit ESG. Lihat OPEN_ISSUES / task-8 fix round 1.
+ *
+ * Dipakai bersama oleh baris Submissions DAN respons /api/submit: kalau respons memakai
+ * angka mentah, layar Result bisa menampilkan total yang berbeda 0,1 kg dari yang tersimpan
+ * di sheet — persis kelas selisih diam-diam yang proyek ini ada untuk mencegah.
+ */
+export function roundedKg(c: Computed): { groundKg: number; flightKg: number; hotelKg: number; totalKg: number } {
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const groundKg = r1(c.groundKg);
+  const flightKg = r1(c.flightKg);
+  const hotelKg = r1(c.hotelKg);
+  return { groundKg, flightKg, hotelKg, totalKg: groundKg + flightKg + hotelKg };
+}
+
+/**
  * Urutan kolom WAJIB sama dengan SUBMISSION_HEADERS di apps-script/Code.js (12 kolom):
  * submission_id, submitted_at, event, name, email, guest_category,
  * ground_kg, flight_kg, hotel_kg, total_kg, total_tco2e, app_version.
@@ -160,15 +193,9 @@ export function buildDetailRows(
 export function buildSubmissionRow(
   id: string, at: string, input: Submission, c: Computed, appVersion: string,
 ): unknown[] {
-  const r1 = (n: number) => Math.round(n * 10) / 10;
-  // total_kg WAJIB sama dengan ground_kg + flight_kg + hotel_kg yang sudah dibulatkan
-  // (bukan hasil pembulatan terpisah dari totalKg mentah) supaya baris ini cross-foot
-  // persis untuk audit ESG. Lihat OPEN_ISSUES / task-8 fix round 1.
-  const groundKg = r1(c.groundKg);
-  const flightKg = r1(c.flightKg);
-  const hotelKg = r1(c.hotelKg);
+  const { groundKg, flightKg, hotelKg, totalKg } = roundedKg(c);
   return [
     id, at, input.event, input.name, input.email, input.guestCategory,
-    groundKg, flightKg, hotelKg, groundKg + flightKg + hotelKg, c.totalTco2e, appVersion,
+    groundKg, flightKg, hotelKg, totalKg, c.totalTco2e, appVersion,
   ];
 }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { RateCard } from "@/src/lib/ratecard";
-import type { Submission } from "@/src/lib/schema";
+import { LIMITS, type Submission } from "@/src/lib/schema";
 import { ArrowButton } from "../components/ArrowButton";
 import { ChipGroup } from "../components/ChipGroup";
 import { Field } from "../components/Field";
@@ -24,13 +24,26 @@ export function Hotel({ rateCard, value, onChange, onNext, onBack }: Props) {
   const update = (id: string, p: Partial<Local>) => setItems((x) => x.map((it) => (it.id === id ? { ...it, ...p } : it)));
   const input = "h-[46px] w-full rounded-xl border border-line px-3.5 text-base aria-[invalid=true]:border-coral-500";
 
+  // Batasnya diambil dari schema.ts, bukan disalin: batas klien yang lebih longgar
+  // (mis. menerima 2,5 kamar atau 9999 malam) baru ketahuan di langkah Submit sebagai
+  // pesan "Invalid input" generik tanpa menunjuk field mana yang salah.
+  function countError(raw: string, { min, max }: { min: number; max: number }): string {
+    const n = Number(raw);
+    if (!raw.trim() || !Number.isInteger(n)) return `Enter a whole number from ${min} to ${max}`;
+    if (n < min) return `At least ${min}`;
+    if (n > max) return `At most ${max}`;
+    return "";
+  }
+
   function next() {
     const e: Record<string, string> = {};
     items.forEach((h) => {
       if (!h.city.trim()) e[`${h.id}.city`] = "Enter the city";
       if (!h.star) e[`${h.id}.star`] = "Choose a star rating";
-      if (!(Number(h.rooms) >= 1)) e[`${h.id}.rooms`] = "At least 1";
-      if (!(Number(h.nights) >= 1)) e[`${h.id}.nights`] = "At least 1";
+      const rooms = countError(h.rooms, LIMITS.rooms);
+      const nights = countError(h.nights, LIMITS.nights);
+      if (rooms) e[`${h.id}.rooms`] = rooms;
+      if (nights) e[`${h.id}.nights`] = nights;
     });
     setErrors(e);
     if (Object.keys(e).length) return;
@@ -63,12 +76,12 @@ export function Hotel({ rateCard, value, onChange, onNext, onBack }: Props) {
           <div className="flex gap-3">
             <div className="flex-1">
               <Field label="Rooms" error={errors[`${h.id}.rooms`]}>
-                {(a) => <input {...a} type="number" min="1" inputMode="numeric" className={input} value={h.rooms} onChange={(e) => update(h.id, { rooms: e.target.value })} />}
+                {(a) => <input {...a} type="number" step="1" min={LIMITS.rooms.min} max={LIMITS.rooms.max} inputMode="numeric" className={input} value={h.rooms} onChange={(e) => update(h.id, { rooms: e.target.value })} />}
               </Field>
             </div>
             <div className="flex-1">
               <Field label="Nights" error={errors[`${h.id}.nights`]}>
-                {(a) => <input {...a} type="number" min="1" inputMode="numeric" className={input} value={h.nights} onChange={(e) => update(h.id, { nights: e.target.value })} />}
+                {(a) => <input {...a} type="number" step="1" min={LIMITS.nights.min} max={LIMITS.nights.max} inputMode="numeric" className={input} value={h.nights} onChange={(e) => update(h.id, { nights: e.target.value })} />}
               </Field>
             </div>
           </div>

@@ -15,8 +15,13 @@ const SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js";
 
 export function TurnstileWidget({ onVerify }: { onVerify: (token: string) => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Ref "callback terbaru": widget Turnstile hanya di-render sekali (effect di bawah, deps []),
+  // tapi callback-nya bisa terpanggil jauh setelah itu — jadi ia membaca cb.current, bukan
+  // onVerify yang tertangkap saat mount. Penugasannya di effect, bukan saat render: menulis ref
+  // selagi render dilarang (react-hooks/refs) dan tidak aman di render konkuren. Effect ini
+  // dideklarasikan LEBIH DULU sehingga sudah berjalan sebelum effect render widget di bawah.
   const cb = useRef(onVerify);
-  cb.current = onVerify;
+  useEffect(() => { cb.current = onVerify; });
 
   useEffect(() => {
     const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";

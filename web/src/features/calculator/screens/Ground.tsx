@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { RateCard } from "@/src/lib/ratecard";
-import type { Submission } from "@/src/lib/schema";
+import { LIMITS, type Submission } from "@/src/lib/schema";
 import { ArrowButton } from "../components/ArrowButton";
 import { ChipGroup } from "../components/ChipGroup";
 import { PlaceField, type Place } from "../components/PlaceField";
@@ -137,7 +137,18 @@ export function Ground({ rateCard, value, onChange, onNext, onBack }: Props) {
       else if (!t.choice) e[`${t.id}.choice`] = "Choose the fuel";
       if (!t.from) e[`${t.id}.from`] = "Search and choose where you started";
       if (!t.to) e[`${t.id}.to`] = "Search and choose where you went";
-      if (t.distanceFailed && !(Number(t.manualKm) > 0)) e[`${t.id}.km`] = "Enter an estimated distance";
+      // Batas atas diambil dari schema.ts (bukan disalin) supaya sama persis dengan yang
+      // ditegakkan server: tanpa ini, 99999 km lolos di layar dan baru ditolak di Submit
+      // sebagai "Invalid input" generik, setelah tamu mengisi seluruh form.
+      if (t.distanceFailed) {
+        const km = Number(t.manualKm);
+        if (!(km > 0)) e[`${t.id}.km`] = "Enter an estimated distance";
+        else if (km > LIMITS.oneWayKm.max) e[`${t.id}.km`] = `At most ${LIMITS.oneWayKm.max} km`;
+      } else if (t.km !== null && t.km > LIMITS.oneWayKm.max) {
+        // Jarak dari Maps pun bisa melebihi batas server (rute lintas benua). Ditangkap di
+        // sini supaya tamu melihat penyebabnya di trip yang bersangkutan.
+        e[`${t.id}.km`] = `That is over ${LIMITS.oneWayKm.max} km — too far for a ground trip`;
+      }
     });
     setErrors(e);
     if (Object.keys(e).length) return;
@@ -172,11 +183,14 @@ export function Ground({ rateCard, value, onChange, onNext, onBack }: Props) {
             <PlaceField label="From" value={t.from} error={errors[`${t.id}.from`]} onChange={(p) => update(t.id, { from: p, km: null, distanceFailed: false })} />
             <PlaceField label="To" value={t.to} error={errors[`${t.id}.to`]} onChange={(p) => update(t.id, { to: p, km: null, distanceFailed: false })} />
             {t.km !== null && <p className="-mt-1.5 mb-3.5 text-[13px] text-frost-700">≈ {t.km} km each way</p>}
+            {!t.distanceFailed && errors[`${t.id}.km`] && (
+              <p className="-mt-2 mb-3.5 text-[13px] font-semibold text-coral-700">{errors[`${t.id}.km`]}</p>
+            )}
             {t.distanceFailed && (
               <div className="mb-4">
                 <label htmlFor={`km-${t.id}`} className="mb-1.5 block text-sm font-semibold text-label">Estimated distance (km, one way)</label>
                 <p className="mb-2 text-[13px] text-muted">We couldn’t calculate it automatically. Our team will review this trip.</p>
-                <input id={`km-${t.id}`} type="number" inputMode="decimal" min="0.1" value={t.manualKm}
+                <input id={`km-${t.id}`} type="number" inputMode="decimal" min="0.1" max={LIMITS.oneWayKm.max} value={t.manualKm}
                   onChange={(e) => update(t.id, { manualKm: e.target.value })}
                   aria-invalid={errors[`${t.id}.km`] ? true : undefined}
                   className="h-[46px] w-32 rounded-xl border border-line px-3.5 aria-[invalid=true]:border-coral-500" />

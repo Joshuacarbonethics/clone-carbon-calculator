@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { getAirports } from "@/src/lib/airports";
+import { getAirports, type Airport } from "@/src/lib/airports";
 import { callGateway } from "@/src/lib/gateway";
 import { allow, clientIp } from "@/src/lib/ratelimit";
 import { getRateCard } from "@/src/lib/ratecard-cache";
-import { buildDetailRows, buildSubmissionRow, computeSubmission, rateCardVersion } from "@/src/lib/rows";
+import { buildDetailRows, buildSubmissionRow, computeSubmission, rateCardVersion, roundedKg } from "@/src/lib/rows";
 import { submissionSchema } from "@/src/lib/schema";
 import { verifyTurnstile } from "@/src/lib/turnstile";
 
@@ -37,7 +37,22 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Invalid input", issues: parsed.error.issues }, { status: 422 });
   }
 
-  const [rc, airports] = await Promise.all([getRateCard(), getAirports()]);
+  // getAirports() hanya dibutuhkan untuk menyelesaikan segmen penerbangan. Untuk kiriman
+  // darat/hotel saja, memanggilnya berarti membaca ~4000 baris dari Apps Script tanpa guna —
+  // dan, karena getAirports() TIDAK punya fallback snapshot seperti getRateCard(), satu
+  // gangguan gateway dulu bisa menggagalkan kiriman yang sama sekali tidak memuat pesawat.
+  // Keduanya dibungkus: kegagalan jadi 503 terkendali, bukan 500 mentah.
+  let rc: Awaited<ReturnType<typeof getRateCard>>;
+  let airports: Airport[];
+  try {
+    [rc, airports] = await Promise.all([
+      getRateCard(),
+      parsed.data.flights.length > 0 ? getAirports() : Promise.resolve<Airport[]>([]),
+    ]);
+  } catch (err) {
+    console.error("[submit] gagal memuat rate card / bandara:", err);
+    return NextResponse.json({ ok: false, error: "Service temporarily unavailable" }, { status: 503 });
+  }
 
   // Hitung ulang di server. Angka apa pun yang dikirim browser diabaikan.
   // computeSubmission bisa MELEMPAR untuk input yang lolos zod tapi semantiknya
@@ -69,12 +84,10 @@ export async function POST(req: Request) {
         ok: true,
         submissionId: id,
         duplicate: res.duplicate,
-        result: {
-          groundKg: computed.groundKg,
-          flightKg: computed.flightKg,
-          hotelKg: computed.hotelKg,
-          totalKg: computed.totalKg,
-        },
+        // Angka yang SAMA dengan yang ditulis ke sheet (lihat roundedKg di rows.ts), bukan
+        // hasil hitungan mentah: layar Result tidak boleh menampilkan total yang berbeda
+        // dari baris Submissions, dan bagian-bagiannya harus menjumlah persis ke totalnya.
+        result: roundedKg(computed),
       });
     } catch (err) {
       lastError = err;

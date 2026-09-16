@@ -43,3 +43,42 @@ describe("buildRateCard", () => {
     expect(() => buildRateCard(tanpaPesawat)).toThrow(/pesawat/i);
   });
 });
+
+/**
+ * Aturan tunggal yang mengatur domain ini (CLAUDE.md): kolom Unit menentukan pengali
+ * quantity. Unit yang salah untuk suatu aktivitas membuat hasil meleset berkali lipat
+ * TANPA error apa pun — jadi buildRateCard harus gagal keras, bukan meneruskannya diam-diam.
+ */
+describe("buildRateCard asersi konsistensi unit", () => {
+  const ubah = (predicate: (r: (typeof RATE_CARD_ROWS)[number]) => boolean, unit: string) =>
+    RATE_CARD_ROWS.map((r) => (predicate(r) ? { ...r, unit } : r));
+
+  it("fixture yang sah tetap terbangun (tanpa regresi)", () => {
+    expect(() => buildRateCard(RATE_CARD_ROWS)).not.toThrow();
+  });
+
+  it("baris darat ber-unit room-night ditolak", () => {
+    const rows = ubah((r) => r.activity === "Car" && r.factorCategory === "Petrol", "room-night");
+    expect(() => buildRateCard(rows)).toThrow(/unit "room-night"/);
+  });
+
+  it("baris darat menerima km maupun passenger.km", () => {
+    expect(() => buildRateCard(ubah((r) => r.activity === "Car", "passenger.km"))).not.toThrow();
+    expect(() => buildRateCard(ubah((r) => r.activity === "Bus", "km"))).not.toThrow();
+  });
+
+  it("baris pesawat ber-unit km ditolak", () => {
+    const rows = ubah((r) => r.activity.startsWith("Flight") && /Economy/.test(r.factorCategory), "km");
+    expect(() => buildRateCard(rows)).toThrow(/pesawat harus ber-unit passenger\.km/);
+  });
+
+  it("baris hotel ber-unit passenger.km ditolak", () => {
+    const rows = ubah((r) => r.activity === "Hotel" && r.factorCategory === "3-star", "passenger.km");
+    expect(() => buildRateCard(rows)).toThrow(/hotel harus ber-unit room-night/);
+  });
+
+  it("baris yang disembunyikan dari form pun tetap diperiksa", () => {
+    const rows = ubah((r) => r.activity === "LRT / MRT / KRL", "room-night");
+    expect(() => buildRateCard(rows)).toThrow(/LRT \/ MRT \/ KRL/);
+  });
+});

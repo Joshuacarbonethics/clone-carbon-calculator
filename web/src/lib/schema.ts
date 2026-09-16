@@ -1,5 +1,17 @@
 import { z } from "zod";
 
+/**
+ * Batas numerik yang ditegakkan server. Diekspor supaya layar form memakai ANGKA YANG SAMA,
+ * bukan salinan yang bisa melenceng: batas klien yang lebih longgar berarti tamu baru
+ * ditolak di langkah terakhir dengan pesan generik, tanpa tahu field mana yang salah.
+ */
+export const LIMITS = {
+  rooms: { min: 1, max: 50 },
+  nights: { min: 1, max: 60 },
+  /** Jarak sekali jalan satu trip darat (juga dipakai isian km manual saat Maps gagal). */
+  oneWayKm: { max: 5000 },
+} as const;
+
 export const latLngSchema = z.object({ lat: z.number(), lng: z.number() });
 
 export const groundTripSchema = z.object({
@@ -11,7 +23,7 @@ export const groundTripSchema = z.object({
   destinationTyped: z.string().default(""),
   destinationLabel: z.string().min(1),
   destinationLatLng: latLngSchema,
-  oneWayKm: z.number().positive().max(5000),
+  oneWayKm: z.number().positive().max(LIMITS.oneWayKm.max),
   distanceSource: z.enum(["maps", "manual"]).default("maps"),
 });
 
@@ -27,8 +39,8 @@ export const flightSchema = z
 export const hotelSchema = z.object({
   city: z.string().min(1),
   star: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
-  rooms: z.number().int().min(1).max(50),
-  nights: z.number().int().min(1).max(60),
+  rooms: z.number().int().min(LIMITS.rooms.min).max(LIMITS.rooms.max),
+  nights: z.number().int().min(LIMITS.nights.min).max(LIMITS.nights.max),
 });
 
 export const GUEST_CATEGORIES = ["Undangan / VIP", "Peserta", "Panitia Organisasi"] as const;

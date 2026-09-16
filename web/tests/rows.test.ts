@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildDetailRows, buildSubmissionRow, computeSubmission, rateCardVersion } from "@/src/lib/rows";
+import {
+  buildDetailRows, buildSubmissionRow, computeSubmission, rateCardVersion, roundedKg,
+  SNAPSHOT_REVIEW_REASON,
+} from "@/src/lib/rows";
 import { buildRateCard } from "@/src/lib/ratecard";
 import type { Submission } from "@/src/lib/schema";
 import type { Airport } from "@/src/lib/airports";
@@ -74,6 +77,59 @@ describe("computeSubmission", () => {
 
   it("rateCardVersion stabil untuk isi yang sama", () => {
     expect(rateCardVersion(buildRateCard(RATE_CARD_ROWS))).toBe(V);
+  });
+});
+
+/**
+ * Rate card yang berasal dari snapshot beku (gateway tak terjangkau) menghasilkan angka
+ * dari faktor yang bisa sudah basi terhadap sheet. Tanpa penanda, baris itu tidak bisa
+ * dibedakan dari baris yang dihitung memakai rate card hidup.
+ */
+describe("rate card dari snapshot menandai setiap baris perlu ditinjau", () => {
+  const snapshotRc = { ...buildRateCard(RATE_CARD_ROWS), source: "snapshot" as const };
+  const liveRc = { ...buildRateCard(RATE_CARD_ROWS), source: "live" as const };
+
+  it("semua item (darat, pesawat, hotel) ditandai needsReview dengan alasan fallback", () => {
+    const c = computeSubmission(input, snapshotRc, airports);
+    expect(c.items).toHaveLength(4); // 1 darat + 2 segmen pesawat + 1 hotel
+    expect(c.items.every((i) => i.needsReview)).toBe(true);
+    expect(c.items.every((i) => i.reviewReason.includes(SNAPSHOT_REVIEW_REASON))).toBe(true);
+  });
+
+  it("alasan yang sudah ada tidak ditimpa, digabung", () => {
+    const manual: Submission = { ...input, ground: [{ ...input.ground[0], distanceSource: "manual" }] };
+    const c = computeSubmission(manual, snapshotRc, airports);
+    expect(c.items[0].reviewReason).toBe(`distance entered manually; ${SNAPSHOT_REVIEW_REASON}`);
+  });
+
+  it("menembus ke kolom needs_review / review_reason di baris Details", () => {
+    const c = computeSubmission(input, snapshotRc, airports);
+    const rows = buildDetailRows("id-snap", AT, input, c, "1.0.0", V);
+    for (const r of rows) {
+      expect(r[39]).toBe(true);
+      expect(r[40]).toBe(SNAPSHOT_REVIEW_REASON);
+    }
+  });
+
+  it("rate card hidup TIDAK ditandai oleh alasan ini", () => {
+    const c = computeSubmission(input, liveRc, airports);
+    expect(c.items.some((i) => i.needsReview)).toBe(false);
+    expect(c.items.some((i) => i.reviewReason.includes(SNAPSHOT_REVIEW_REASON))).toBe(false);
+  });
+
+  it("rate card tanpa penanda source (mis. dari tes lama) berperilaku seperti live", () => {
+    const c = computeSubmission(input, buildRateCard(RATE_CARD_ROWS), airports);
+    expect(c.items.some((i) => i.needsReview)).toBe(false);
+  });
+});
+
+describe("roundedKg", () => {
+  it("dipakai bersama baris sheet dan respons API, dan selalu cross-foot", () => {
+    const c = computeSubmission(input, rc, airports);
+    const r = roundedKg(c);
+    expect(r.totalKg).toBe(r.groundKg + r.flightKg + r.hotelKg);
+    const row = buildSubmissionRow("id-1", AT, input, c, "1.0.0");
+    expect([row[6], row[7], row[8], row[9]]).toEqual([r.groundKg, r.flightKg, r.hotelKg, r.totalKg]);
   });
 });
 

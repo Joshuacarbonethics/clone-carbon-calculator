@@ -51,3 +51,105 @@ describe("Hotel", () => {
     expect(screen.getByLabelText("City")).toBeDefined();
   });
 });
+
+/**
+ * I-5: batas klien harus sama dengan yang ditegakkan zod di server (LIMITS di schema.ts).
+ * Batas klien yang lebih longgar berarti tamu mengisi seluruh form lalu ditolak di langkah
+ * terakhir dengan pesan "Invalid input" generik yang tidak menunjuk field mana pun.
+ */
+describe("Hotel batas kamar/malam sama dengan schema", () => {
+  function renderHotel() {
+    const onNext = vi.fn();
+    const onChange = vi.fn();
+    render(<Hotel rateCard={rc} value={[]} onChange={onChange} onNext={onNext} onBack={noop} />);
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Jakarta" } });
+    fireEvent.click(screen.getByLabelText("4 ★"));
+    const set = (label: string, v: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: v } });
+    const submit = () => fireEvent.click(screen.getByText("Continue"));
+    return { onNext, onChange, set, submit };
+  }
+
+  it("kamar pecahan ditolak di layar, tidak diteruskan ke server", () => {
+    const { set, submit, onNext } = renderHotel();
+    set("Rooms", "2.5");
+    submit();
+    expect(screen.getByText("Enter a whole number from 1 to 50")).toBeDefined();
+    expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it("kamar di atas batas schema (50) ditolak", () => {
+    const { set, submit, onNext } = renderHotel();
+    set("Rooms", "51");
+    submit();
+    expect(screen.getByText("At most 50")).toBeDefined();
+    expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it("malam di atas batas schema (60) ditolak", () => {
+    const { set, submit, onNext } = renderHotel();
+    set("Nights", "9999");
+    submit();
+    expect(screen.getByText("At most 60")).toBeDefined();
+    expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it("malam kosong / bukan angka ditolak", () => {
+    const { set, submit, onNext } = renderHotel();
+    set("Nights", "");
+    submit();
+    expect(screen.getByText("Enter a whole number from 1 to 60")).toBeDefined();
+    expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it("nilai di dalam batas tetap lolos", () => {
+    const { set, submit, onNext, onChange } = renderHotel();
+    set("Rooms", "50");
+    set("Nights", "60");
+    submit();
+    expect(onNext).toHaveBeenCalled();
+    expect(onChange).toHaveBeenCalledWith([{ city: "Jakarta", star: 4, rooms: 50, nights: 60 }]);
+  });
+});
+
+describe("Ground batas jarak manual sama dengan schema", () => {
+  // Trip tersimpan dengan distanceSource "manual" -> layar langsung memunculkan isian km
+  // manual tanpa perlu memancing kegagalan /api/distance lebih dulu.
+  const savedManualTrip = {
+    mode: "car", choice: "petrol",
+    originTyped: "a", originLabel: "A", originLatLng: { lat: -6.2, lng: 106.8 },
+    destinationTyped: "b", destinationLabel: "B", destinationLatLng: { lat: -6.3, lng: 106.8 },
+    oneWayKm: 12, distanceSource: "manual" as const,
+  };
+
+  function renderManual() {
+    const onNext = vi.fn();
+    const onChange = vi.fn();
+    render(<Ground rateCard={rc} value={[savedManualTrip]} onChange={onChange} onNext={onNext} onBack={noop} />);
+    const km = screen.getByLabelText("Estimated distance (km, one way)");
+    return { onNext, onChange, km, submit: () => fireEvent.click(screen.getByText("Continue")) };
+  }
+
+  it("jarak di atas batas schema (5000 km) ditolak di layar", () => {
+    const { km, submit, onNext } = renderManual();
+    fireEvent.change(km, { target: { value: "99999" } });
+    submit();
+    expect(screen.getByText("At most 5000 km")).toBeDefined();
+    expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it("jarak kosong tetap memakai pesan lama", () => {
+    const { km, submit, onNext } = renderManual();
+    fireEvent.change(km, { target: { value: "" } });
+    submit();
+    expect(screen.getByText("Enter an estimated distance")).toBeDefined();
+    expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it("jarak di dalam batas lolos", () => {
+    const { km, submit, onNext, onChange } = renderManual();
+    fireEvent.change(km, { target: { value: "5000" } });
+    submit();
+    expect(onNext).toHaveBeenCalled();
+    expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ oneWayKm: 5000, distanceSource: "manual" })]);
+  });
+});

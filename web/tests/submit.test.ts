@@ -1,22 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { callGateway, verifyTurnstile, allow } = vi.hoisted(() => ({
+const { callGateway, verifyTurnstile, allow, getAirports, getRateCard } = vi.hoisted(() => ({
   callGateway: vi.fn(),
   verifyTurnstile: vi.fn(),
   allow: vi.fn(),
+  getAirports: vi.fn(),
+  getRateCard: vi.fn(),
 }));
 
 vi.mock("@/src/lib/gateway", () => ({ callGateway, GatewayError: class extends Error {} }));
 vi.mock("@/src/lib/turnstile", () => ({ verifyTurnstile }));
 vi.mock("@/src/lib/ratelimit", () => ({ allow, clientIp: () => "127.0.0.1" }));
-vi.mock("@/src/lib/airports", () => ({ getAirports: async () => [] }));
-vi.mock("@/src/lib/ratecard-cache", async () => {
-  const { buildRateCard } = await import("@/src/lib/ratecard");
-  const { RATE_CARD_ROWS } = await import("./fixtures/ratecard");
-  return { getRateCard: async () => buildRateCard(RATE_CARD_ROWS) };
-});
+vi.mock("@/src/lib/airports", () => ({ getAirports }));
+vi.mock("@/src/lib/ratecard-cache", () => ({ getRateCard }));
 
 import { POST } from "@/app/api/submit/route";
+import { buildRateCard } from "@/src/lib/ratecard";
+import { RATE_CARD_ROWS } from "./fixtures/ratecard";
+
+const CGK = { iata: "CGK", name: "Soekarno-Hatta", city: "Jakarta", country: "Indonesia", lat: -6.125567, lng: 106.655897, type: "large_airport" };
+const SIN = { iata: "SIN", name: "Changi", city: "Singapore", country: "Singapore", lat: 1.36442, lng: 103.991531, type: "large_airport" };
 
 const payload = {
   event: "",
@@ -41,6 +44,10 @@ beforeEach(() => {
   verifyTurnstile.mockReset();
   allow.mockReset();
   allow.mockReturnValue(true);
+  getAirports.mockReset();
+  getAirports.mockResolvedValue([CGK, SIN]);
+  getRateCard.mockReset();
+  getRateCard.mockResolvedValue({ ...buildRateCard(RATE_CARD_ROWS), source: "live" });
 });
 
 describe("POST /api/submit", () => {
@@ -98,7 +105,57 @@ describe("POST /api/submit", () => {
     callGateway.mockResolvedValue({ written: 1, duplicate: false });
     const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload: { ...payload, totalKg: 0 } }));
     const json = await res.json();
-    expect(json.result.totalKg).toBeCloseTo(10 * 2 * 1.62e-4 * 1000, 6);
+    // 10 km x 2 leg x 1,62e-4 tCO2e = 3,24 kg mentah -> 3,2 kg setelah dibulatkan.
+    // Respons SENGAJA memakai angka yang sudah dibulatkan, sama dengan yang masuk sheet.
+    expect(json.result.totalKg).toBe(3.2);
+  });
+
+  // M-1: layar Result tidak boleh menampilkan total yang berbeda dari baris Submissions,
+  // dan bagian-bagiannya harus menjumlah persis ke totalnya (cross-foot), sama seperti
+  // baris sheet-nya sendiri.
+  it("result yang dikembalikan = angka yang ditulis ke sheet, dan cross-foot persis", async () => {
+    verifyTurnstile.mockResolvedValue(true);
+    callGateway.mockResolvedValue({ written: 1, duplicate: false });
+    const withEverything = {
+      ...payload,
+      flights: [{ from: "CGK", to: "SIN", cabinClass: "Economy" }],
+      hotels: [{ city: "Jakarta", star: 4, rooms: 1, nights: 2 }],
+    };
+    const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload: withEverything }));
+    const json = await res.json();
+    const { groundKg, flightKg, hotelKg, totalKg } = json.result;
+    expect(totalKg).toBe(groundKg + flightKg + hotelKg);
+    const summary = callGateway.mock.calls[0][1].summary as number[];
+    expect([groundKg, flightKg, hotelKg, totalKg]).toEqual([summary[6], summary[7], summary[8], summary[9]]);
+  });
+
+  // I-3: getAirports() hanya dibutuhkan untuk segmen pesawat, tidak punya fallback snapshot,
+  // dan lemparannya dulu tidak tertangkap route ini.
+  it("kiriman tanpa penerbangan tidak memanggil getAirports sama sekali, walau getAirports rusak", async () => {
+    verifyTurnstile.mockResolvedValue(true);
+    callGateway.mockResolvedValue({ written: 1, duplicate: false });
+    getAirports.mockRejectedValue(new Error("gateway bandara mati"));
+    const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload }));
+    expect(res.status).toBe(200);
+    expect(getAirports).not.toHaveBeenCalled();
+  });
+
+  it("kiriman dengan penerbangan saat getAirports gagal -> 503 terkendali, bukan 500 mentah", async () => {
+    verifyTurnstile.mockResolvedValue(true);
+    getAirports.mockRejectedValue(new Error("gateway bandara mati"));
+    const withFlight = { ...payload, ground: [], flights: [{ from: "CGK", to: "SIN", cabinClass: "Economy" }] };
+    const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload: withFlight }));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ ok: false, error: "Service temporarily unavailable" });
+    expect(callGateway).not.toHaveBeenCalled();
+  });
+
+  it("getRateCard gagal total -> 503 terkendali", async () => {
+    verifyTurnstile.mockResolvedValue(true);
+    getRateCard.mockRejectedValue(new Error("rate card mati"));
+    const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload }));
+    expect(res.status).toBe(503);
+    expect(callGateway).not.toHaveBeenCalled();
   });
 
   // Task 8 review: computeSubmission bisa lolos zod (mis. panjang IATA benar) tapi
@@ -110,7 +167,8 @@ describe("POST /api/submit", () => {
     const withUnknownAirport = {
       ...payload,
       ground: [],
-      flights: [{ from: "CGK", to: "SIN", cabinClass: "Economy" }],
+      // "ZZZ" lolos zod (panjangnya 3) tapi tidak ada di tabel bandara.
+      flights: [{ from: "ZZZ", to: "SIN", cabinClass: "Economy" }],
     };
     const res = await POST(req({ turnstileToken: "ok", payload: withUnknownAirport }));
     expect(res.status).toBe(422);
