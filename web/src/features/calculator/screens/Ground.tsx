@@ -148,6 +148,11 @@ export function Ground({ rateCard, value, onChange, onNext, onBack }: Props) {
         // Jarak dari Maps pun bisa melebihi batas server (rute lintas benua). Ditangkap di
         // sini supaya tamu melihat penyebabnya di trip yang bersangkutan.
         e[`${t.id}.km`] = `That is over ${LIMITS.oneWayKm.max} km — too far for a ground trip`;
+      } else if (t.from && t.to && t.km === null) {
+        // Jarak belum ada: request /api/distance masih berjalan (atau belum sempat mulai) dan
+        // belum juga gagal. Tanpa cabang ini validasi lolos tanpa error, lalu toTrip()
+        // mengembalikan null karena km masih null -- trip tamu hilang diam-diam dari submission.
+        e[`${t.id}.km`] = "Still working out the distance — try again in a moment";
       }
     });
     setErrors(e);

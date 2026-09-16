@@ -98,3 +98,85 @@ describe("Ground /api/distance stale-response race (Fix 1)", () => {
     expect(screen.queryByText(/999/)).toBeNull();
   });
 });
+
+/**
+ * Menekan Continue selagi /api/distance untuk sebuah trip MASIH berjalan: km-nya null dan
+ * distanceFailed masih false, jadi sebelum perbaikan tidak ada satu pun cabang validasi yang
+ * menangkapnya. Validasi lolos tanpa error, lalu toTrip() mengembalikan null karena km falsy
+ * dan trip itu tersaring keluar dari array -- trip tamu lenyap dari submission tanpa tanda.
+ */
+describe("Ground menekan Continue selagi jarak belum selesai dihitung", () => {
+  function stubFetch(onDistance: (d: Deferred) => void) {
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = JSON.parse(String(init?.body ?? "{}")) as { query?: string };
+      if (url.startsWith("/api/geocode")) {
+        if (body.query === "Origin") return geocodeResponse("Origin HQ", 1, 1);
+        return geocodeResponse("Destination A", 2, 2);
+      }
+      if (url.startsWith("/api/distance")) {
+        const d = deferred();
+        onDistance(d);
+        return d.promise;
+      }
+      throw new Error(`fetch tidak terduga di tes: ${url}`);
+    }));
+  }
+
+  async function fillTripWithPendingDistance() {
+    const calls: Deferred[] = [];
+    stubFetch((d) => calls.push(d));
+    const onNext = vi.fn();
+    const onChange = vi.fn();
+    render(<Ground rateCard={rc} value={[]} onChange={onChange} onNext={onNext} onBack={noop} />);
+    // Moda dan bahan bakar diisi lengkap supaya satu-satunya hal yang belum siap adalah jarak --
+    // kalau Continue tertahan, itu karena jarak, bukan karena field lain yang kosong.
+    fireEvent.click(screen.getByLabelText("Car"));
+    fireEvent.click(screen.getByLabelText("Petrol"));
+    await pickPlace("From", "Origin", "Origin HQ");
+    await pickPlace("To", "Dest A", "Destination A");
+    await waitFor(() => expect(calls).toHaveLength(1));
+    return { calls, onNext, onChange, submit: () => fireEvent.click(screen.getByText("Continue")) };
+  }
+
+  it("menahan Continue dan menampilkan pesan, bukan membuang trip diam-diam", async () => {
+    const { onNext, onChange, submit } = await fillTripWithPendingDistance();
+
+    submit();
+
+    expect(screen.getByText("Still working out the distance — try again in a moment")).toBeDefined();
+    expect(onNext).not.toHaveBeenCalled();
+    // Yang paling berbahaya: lolos ke langkah berikutnya dengan array KOSONG.
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("begitu jarak selesai, Continue jalan normal dan trip ikut terkirim", async () => {
+    const { calls, onNext, onChange, submit } = await fillTripWithPendingDistance();
+
+    calls[0].resolve(new Response(JSON.stringify({ km: 42 }), { status: 200 }));
+    await screen.findByText("≈ 42 km each way");
+
+    submit();
+
+    expect(onNext).toHaveBeenCalled();
+    expect(onChange).toHaveBeenCalledWith([
+      expect.objectContaining({ mode: "car", choice: "petrol", oneWayKm: 42, distanceSource: "maps" }),
+    ]);
+  });
+
+  it("trip yang jarak otomatisnya gagal tetap bisa lanjut lewat isian km manual", async () => {
+    const { calls, onNext, onChange, submit } = await fillTripWithPendingDistance();
+
+    calls[0].resolve(new Response("{}", { status: 502 }));
+    const km = await screen.findByLabelText("Estimated distance (km, one way)");
+    fireEvent.change(km, { target: { value: "17" } });
+
+    submit();
+
+    expect(screen.queryByText("Still working out the distance — try again in a moment")).toBeNull();
+    expect(onNext).toHaveBeenCalled();
+    expect(onChange).toHaveBeenCalledWith([
+      expect.objectContaining({ oneWayKm: 17, distanceSource: "manual" }),
+    ]);
+  });
+});
