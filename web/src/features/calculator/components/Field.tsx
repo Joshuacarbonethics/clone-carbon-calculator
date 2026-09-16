@@ -13,7 +13,7 @@ export function Field({ label, hint, error, children }: Props) {
   const errId = `${id}-err`;
   return (
     <div className="mb-4">
-      <label htmlFor={id} className={`mb-1.5 block text-sm font-semibold ${error ? "text-coral-700" : "text-label"}`}>
+      <label htmlFor={id} className={`mb-1.5 block text-xs font-medium ${error ? "text-coral-700" : "text-label"}`}>
         {label}
       </label>
       {hint && <p className="-mt-0.5 mb-2 text-[13px] leading-snug text-muted">{hint}</p>}

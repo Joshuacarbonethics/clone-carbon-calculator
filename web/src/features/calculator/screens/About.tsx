@@ -1,60 +1,83 @@
-import { useState } from "react";
-import { GUEST_CATEGORIES, type GuestCategory } from "@/src/lib/schema";
+import { useRef, useState, type Ref } from "react";
+import { organizationSchema, phoneNumberSchema } from "@/src/lib/schema";
 import { ArrowButton } from "../components/ArrowButton";
 import { Field } from "../components/Field";
-import { OptionCard } from "../components/OptionCard";
 import { StickyNav } from "../components/StickyNav";
 
-const LABEL: Record<GuestCategory, string> = {
-  "Undangan / VIP": "Invited guest / VIP",
-  Peserta: "Participant",
-  "Panitia Organisasi": "Organizing committee",
-};
-
-interface Props {
-  value: { name: string; email: string; guestCategory: GuestCategory };
-  onChange: (v: Partial<Props["value"]>) => void;
-  onNext: () => void;
-  onBack: () => void;
+interface AboutValue {
+  name: string;
+  email: string;
+  phoneNumber: string;
+  organization: string;
 }
 
-export function About({ value, onChange, onNext, onBack }: Props) {
-  const [errors, setErrors] = useState<Record<string, string>>({});
+interface Props {
+  value: AboutValue;
+  onChange: (v: Partial<AboutValue>) => void;
+  onNext: () => void;
+  continueRef?: Ref<HTMLButtonElement>;
+}
+
+type FieldName = keyof AboutValue;
+
+export function About({ value, onChange, onNext, continueRef }: Props) {
+  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const organizationRef = useRef<HTMLInputElement>(null);
 
   function next() {
-    const e: Record<string, string> = {};
+    const e: Partial<Record<FieldName, string>> = {};
     if (!value.name.trim()) e.name = "Enter your full name";
-    if (!/^\S+@\S+\.\S+$/.test(value.email)) e.email = "Enter a valid email address";
+    if (!/^\S+@\S+\.\S+$/.test(value.email.trim())) e.email = "Enter a valid email address";
+
+    if (!value.phoneNumber.trim()) {
+      e.phoneNumber = "Enter your phone number";
+    } else {
+      const phone = phoneNumberSchema.safeParse(value.phoneNumber);
+      if (!phone.success) e.phoneNumber = phone.error.issues[0]?.message;
+    }
+
+    if (!value.organization.trim()) {
+      e.organization = "Enter your organization";
+    } else {
+      const organization = organizationSchema.safeParse(value.organization);
+      if (!organization.success) e.organization = organization.error.issues[0]?.message;
+    }
+
     setErrors(e);
-    if (Object.keys(e).length === 0) onNext();
+    const firstInvalid = (Object.keys(e) as FieldName[])[0];
+    if (firstInvalid) {
+      ({
+        name: nameRef,
+        email: emailRef,
+        phoneNumber: phoneRef,
+        organization: organizationRef,
+      })[firstInvalid].current?.focus();
+      return;
+    }
+    onNext();
   }
 
-  const input = "h-[46px] w-full rounded-xl border border-line bg-white px-3.5 text-base outline-none focus:border-navy focus:ring-2 focus:ring-navy/30 aria-[invalid=true]:border-coral-500";
+  const input = "h-10 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none transition focus:border-navy focus:ring-2 focus:ring-navy/20 aria-[invalid=true]:border-coral-500";
 
   return (
     <>
-      <h1 className="mb-2.5 text-[26px] font-semibold tracking-tight text-navy" tabIndex={-1}>About you</h1>
+      <h1 className="mb-7 text-[22px] font-medium tracking-tight text-label" tabIndex={-1}>About You</h1>
       <Field label="Full name" error={errors.name}>
-        {(a) => <input {...a} className={input} autoComplete="name" value={value.name} onChange={(e) => onChange({ name: e.target.value })} />}
+        {(a) => <input {...a} ref={nameRef} className={input} autoComplete="name" value={value.name} onChange={(e) => onChange({ name: e.target.value })} />}
       </Field>
-      <Field label="Email address" hint="So we can match your answers to your registration." error={errors.email}>
-        {(a) => <input {...a} type="email" inputMode="email" className={input} autoComplete="email" value={value.email} onChange={(e) => onChange({ email: e.target.value })} />}
+      <Field label="Email address" error={errors.email}>
+        {(a) => <input {...a} ref={emailRef} type="email" inputMode="email" className={input} autoComplete="email" value={value.email} onChange={(e) => onChange({ email: e.target.value })} />}
       </Field>
-      <fieldset className="mb-4 border-0 p-0">
-        <legend className="mb-1.5 text-sm font-semibold text-label">Guest category</legend>
-        {GUEST_CATEGORIES.map((c) => (
-          <OptionCard
-            key={c}
-            type="radio"
-            name="guestCategory"
-            title={LABEL[c]}
-            ariaLabel={LABEL[c]}
-            checked={value.guestCategory === c}
-            onChange={() => onChange({ guestCategory: c })}
-          />
-        ))}
-      </fieldset>
-      <StickyNav onBack={onBack}><ArrowButton type="button" onClick={next}>Continue</ArrowButton></StickyNav>
+      <Field label="Phone number" error={errors.phoneNumber}>
+        {(a) => <input {...a} ref={phoneRef} type="tel" inputMode="tel" className={input} autoComplete="tel" value={value.phoneNumber} onChange={(e) => onChange({ phoneNumber: e.target.value })} />}
+      </Field>
+      <Field label="Organization" error={errors.organization}>
+        {(a) => <input {...a} ref={organizationRef} className={input} autoComplete="organization" value={value.organization} onChange={(e) => onChange({ organization: e.target.value })} />}
+      </Field>
+      <StickyNav><ArrowButton ref={continueRef} type="button" size="compact" onClick={next}>Continue</ArrowButton></StickyNav>
     </>
   );
 }

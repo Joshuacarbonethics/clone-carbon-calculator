@@ -1,14 +1,52 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { initialState, loadDraft, saveDraft, stepsFor, wizardReducer, type Draft, type WizardState } from "@/src/features/calculator/state";
+import * as wizardState from "@/src/features/calculator/state";
+
+const CGK = {
+  iata: "CGK",
+  name: "Soekarno-Hatta International Airport",
+  city: "Jakarta",
+  country: "Indonesia",
+  lat: -6.125567,
+  lng: 106.655897,
+  type: "large_airport",
+};
 
 describe("stepsFor", () => {
   it("hanya menampilkan bagian yang dipilih", () => {
     expect(stepsFor({ ground: true, flight: false, hotel: true }))
       .toEqual(["intro", "about", "modes", "ground", "hotel", "review", "result"]);
   });
+
+  it("mengurutkan hanya kategori perjalanan yang dipilih", () => {
+    const selectedTravelSteps = (wizardState as unknown as {
+      selectedTravelSteps?: (modes: { ground: boolean; flight: boolean; hotel: boolean }) => string[];
+    }).selectedTravelSteps;
+    expect(typeof selectedTravelSteps).toBe("function");
+    expect(selectedTravelSteps?.({ ground: false, flight: true, hotel: true })).toEqual(["flight", "hotel"]);
+  });
 });
 
 describe("wizardReducer", () => {
+  it("memulai draft UI baru tanpa guest category dan dengan cache bandara kosong", () => {
+    const { draft } = initialState("Event");
+    expect(draft.data).toMatchObject({
+      event: "Event",
+      name: "",
+      email: "",
+      phoneNumber: "",
+      organization: "",
+    });
+    expect("guestCategory" in draft.data).toBe(false);
+    expect((draft as unknown as { airportCache?: unknown }).airportCache).toEqual({});
+  });
+
+  it("menyimpan airport pilihan di cache berdasarkan IATA tanpa memasukkannya ke payload", () => {
+    const state = wizardReducer(initialState("Event"), { type: "cacheAirport", airport: CGK } as never);
+    expect(state.draft.airportCache).toEqual({ CGK });
+    expect("airportCache" in state.draft.data).toBe(false);
+  });
+
   it("submissionId dibuat sekali, saat state awal", () => {
     const s = initialState("");
     const s2 = wizardReducer(s, { type: "next" });
@@ -70,10 +108,23 @@ describe("loadDraft — kompatibilitas draft lama (sebelum phoneNumber/organizat
     expect(loaded?.data.organization).toBe("");
   });
 
+  it("draft lama tanpa airportCache diberi cache kosong", () => {
+    const current = initialState("Event").draft;
+    const oldDraft = {
+      submissionId: current.submissionId,
+      modes: current.modes,
+      data: current.data,
+    };
+    localStorage.setItem("ecc-draft-v1", JSON.stringify(oldDraft));
+
+    expect(loadDraft()?.airportCache).toEqual({});
+  });
+
   it("draft baru yang sudah punya phoneNumber/organization TIDAK ditimpa default kosong", () => {
     const draftBaru: Draft = {
       submissionId: "s-baru",
       modes: { ground: false, flight: false, hotel: false },
+      airportCache: {},
       data: {
         event: "", name: "Guest Baru", email: "baru@example.com", guestCategory: "Peserta",
         phoneNumber: "+62 812-345-678", organization: "CarbonEthics",

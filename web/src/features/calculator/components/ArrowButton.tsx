@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import { forwardRef, type ButtonHTMLAttributes } from "react";
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "navy" | "outline";
@@ -6,11 +6,15 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 /** Pola dari web_carbonethics. Lebar mengikuti isi, TIDAK full width. */
-export function ArrowButton({ variant = "navy", size = "default", className = "", children, ...rest }: Props) {
+export const ArrowButton = forwardRef<HTMLButtonElement, Props>(function ArrowButton(
+  { variant = "navy", size = "default", className = "", children, ...rest },
+  ref,
+) {
   const solid = variant === "navy";
   const compact = size === "compact";
   return (
     <button
+      ref={ref}
       {...rest}
       className={`group inline-flex items-center justify-between border border-navy font-semibold transition-[background-position,color] duration-300 bg-no-repeat bg-[length:250%_100%] bg-[position:92%_0] hover:bg-[position:8%_0] disabled:cursor-progress disabled:opacity-75 ${
         compact
@@ -31,4 +35,4 @@ export function ArrowButton({ variant = "navy", size = "default", className = ""
       </span>
     </button>
   );
-}
+});

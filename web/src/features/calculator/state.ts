@@ -1,18 +1,15 @@
-import type { GuestCategory, Submission } from "@/src/lib/schema";
+import type { Airport } from "@/src/lib/airports";
+import type { Submission } from "@/src/lib/schema";
 
 export type Step = "intro" | "about" | "modes" | "ground" | "flight" | "hotel" | "review" | "result";
+export type TravelStep = "ground" | "flight" | "hotel";
 export interface Modes { ground: boolean; flight: boolean; hotel: boolean }
 
-/**
- * `guestCategory` opsional di `Submission` (dipakai schema.ts/rows.ts buat menerima payload
- * baru yang tidak mengirimnya) -- tapi draft UI lama di main SELALU mengisinya (lihat
- * initialState di bawah, dan About.tsx yang UI-nya tidak diubah). Dipersempit jadi wajib
- * lagi di sini murni supaya cocok dengan prop About yang sudah ada -- tidak mengubah UI.
- */
 export interface Draft {
   submissionId: string;
   modes: Modes;
-  data: Submission & { guestCategory: GuestCategory };
+  airportCache: Record<string, Airport>;
+  data: Submission;
 }
 
 export interface Result { groundKg: number; flightKg: number; hotelKg: number; totalKg: number }
@@ -30,6 +27,7 @@ export type WizardAction =
   | { type: "goto"; step: Step }
   | { type: "setModes"; modes: Modes }
   | { type: "setData"; data: Partial<Submission> }
+  | { type: "cacheAirport"; airport: Airport }
   | { type: "done"; result: Result }
   | { type: "restore"; draft: Draft }
   | { type: "restart" };
@@ -40,6 +38,10 @@ export function stepsFor(m: Modes): Step[] {
   if (m.flight) s.push("flight");
   if (m.hotel) s.push("hotel");
   return [...s, "review", "result"];
+}
+
+export function selectedTravelSteps(m: Modes): TravelStep[] {
+  return (["ground", "flight", "hotel"] as const).filter((step) => m[step]);
 }
 
 function newId(): string {
@@ -56,9 +58,9 @@ export function initialState(event: string): WizardState {
     draft: {
       submissionId: newId(),
       modes: { ground: false, flight: false, hotel: false },
+      airportCache: {},
       data: {
-        event, name: "", email: "", guestCategory: "Peserta",
-        phoneNumber: "", organization: "",
+        event, name: "", email: "", phoneNumber: "", organization: "",
         ground: [], flights: [], hotels: [],
       },
     },
@@ -92,6 +94,17 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
       };
     case "setData":
       return { ...state, draft: { ...state.draft, data: { ...state.draft.data, ...action.data } } };
+    case "cacheAirport":
+      return {
+        ...state,
+        draft: {
+          ...state.draft,
+          airportCache: {
+            ...state.draft.airportCache,
+            [action.airport.iata]: action.airport,
+          },
+        },
+      };
     case "done":
       return { ...state, step: "result", result: action.result };
     case "restore":
@@ -112,11 +125,18 @@ export function loadDraft(): Draft | null {
     // `data` dilonggarkan ke Partial<Submission>: draft lama (JSON tersimpan sebelum
     // phoneNumber/organization ada) benar-benar tidak punya kedua key itu di localStorage,
     // walau tipe Draft "penuh" bilang keduanya wajib ada.
-    const parsed = JSON.parse(raw) as Omit<Draft, "data"> & { data: Partial<Submission> };
+    const parsed = JSON.parse(raw) as Omit<Draft, "data" | "airportCache"> & {
+      airportCache?: Record<string, Airport>;
+      data: Partial<Submission>;
+    };
     // Backfill default string kosong buat dua field baru. guestCategory TIDAK PERNAH
     // dipetakan ke organization: keduanya independen, dan draft lama tidak tahu apa-apa
     // soal organization.
-    return { ...parsed, data: { phoneNumber: "", organization: "", ...parsed.data } as Draft["data"] };
+    return {
+      ...parsed,
+      airportCache: parsed.airportCache ?? {},
+      data: { phoneNumber: "", organization: "", ...parsed.data } as Draft["data"],
+    };
   } catch {
     return null;
   }

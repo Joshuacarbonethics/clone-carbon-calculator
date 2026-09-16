@@ -60,7 +60,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
       >
         {step === "intro" && <Intro event={event} onStart={next} />}
         {step === "about" && (
-          <About value={draft.data} onChange={(v) => dispatch({ type: "setData", data: v })} onNext={next} onBack={back} />
+          <About value={draft.data} onChange={(v) => dispatch({ type: "setData", data: v })} onNext={next} />
         )}
         {step === "modes" && (
           <Modes value={draft.modes} onChange={(m) => dispatch({ type: "setModes", modes: m })} onNext={next} onBack={back} />

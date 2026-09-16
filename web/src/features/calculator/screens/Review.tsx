@@ -178,7 +178,7 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
         </div>
       )}
       <h1 className="mb-2.5 text-[26px] font-semibold tracking-tight text-navy" tabIndex={-1}>Check your answers</h1>
-      {section("about", "About you", [d.name, d.email, d.guestCategory])}
+      {section("about", "About you", [d.name, d.email, d.phoneNumber, d.organization])}
       {draft.modes.ground && section("ground", "Ground trips", d.ground.map((g) => `${g.originLabel} → ${g.destinationLabel}, ${g.oneWayKm} km each way`))}
       {draft.modes.flight && section("flight", "Flights", d.flights.map((f) => `${[f.from, f.via, f.to].filter(Boolean).join(" → ")} · ${f.cabinClass}`))}
       {draft.modes.hotel && section("hotel", "Hotel stays", d.hotels.map((h) => `${h.city} · ${h.star}★ · ${h.rooms} room(s) × ${h.nights} night(s)`))}
