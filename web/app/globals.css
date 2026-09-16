@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 
 :root{
   --navy:#0A3E6D; --ink:#2A2728; --label:#564E50; --muted:#949494;

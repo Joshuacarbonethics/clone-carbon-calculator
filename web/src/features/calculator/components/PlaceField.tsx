@@ -1,35 +1,104 @@
 "use client";
 
-import { useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+const MapPicker = dynamic(() => import("./MapPicker").then((module) => module.MapPicker), { ssr: false });
 
 export interface Place { typed: string; label: string; lat: number; lng: number }
 
 interface Props {
   label: string;
   value: Place | null;
-  onChange: (p: Place | null) => void;
+  onChange: (place: Place | null) => void;
   error?: string;
 }
 
-export function PlaceField({ label, value, onChange, error }: Props) {
-  const [q, setQ] = useState(value?.typed ?? "");
-  const [cands, setCands] = useState<{ label: string; lat: number; lng: number }[] | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [msg, setMsg] = useState("");
+const MIN_CHARS = 3;
+const DEBOUNCE_MS = 300;
+const FAILED_MSG = 'Couldn\'t search automatically — try "Search on map" instead';
 
-  async function search() {
-    if (q.trim().length < 3) return setMsg("Type at least 3 characters");
-    setLoading(true); setMsg(""); setCands(null);
+export function PlaceField({ label, value, onChange, error }: Props) {
+  const [query, setQuery] = useState(value?.typed ?? "");
+  const [candidates, setCandidates] = useState<{ label: string; lat: number; lng: number }[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+  const [usedGoogle, setUsedGoogle] = useState(false);
+  const [showMap, setShowMap] = useState(false);
+  const sequence = useRef(0);
+  const runSearchRef = useRef<(nextQuery: string, provider?: "google") => Promise<void>>(async () => {});
+
+  const runSearch = useCallback(async (nextQuery: string, provider?: "google") => {
+    const requestId = ++sequence.current;
+    if (provider) setUsedGoogle(true);
+    setLoading(true);
+    setMessage("");
+
     try {
-      const res = await fetch("/api/geocode", { method: "POST", body: JSON.stringify({ query: q }) });
-      const data = (await res.json()) as { candidates: { label: string; lat: number; lng: number }[]; error?: string };
-      if (!res.ok) setMsg(data.error ?? "Lookup unavailable");
-      else if (data.candidates.length === 0) setMsg("Not found, try a more specific address");
-      else setCands(data.candidates);
+      const body: Record<string, string> = { query: nextQuery };
+      if (provider) body.provider = provider;
+      const response = await fetch("/api/geocode", { method: "POST", body: JSON.stringify(body) });
+      if (requestId !== sequence.current) return;
+
+      const data = (await response.json()) as {
+        candidates: { label: string; lat: number; lng: number }[];
+        error?: string;
+      };
+      const notFound = response.ok && data.candidates.length === 0;
+
+      if (!response.ok || notFound) {
+        setCandidates(notFound ? [] : null);
+        if (!provider) void runSearchRef.current(nextQuery, "google");
+        else setMessage(notFound ? "Not found, try a more specific address" : FAILED_MSG);
+      } else if (provider) {
+        setCandidates((current) => [...(current ?? []), ...data.candidates]);
+      } else {
+        setCandidates(data.candidates);
+      }
     } catch {
-      setMsg("Lookup unavailable");
+      if (requestId !== sequence.current) return;
+      if (!provider) void runSearchRef.current(nextQuery, "google");
+      else setMessage(FAILED_MSG);
     } finally {
-      setLoading(false);
+      if (requestId === sequence.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    runSearchRef.current = runSearch;
+  }, [runSearch]);
+
+  useEffect(() => {
+    if (value) return;
+    const normalized = query.trim();
+    if (normalized.length < MIN_CHARS) return;
+
+    const timer = window.setTimeout(() => {
+      void runSearch(normalized);
+    }, DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [query, value, runSearch]);
+
+  function onType(nextQuery: string) {
+    sequence.current += 1;
+    setQuery(nextQuery);
+    setCandidates(null);
+    setLoading(false);
+    setMessage("");
+    setUsedGoogle(false);
+  }
+
+  async function handleMapPick(lat: number, lng: number) {
+    setShowMap(false);
+    const fallback = `Map point (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+
+    try {
+      const response = await fetch("/api/geocode", { method: "POST", body: JSON.stringify({ lat, lng }) });
+      const data = (await response.json().catch(() => ({}))) as { candidate?: { label: string } | null; error?: string };
+      if (data.error) console.warn(`[map-pick] reverse geocode failed: ${data.error}`);
+      onChange({ typed: "", label: data.candidate?.label ?? fallback, lat, lng });
+    } catch {
+      onChange({ typed: "", label: fallback, lat, lng });
     }
   }
 
@@ -39,7 +108,16 @@ export function PlaceField({ label, value, onChange, error }: Props) {
         <span className="mb-1.5 block text-xs font-medium text-label">{label}</span>
         <div className="flex min-h-9 items-center justify-between gap-2.5 rounded-md bg-frost-50 px-3 py-2 text-[10px]">
           <span className="min-w-0 truncate">{value.label}</span>
-          <button type="button" className="shrink-0 font-medium text-navy underline underline-offset-2" onClick={() => { onChange(null); setCands(null); }}>
+          <button
+            type="button"
+            className="shrink-0 font-medium text-navy underline underline-offset-2"
+            onClick={() => {
+              onChange(null);
+              setCandidates(null);
+              setMessage("");
+              setUsedGoogle(false);
+            }}
+          >
             Change
           </button>
         </div>
@@ -47,34 +125,89 @@ export function PlaceField({ label, value, onChange, error }: Props) {
     );
   }
 
-  const shown = error || msg;
+  const shown = error || message;
   return (
     <div className="mb-3">
-      <label className={`mb-1.5 block text-xs font-medium ${shown ? "text-coral-700" : "text-label"}`}>{label}</label>
-      <div className="flex gap-2">
-        <input aria-label={label} value={q} placeholder="Address, building or area" autoComplete="off"
-          aria-invalid={shown ? true : undefined}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (!loading) void search(); } }}
-          className="h-10 w-full rounded-lg border border-line px-3 text-sm aria-[invalid=true]:border-coral-500" />
-        <button type="button" onClick={search} disabled={loading}
-          className="h-10 whitespace-nowrap rounded-lg border border-navy px-3 text-xs font-medium text-navy disabled:opacity-60">
-          {loading ? "Searching…" : "Search"}
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <label className={`text-xs font-medium ${shown ? "text-coral-700" : "text-label"}`}>{label}</label>
+        <button
+          type="button"
+          onClick={() => setShowMap(true)}
+          className="flex items-center gap-1 text-[10px] font-medium text-navy underline underline-offset-2"
+        >
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+            className="shrink-0"
+          >
+            <path d="M9 20 4 18V4l5 2 6-2 5 2v14l-5-2-6 2Z" />
+            <path d="M9 6v14M15 4v14" />
+          </svg>
+          Search on map
         </button>
       </div>
-      {cands && (
-        <fieldset className="mt-2 overflow-hidden rounded-xl border border-frost-300 p-0">
-          <legend className="sr-only">Choose the matching place</legend>
-          <p className="bg-frost-25 px-3.5 py-2.5 text-[13px] font-semibold text-label">Which one did you mean?</p>
-          {cands.map((c) => (
-            <label key={c.label} className="flex cursor-pointer gap-2.5 border-t border-frost-200 px-3.5 py-3 text-sm">
-              <input type="radio" name={`${label}-cand`} onChange={() => onChange({ typed: q, label: c.label, lat: c.lat, lng: c.lng })} />
-              <span>{c.label}</span>
-            </label>
+
+      <input
+        aria-label={label}
+        value={query}
+        placeholder="Address, building or area"
+        autoComplete="off"
+        aria-invalid={shown ? true : undefined}
+        onChange={(event) => onType(event.target.value)}
+        className="h-10 w-full rounded-lg border border-line px-3 text-sm aria-[invalid=true]:border-coral-500"
+      />
+
+      {loading && <p className="mt-1.5 text-[11px] text-frost-700">Searching…</p>}
+      {shown && <p className="mt-1.5 text-[11px] font-semibold text-coral-700">{shown}</p>}
+
+      {candidates && (candidates.length > 0 || !usedGoogle) && (
+        <div className="mt-2 overflow-hidden rounded-lg border border-frost-300 bg-white">
+          {candidates.map((candidate) => (
+            <button
+              key={`${candidate.label}-${candidate.lat}-${candidate.lng}`}
+              type="button"
+              onClick={() => onChange({ typed: query, ...candidate })}
+              className="block w-full border-t border-frost-200 px-3 py-2.5 text-left text-xs leading-snug first:border-t-0"
+            >
+              {candidate.label}
+            </button>
           ))}
-        </fieldset>
+          {!usedGoogle && (
+            <button
+              type="button"
+              onClick={() => void runSearch(query.trim(), "google")}
+              disabled={loading}
+              className="flex w-full items-center gap-2 border-t border-frost-200 px-3 py-2.5 text-left text-xs font-semibold text-navy disabled:opacity-60"
+            >
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+                className="shrink-0"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m21 21-4.35-4.35" />
+              </svg>
+              Search more
+            </button>
+          )}
+        </div>
       )}
-      {shown && <p className="mt-1.5 text-[13px] font-semibold text-coral-700">{shown}</p>}
+
+      {showMap && <MapPicker onPick={handleMapPick} onClose={() => setShowMap(false)} />}
     </div>
   );
 }

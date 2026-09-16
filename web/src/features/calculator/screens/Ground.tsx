@@ -135,8 +135,8 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
     trips.forEach((t) => {
       if (!t.mode) e[`${t.id}.mode`] = "Choose how you travelled";
       else if (!t.choice) e[`${t.id}.choice`] = "Choose the fuel";
-      if (!t.from) e[`${t.id}.from`] = "Search and choose where you started";
-      if (!t.to) e[`${t.id}.to`] = "Search and choose where you went";
+      if (!t.from) e[`${t.id}.from`] = "Type and choose where you started";
+      if (!t.to) e[`${t.id}.to`] = "Type and choose where you went";
       // Batas atas diambil dari schema.ts (bukan disalin) supaya sama persis dengan yang
       // ditegakkan server: tanpa ini, 99999 km lolos di layar dan baru ditolak di Submit
       // sebagai "Invalid input" generik, setelah tamu mengisi seluruh form.

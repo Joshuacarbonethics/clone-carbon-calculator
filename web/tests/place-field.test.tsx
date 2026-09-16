@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+vi.mock("@/src/features/calculator/components/MapPicker", () => ({
+  MapPicker: ({ onPick, onClose }: { onPick: (lat: number, lng: number) => void; onClose: () => void }) => (
+    <div>
+      <button type="button" onClick={() => onPick(-6.2024081, 106.8234493)}>fake-map-confirm</button>
+      <button type="button" onClick={onClose}>fake-map-close</button>
+    </div>
+  ),
+}));
+
 import { PlaceField } from "@/src/features/calculator/components/PlaceField";
 
 afterEach(() => {
@@ -7,34 +17,91 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("PlaceField Enter key while loading (Fix 2)", () => {
-  it("menekan Enter lagi selagi request pertama masih loading tidak memicu request /api/geocode kedua", async () => {
-    let resolveFirst!: (r: Response) => void;
-    const first = new Promise<Response>((res) => { resolveFirst = res; });
-    const fetchMock = vi.fn(() => first);
+function jsonResponse(body: unknown, status = 200) {
+  return Promise.resolve(new Response(JSON.stringify(body), { status }));
+}
+
+function mockFetch(body: unknown) {
+  return vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+    void input;
+    void init;
+    return jsonResponse(body);
+  });
+}
+
+describe("PlaceField live suggestions", () => {
+  it("shows suggestions automatically without a Search button", async () => {
+    const fetchMock = mockFetch({
+      candidates: [{ label: "Monas, Jakarta", lat: -6.2, lng: 106.8 }],
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PlaceField label="From" value={null} onChange={() => {}} />);
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "Monas" } });
+
+    await screen.findByRole("button", { name: "Monas, Jakarta" });
+    expect(screen.queryByRole("button", { name: "Search" })).toBeNull();
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ query: "Monas" });
+  });
+
+  it("shows the map action above the input and selects a reverse-geocoded map point", async () => {
+    const fetchMock = mockFetch({ candidate: { label: "Dekat Monas" } });
+    const onChange = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PlaceField label="To" value={null} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Search on map" }));
+    fireEvent.click(await screen.findByText("fake-map-confirm"));
+
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith({
+      typed: "",
+      label: "Dekat Monas",
+      lat: -6.2024081,
+      lng: 106.8234493,
+    }));
+  });
+
+  it("debounces typing and searches only the latest query", async () => {
+    const fetchMock = mockFetch({
+      candidates: [{ label: "Jakarta Selatan", lat: -6.3, lng: 106.8 }],
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     render(<PlaceField label="From" value={null} onChange={() => {}} />);
     const input = screen.getByLabelText("From");
+    fireEvent.change(input, { target: { value: "Jak" } });
+    fireEvent.change(input, { target: { value: "Jakarta Se" } });
 
-    fireEvent.change(input, { target: { value: "Jalan Sudirman" } });
-    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByRole("button", { name: "Jakarta Selatan" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ query: "Jakarta Se" });
+  });
 
-    // Request pertama sudah tertembak, dan tombol Search sekarang menunjukkan status loading --
-    // sinyal yang sama yang sudah dipakai untuk `disabled={loading}` pada tombolnya.
+  it("ignores a suggestion response after the query has changed", async () => {
+    let resolveFirst!: (response: Response) => void;
+    const first = new Promise<Response>((resolve) => { resolveFirst = resolve; });
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      void input;
+      const body = JSON.parse(String(init?.body)) as { query: string };
+      if (body.query === "Monas") return first;
+      return jsonResponse({ candidates: [{ label: "Jakarta Selatan", lat: -6.3, lng: 106.8 }] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PlaceField label="From" value={null} onChange={() => {}} />);
+    const input = screen.getByLabelText("From");
+    fireEvent.change(input, { target: { value: "Monas" } });
     await screen.findByText("Searching…");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    // Guest mengetik ulang lalu menekan Enter LAGI sebelum respons pertama datang.
-    fireEvent.change(input, { target: { value: "Jalan Sudirman No 2" } });
-    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.change(input, { target: { value: "Jakarta" } });
+    await act(async () => {
+      resolveFirst(new Response(JSON.stringify({
+        candidates: [{ label: "Old Monas result", lat: -6.2, lng: 106.8 }],
+      }), { status: 200 }));
+      await first;
+    });
 
-    // Guard `loading` di handler Enter harus membuat Enter kedua ini no-op -- persis seperti
-    // tombol Search yang sudah `disabled={loading}` -- jadi tetap hanya 1 request tertembak.
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-
-    // Selesaikan request pertama supaya tidak ada promise yang menggantung setelah tes ini.
-    resolveFirst(new Response(JSON.stringify({ candidates: [] }), { status: 200 }));
-    await screen.findByText("Not found, try a more specific address");
+    expect(screen.queryByRole("button", { name: "Old Monas result" })).toBeNull();
+    await screen.findByRole("button", { name: "Jakarta Selatan" });
   });
 });
