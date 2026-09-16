@@ -63,7 +63,14 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
           <About value={draft.data} onChange={(v) => dispatch({ type: "setData", data: v })} onNext={next} />
         )}
         {step === "modes" && (
-          <Modes value={draft.modes} onChange={(m) => dispatch({ type: "setModes", modes: m })} onNext={next} onBack={back} />
+          <Modes
+            value={draft.modes}
+            onSave={(modes) => {
+              dispatch({ type: "setModes", modes });
+              next();
+            }}
+            onClose={back}
+          />
         )}
         {step === "ground" && (
           <Ground rateCard={rateCard} value={draft.data.ground}
