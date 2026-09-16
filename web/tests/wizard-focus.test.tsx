@@ -12,8 +12,8 @@ describe("Wizard step-transition focus", () => {
   it("memindahkan fokus ke <h1> screen baru setelah transisi step, dan h1 itu tabIndex={-1}", () => {
     render(<Wizard rateCard={rateCard} event="Test Event" />);
 
-    // Step awal: "intro". Pindah ke "about" lewat tombol Start.
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    // Step awal: "intro". Pindah ke "about" lewat tombol Start Calculate.
+    fireEvent.click(screen.getByRole("button", { name: "Start Calculate" }));
 
     const aboutHeading = screen.getByRole("heading", { level: 1, name: "About you" });
     // tabIndex={-1} dibutuhkan supaya <h1> ini bisa jadi target .focus() -- lihat komentar di Wizard.tsx.

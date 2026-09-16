@@ -51,44 +51,60 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
     else el.scrollTop = 0;
   }, [step]);
 
+  const screen = (
+    <>
+      <Progress steps={stepsFor(draft.modes)} step={step} />
+      <section
+        ref={scrollRef}
+        className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${step === "intro" ? "overscroll-contain" : "px-5 pt-5"}`}
+      >
+        {step === "intro" && <Intro event={event} onStart={next} />}
+        {step === "about" && (
+          <About value={draft.data} onChange={(v) => dispatch({ type: "setData", data: v })} onNext={next} onBack={back} />
+        )}
+        {step === "modes" && (
+          <Modes value={draft.modes} onChange={(m) => dispatch({ type: "setModes", modes: m })} onNext={next} onBack={back} />
+        )}
+        {step === "ground" && (
+          <Ground rateCard={rateCard} value={draft.data.ground}
+            onChange={(v) => dispatch({ type: "setData", data: { ground: v } })} onNext={next} onBack={back} />
+        )}
+        {step === "flight" && (
+          <Flight value={draft.data.flights}
+            onChange={(v) => dispatch({ type: "setData", data: { flights: v } })} onNext={next} onBack={back} />
+        )}
+        {step === "hotel" && (
+          <Hotel rateCard={rateCard} value={draft.data.hotels}
+            onChange={(v) => dispatch({ type: "setData", data: { hotels: v } })} onNext={next} onBack={back} />
+        )}
+        {step === "review" && (
+          <Review draft={draft} onBack={back}
+            onEdit={(s) => dispatch({ type: "goto", step: s })}
+            onDone={(r) => { clearDraft(); dispatch({ type: "done", result: r }); }} />
+        )}
+        {step === "result" && state.result && (
+          <Result result={state.result} showFlight={draft.modes.flight} onRestart={() => dispatch({ type: "restart" })} />
+        )}
+      </section>
+    </>
+  );
+
   return (
-    // Satu kolom, di tengah, lebar maksimal 480px. Tidak ada panel samping.
-    // Tinggi kartu dikunci ke viewport (h-dvh, bukan min-h-dvh): isi form yang scroll
-    // hanya <section> di dalamnya, Progress di atas dan StickyNav di setiap screen
-    // tetap terlihat tanpa perlu men-scroll seluruh halaman.
-    <main className="mx-auto flex h-dvh w-full max-w-[480px] flex-col px-4 py-4 sm:py-8">
-      <div className="flex flex-1 flex-col overflow-hidden rounded-3xl border border-frost-300 bg-[var(--white)] shadow-[0_2px_4px_rgba(15,57,89,.12)]">
-        <Progress steps={stepsFor(draft.modes)} step={step} />
-        <section ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pt-5">
-          {step === "intro" && <Intro event={event} onStart={next} />}
-          {step === "about" && (
-            <About value={draft.data} onChange={(v) => dispatch({ type: "setData", data: v })} onNext={next} onBack={back} />
-          )}
-          {step === "modes" && (
-            <Modes value={draft.modes} onChange={(m) => dispatch({ type: "setModes", modes: m })} onNext={next} onBack={back} />
-          )}
-          {step === "ground" && (
-            <Ground rateCard={rateCard} value={draft.data.ground}
-              onChange={(v) => dispatch({ type: "setData", data: { ground: v } })} onNext={next} onBack={back} />
-          )}
-          {step === "flight" && (
-            <Flight value={draft.data.flights}
-              onChange={(v) => dispatch({ type: "setData", data: { flights: v } })} onNext={next} onBack={back} />
-          )}
-          {step === "hotel" && (
-            <Hotel rateCard={rateCard} value={draft.data.hotels}
-              onChange={(v) => dispatch({ type: "setData", data: { hotels: v } })} onNext={next} onBack={back} />
-          )}
-          {step === "review" && (
-            <Review draft={draft} onBack={back}
-              onEdit={(s) => dispatch({ type: "goto", step: s })}
-              onDone={(r) => { clearDraft(); dispatch({ type: "done", result: r }); }} />
-          )}
-          {step === "result" && state.result && (
-            <Result result={state.result} showFlight={draft.modes.flight} onRestart={() => dispatch({ type: "restart" })} />
-          )}
-        </section>
-      </div>
+    <main className={step === "intro"
+      ? "flex h-dvh w-full flex-col bg-white md:p-6"
+      : "mx-auto flex h-dvh w-full max-w-[480px] flex-col px-4 py-4 sm:py-8"
+    }>
+      {step === "intro" ? (
+        <div className="flex min-h-0 flex-1 justify-center overflow-hidden bg-white md:rounded-[24px] md:border-2 md:border-[#1682D4]">
+          <div className="flex h-full w-full max-w-[430px] flex-col overflow-hidden bg-white md:border-x md:border-line">
+            {screen}
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-1 flex-col overflow-hidden rounded-3xl border border-frost-300 bg-[var(--white)] shadow-[0_2px_4px_rgba(15,57,89,.12)]">
+          {screen}
+        </div>
+      )}
     </main>
   );
 }
