@@ -2,6 +2,7 @@ import { useState } from "react";
 import { GUEST_CATEGORIES, type GuestCategory } from "@/src/lib/schema";
 import { ArrowButton } from "../components/ArrowButton";
 import { Field } from "../components/Field";
+import { OptionCard } from "../components/OptionCard";
 import { StickyNav } from "../components/StickyNav";
 
 const LABEL: Record<GuestCategory, string> = {
@@ -42,10 +43,15 @@ export function About({ value, onChange, onNext, onBack }: Props) {
       <fieldset className="mb-4 border-0 p-0">
         <legend className="mb-1.5 text-sm font-semibold text-label">Guest category</legend>
         {GUEST_CATEGORIES.map((c) => (
-          <label key={c} className="mb-2.5 flex cursor-pointer items-center justify-between rounded-2xl border border-line bg-white px-4 py-3.5 has-[:checked]:border-navy has-[:checked]:bg-frost-25">
-            <span className="font-semibold">{LABEL[c]}</span>
-            <input type="radio" name="guestCategory" value={c} checked={value.guestCategory === c} onChange={() => onChange({ guestCategory: c })} />
-          </label>
+          <OptionCard
+            key={c}
+            type="radio"
+            name="guestCategory"
+            title={LABEL[c]}
+            ariaLabel={LABEL[c]}
+            checked={value.guestCategory === c}
+            onChange={() => onChange({ guestCategory: c })}
+          />
         ))}
       </fieldset>
       <StickyNav onBack={onBack}><ArrowButton type="button" onClick={next}>Continue</ArrowButton></StickyNav>

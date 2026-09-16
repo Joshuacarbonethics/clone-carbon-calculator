@@ -10,6 +10,13 @@ export const LIMITS = {
   nights: { min: 1, max: 60 },
   /** Jarak sekali jalan satu trip darat (juga dipakai isian km manual saat Maps gagal). */
   oneWayKm: { max: 5000 },
+  /**
+   * Jumlah item darat/penerbangan/hotel per kiriman. Satu kiriman jadi SATU baris JSON di
+   * tab Staging Apps Script (batas sel Google Sheets: 50.000 karakter) -- tanpa batas ini,
+   * kiriman yang sangat besar bisa gagal ditulis, atau lebih buruk, terpotong lalu gagal
+   * diproses belakangan padahal tamu sudah terlanjur diberi tahu "berhasil".
+   */
+  itemsPerScope: { max: 50 },
 } as const;
 
 export const latLngSchema = z.object({ lat: z.number(), lng: z.number() });
@@ -52,9 +59,9 @@ export const submissionSchema = z
     name: z.string().trim().min(1),
     email: z.string().trim().email(),
     guestCategory: z.enum(GUEST_CATEGORIES),
-    ground: z.array(groundTripSchema).default([]),
-    flights: z.array(flightSchema).default([]),
-    hotels: z.array(hotelSchema).default([]),
+    ground: z.array(groundTripSchema).max(LIMITS.itemsPerScope.max).default([]),
+    flights: z.array(flightSchema).max(LIMITS.itemsPerScope.max).default([]),
+    hotels: z.array(hotelSchema).max(LIMITS.itemsPerScope.max).default([]),
   })
   .refine((s) => s.ground.length + s.flights.length + s.hotels.length > 0, {
     message: "Select at least one",

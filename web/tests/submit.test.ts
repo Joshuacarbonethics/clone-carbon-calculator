@@ -79,14 +79,26 @@ describe("POST /api/submit", () => {
     expect(res.status).toBe(422);
   });
 
-  it("jalur normal memanggil append sekali dengan rows dan summary", async () => {
+  // Important 3 (review paket staging): satu kiriman jadi satu sel JSON di tab Staging,
+  // dan sel Google Sheets dibatasi 50.000 karakter -- tanpa batas item ini, kiriman yang
+  // sangat besar bisa gagal ditulis, atau lebih buruk, gagal diproses belakangan padahal
+  // tamu sudah terlanjur diberi tahu "berhasil".
+  it("lebih dari 50 trip darat dalam satu kiriman -> 422, bukan lolos ke gateway", async () => {
     verifyTurnstile.mockResolvedValue(true);
-    callGateway.mockResolvedValue({ written: 1, duplicate: false });
+    const kebanyakan = { ...payload, ground: Array(51).fill(payload.ground[0]) };
+    const res = await POST(req({ turnstileToken: "ok", payload: kebanyakan }));
+    expect(res.status).toBe(422);
+    expect(callGateway).not.toHaveBeenCalled();
+  });
+
+  it("jalur normal memanggil stage sekali dengan rows dan summary", async () => {
+    verifyTurnstile.mockResolvedValue(true);
+    callGateway.mockResolvedValue({ staged: true, submissionId: "abcdefgh" });
     const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload }));
     expect(res.status).toBe(200);
     expect(callGateway).toHaveBeenCalledTimes(1);
     const [action, body] = callGateway.mock.calls[0];
-    expect(action).toBe("append");
+    expect(action).toBe("stage");
     expect(body.rows).toHaveLength(1);
     expect(body.summary).toHaveLength(12);
   });
@@ -102,7 +114,7 @@ describe("POST /api/submit", () => {
 
   it("total kiriman browser diabaikan, hasil dihitung ulang di server", async () => {
     verifyTurnstile.mockResolvedValue(true);
-    callGateway.mockResolvedValue({ written: 1, duplicate: false });
+    callGateway.mockResolvedValue({ staged: true, submissionId: "abcdefgh" });
     const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload: { ...payload, totalKg: 0 } }));
     const json = await res.json();
     // 10 km x 2 leg x 1,62e-4 tCO2e = 3,24 kg mentah -> 3,2 kg setelah dibulatkan.
@@ -115,7 +127,7 @@ describe("POST /api/submit", () => {
   // baris sheet-nya sendiri.
   it("result yang dikembalikan = angka yang ditulis ke sheet, dan cross-foot persis", async () => {
     verifyTurnstile.mockResolvedValue(true);
-    callGateway.mockResolvedValue({ written: 1, duplicate: false });
+    callGateway.mockResolvedValue({ staged: true, submissionId: "abcdefgh" });
     const withEverything = {
       ...payload,
       flights: [{ from: "CGK", to: "SIN", cabinClass: "Economy" }],
@@ -133,7 +145,7 @@ describe("POST /api/submit", () => {
   // dan lemparannya dulu tidak tertangkap route ini.
   it("kiriman tanpa penerbangan tidak memanggil getAirports sama sekali, walau getAirports rusak", async () => {
     verifyTurnstile.mockResolvedValue(true);
-    callGateway.mockResolvedValue({ written: 1, duplicate: false });
+    callGateway.mockResolvedValue({ staged: true, submissionId: "abcdefgh" });
     getAirports.mockRejectedValue(new Error("gateway bandara mati"));
     const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload }));
     expect(res.status).toBe(200);

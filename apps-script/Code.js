@@ -10,7 +10,7 @@
  * Vercel wajib memeriksa `ok`, bukan status HTTP.
  */
 
-var VERSION = '2026-09-15.12';   // dinaikkan tiap push, supaya bisa dicek dari luar lewat ping
+var VERSION = '2026-09-16.2';   // dinaikkan tiap push, supaya bisa dicek dari luar lewat ping
 
 var PROPS = PropertiesService.getScriptProperties();
 
@@ -26,6 +26,7 @@ var CONFIG_DEFAULTS = {
   SUBMISSIONS_SHEET_ID: SHEET_ID,
   SUBMISSIONS_TAB: 'Submissions',   // ringkas, satu baris per tamu
   DETAILS_TAB: 'Details',           // rinci, satu baris per perjalanan
+  STAGING_TAB: 'Staging',           // antrean mentah, satu baris per kiriman, diproses flushStaging
   REVALIDATE_URL: '',               // isi manual: https://<domain-vercel>/api/revalidate
   REVALIDATE_SECRET: ''             // isi manual: sama dengan env REVALIDATE_SECRET di Vercel
 };
@@ -111,12 +112,20 @@ function initSubmissions() {
   tulisHeader_(prop_('SUBMISSIONS_TAB'), SUBMISSION_HEADERS);
 }
 
+/** Kolom tab Staging: antrean tulis, satu baris per kiriman. */
+var STAGING_HEADERS = ['submission_id', 'received_at', 'payload_json', 'status', 'attempts', 'last_error'];
+
+/** Tulis header tab Staging. Menolak kalau tab-nya sudah berisi apa pun. */
+function initStaging() {
+  tulisHeader_(prop_('STAGING_TAB'), STAGING_HEADERS);
+}
+
 /**
- * Tulis ulang header kedua tab. Aman dijalankan berulang: menolak tab yang
+ * Tulis ulang header ketiga tab. Aman dijalankan berulang: menolak tab yang
  * sudah punya baris data (lebih dari sekadar header).
  */
 function resetHeaders() {
-  [[prop_('SUBMISSIONS_TAB'), SUBMISSION_HEADERS], [prop_('DETAILS_TAB'), DETAIL_HEADERS]].forEach(function (pasangan) {
+  [[prop_('SUBMISSIONS_TAB'), SUBMISSION_HEADERS], [prop_('DETAILS_TAB'), DETAIL_HEADERS], [prop_('STAGING_TAB'), STAGING_HEADERS]].forEach(function (pasangan) {
     var sh = sheet_(prop_('SUBMISSIONS_SHEET_ID'), pasangan[0]);
     if (sh.getLastRow() > 1) {
       Logger.log('Tab "%s" sudah punya %s baris data. Dilewati, tidak ada yang diubah.', pasangan[0], sh.getLastRow() - 1);
@@ -182,6 +191,8 @@ function handle_(e, method) {
         return json_({ ok: true, data: route_(body.from, body.to) });
       case 'append':
         return json_({ ok: true, data: append_(body) });
+      case 'stage':
+        return json_({ ok: true, data: stage_(body) });
       default:
         return json_({ ok: false, error: 'action tidak dikenal: ' + action });
     }
@@ -515,6 +526,148 @@ function tulisBaris_(sh, rows) {
     return c;
   });
   sh.getRange(sh.getLastRow() + 1, 1, padded.length, width).setValues(padded);
+}
+
+/* ---------- antrean tulis (staging) ---------- */
+
+/**
+ * body: { submissionId, rows: any[][], summary?: any[] }
+ *
+ * Pintu depan yang murah: SATU baris mentah ke tab Staging. Tidak memindai
+ * duplikat dan tidak menyentuh Details/Submissions, jadi biayanya tetap sama
+ * walau sheet tumbuh. Hanya sepanjang inilah tamu menunggu.
+ *
+ * Validasi penuh, dedup, dan penulisan ke dua tab dikerjakan belakangan oleh
+ * flushStaging lewat trigger satu menit. Tamu tidak pernah menunggu itu.
+ */
+function stage_(body) {
+  var id = String(body.submissionId || '').trim();
+  if (!id) throw new Error('submissionId wajib diisi');
+  var rows = body.rows;
+  if (!Array.isArray(rows) || !rows.length) throw new Error('rows wajib berupa array yang tidak kosong');
+  var summary = body.summary || null;
+  if (summary && !Array.isArray(summary)) throw new Error('summary harus berupa array satu baris');
+
+  // Lock yang sama dipakai flushStaging_ lewat append_ (LockService itu satu untuk
+  // seluruh script, tidak bisa per-tab). Timeout-nya HARUS mengikuti pemegang lock
+  // TERLAMA yang mungkin ada -- yaitu append_ sendiri (20 detik, karena masih memindai
+  // duplikat) -- bukan seberapa cepat kerjaan stage_ ini sendiri. Kalau dibuat pendek,
+  // tamu yang stage_ tepat saat flushStaging_ sedang memproses antrean lama justru
+  // ditolak duluan, padahal sistemnya sehat.
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('sheet sedang dipakai, coba lagi');
+  try {
+    var sh = sheet_(prop_('SUBMISSIONS_SHEET_ID'), prop_('STAGING_TAB'));
+    // Lebar Staging tetap 6 kolom, jadi tidak perlu pengepasan lebar ala tulisBaris_.
+    sh.appendRow([
+      id,
+      Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm:ssXXX"),
+      JSON.stringify({ submissionId: id, rows: rows, summary: summary }),
+      'pending',
+      0,
+      ''
+    ]);
+    // Baru balas setelah baris benar-benar mendarat; "berhasil" tidak boleh mendahului tulisan.
+    SpreadsheetApp.flush();
+    return { staged: true, submissionId: id };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Posisi kolom tab Staging, 1-based. Mengikuti STAGING_HEADERS. */
+var STAGING_COL = { ID: 1, RECEIVED: 2, PAYLOAD: 3, STATUS: 4, ATTEMPTS: 5, ERROR: 6 };
+
+/** Sesudah sekian kali gagal, baris berhenti dicoba dan ESG diberi tahu lewat email. */
+var STAGING_MAX_ATTEMPTS = 5;
+
+/** Batas baris diproses per pass, supaya lonjakan kiriman (mis. akhir sesi acara) tidak
+ * memegang lock berkali-kali tanpa jeda dalam satu menit -- terbagi ke pass berikutnya. */
+var STAGING_MAX_PER_PASS = 25;
+
+/**
+ * Pekerja latar: memindahkan baris Staging berstatus 'pending' ke Details+Submissions
+ * lewat append_ yang sudah ada — panggilan fungsi biasa, bukan HTTP bolak-balik.
+ *
+ * Dijalankan trigger satu menit, lihat installFlushTrigger(). Baris 'done' dan
+ * 'failed' dilewati, jadi satu pass tidak pernah mengerjakan ulang yang sudah selesai.
+ *
+ * Sengaja TIDAK memegang kunci apa pun sendiri: append_ mengambil kuncinya sendiri,
+ * per baris, jadi lock cuma dipegang selama satu append_ berjalan -- bukan sepanjang pass.
+ */
+function flushStaging() {
+  var sh = sheet_(prop_('SUBMISSIONS_SHEET_ID'), prop_('STAGING_TAB'));
+  var last = sh.getLastRow();
+  if (last < 2) return;
+
+  var values = sh.getRange(2, 1, last - 1, STAGING_HEADERS.length).getValues();
+  var diproses = 0;
+  for (var i = 0; i < values.length && diproses < STAGING_MAX_PER_PASS; i++) {
+    if (String(values[i][STAGING_COL.STATUS - 1]).trim() !== 'pending') continue;
+    diproses++;
+    try {
+      prosesStaging_(sh, i + 2, values[i]);
+    } catch (err) {
+      // Jaring terakhir. Satu baris yang bermasalah tidak boleh menghentikan sisanya.
+      Logger.log('flushStaging melewati baris %s: %s', i + 2, err);
+    }
+  }
+  SpreadsheetApp.flush();
+}
+
+/**
+ * Selesaikan satu baris Staging. Dipisah dari flushStaging supaya tiap baris
+ * punya try/catch sendiri dan kegagalannya berhenti di baris itu saja.
+ */
+function prosesStaging_(sh, nomorBaris, baris) {
+  var id = String(baris[STAGING_COL.ID - 1]).trim();
+  var attempts = Number(baris[STAGING_COL.ATTEMPTS - 1] || 0);
+  try {
+    var payload = JSON.parse(String(baris[STAGING_COL.PAYLOAD - 1]));
+    // duplicate:true berarti baris ini pengulangan dari kiriman yang SUDAH mendarat
+    // di Details/Submissions — hasil idempoten yang berhasil, bukan kegagalan.
+    append_({ submissionId: payload.submissionId, rows: payload.rows, summary: payload.summary });
+    // payload_json ikut dikosongkan: begitu datanya aman di Details/Submissions, tidak
+    // perlu ada salinan kedua nama/email/alamat tamu tersimpan selamanya di Staging.
+    // Sekalian mengecilkan apa yang dibaca flushStaging tiap menit seiring tab ini tumbuh.
+    sh.getRange(nomorBaris, STAGING_COL.PAYLOAD, 1, 4).setValues([['', 'done', attempts, '']]);
+  } catch (err) {
+    var pesan = String((err && err.message) || err);
+    attempts += 1;
+    var gagalPermanen = attempts >= STAGING_MAX_ATTEMPTS;
+    tulisStatusStaging_(sh, nomorBaris, gagalPermanen ? 'failed' : 'pending', attempts, pesan.slice(0, 500));
+    if (gagalPermanen) {
+      // Tepat sekali seumur baris: pass berikutnya sudah melewatinya karena
+      // statusnya bukan 'pending' lagi.
+      try {
+        MailApp.sendEmail(Session.getEffectiveUser().getEmail(),
+          'Kiriman kalkulator gagal disimpan',
+          'Baris Staging ' + nomorBaris + ' (submission_id ' + id + ') gagal ' + attempts +
+          ' kali dan ditandai "failed".\n\nError terakhir: ' + pesan +
+          '\n\nBaris itu tidak dicoba lagi otomatis. Periksa tab Staging, perbaiki penyebabnya, ' +
+          'lalu set status kembali ke "pending" DAN attempts ke 0, supaya diproses ulang dari awal.');
+      } catch (errMail) {
+        Logger.log('alert staging gagal dikirim: %s', errMail);
+      }
+    }
+  }
+}
+
+/** Tulis status, attempts, dan last_error satu baris Staging sekaligus (kolom D:F). */
+function tulisStatusStaging_(sh, nomorBaris, status, attempts, pesan) {
+  sh.getRange(nomorBaris, STAGING_COL.STATUS, 1, 3).setValues([[status, attempts, pesan]]);
+}
+
+/** Jalankan SEKALI dari editor, setelah initStaging(). Memasang trigger satu menit. */
+function installFlushTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'flushStaging') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('flushStaging')
+    .timeBased()
+    .everyMinutes(1)
+    .create();
+  Logger.log('Trigger flushStaging terpasang, jalan tiap 1 menit.');
 }
 
 /* ---------- revalidate Vercel saat rate card berubah ---------- */

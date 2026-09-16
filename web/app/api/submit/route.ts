@@ -9,7 +9,10 @@ import { submissionSchema } from "@/src/lib/schema";
 import { verifyTurnstile } from "@/src/lib/turnstile";
 
 const APP_VERSION = process.env.npm_package_version ?? "1.0.0";
-const ATTEMPTS = 3; // 1 percobaan + 2 retry. Aman karena append idempoten per submissionId.
+// 1 percobaan + 2 retry. Retry bisa menyisakan dua baris Staging dengan submissionId sama
+// (mis. baris sudah mendarat tapi responsnya hilang), dan itu aman: saat diproses, dedup
+// append_ di Apps Script membuat baris kedua jadi no-op.
+const ATTEMPTS = 3;
 
 function jakartaNow(): string {
   return new Date().toLocaleString("sv-SE", { timeZone: "Asia/Jakarta" }).replace(" ", "T") + "+07:00";
@@ -79,11 +82,15 @@ export async function POST(req: Request) {
   let lastError: unknown;
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     try {
-      const res = await callGateway<{ written: number; duplicate: boolean }>("append", body);
+      // `stage`, bukan `append`: gateway cuma menulis SATU baris mentah ke tab Staging.
+      // Validasi penuh, dedup, dan penulisan Details+Submissions dikerjakan Apps Script
+      // sendiri lewat trigger satu menitnya, jadi tamu tidak lagi menunggu pemindaian
+      // duplikat yang makin lambat seiring sheet tumbuh. Yang tidak berubah: baris ini
+      // tetap harus BENAR-BENAR berhasil sebelum kita balas ok:true.
+      await callGateway<{ staged: boolean; submissionId: string }>("stage", body);
       return NextResponse.json({
         ok: true,
         submissionId: id,
-        duplicate: res.duplicate,
         // Angka yang SAMA dengan yang ditulis ke sheet (lihat roundedKg di rows.ts), bukan
         // hasil hitungan mentah: layar Result tidak boleh menampilkan total yang berbeda
         // dari baris Submissions, dan bagian-bagiannya harus menjumlah persis ke totalnya.
@@ -91,6 +98,11 @@ export async function POST(req: Request) {
       });
     } catch (err) {
       lastError = err;
+      // Jeda sebelum retry: lock Apps Script yang dipakai `stage` sama dengan yang dipakai
+      // `append` di dalam trigger flushStaging-nya sendiri. Tanpa jeda, 3 percobaan beruntun
+      // bisa jatuh di jendela sibuk yang sama persis dan gagal semua walau sistemnya sehat --
+      // cuma soal antre giliran lock, bukan gangguan nyata.
+      if (attempt < ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
     }
   }
   console.error("[submit] gagal setelah", ATTEMPTS, "percobaan:", lastError);
