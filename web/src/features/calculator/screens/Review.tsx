@@ -62,7 +62,14 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
     <div className="border-t border-frost-200 py-3.5">
       <div className="flex items-center justify-between">
         <h2 className="text-[15px] font-semibold">{title}</h2>
-        <button type="button" className="text-sm font-semibold text-navy underline" onClick={() => onEdit(step)}>Change</button>
+        <button
+          type="button"
+          className="text-sm font-semibold text-navy underline disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => onEdit(step)}
+          disabled={saving}
+        >
+          Change
+        </button>
       </div>
       <ul className="mt-1.5 list-disc pl-4 text-sm leading-relaxed text-label">
         {lines.map((l, i) => <li key={i}>{l}</li>)}
@@ -88,7 +95,7 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
         <input id="form_context" name="form_context" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
       </div>
       <TurnstileWidget key={turnstileKey} onVerify={setToken} />
-      <StickyNav onBack={onBack}>
+      <StickyNav onBack={onBack} backDisabled={saving}>
         <ArrowButton type="button" onClick={submit} disabled={saving}>{saving ? "Saving…" : "Submit"}</ArrowButton>
       </StickyNav>
     </>

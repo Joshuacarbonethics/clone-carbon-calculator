@@ -31,4 +31,32 @@ describe("Review", () => {
     fireEvent.click(screen.getByRole("button", { name: /submit/i }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(result));
   });
+
+  it("saat submit masih pending: Back dan Change terkunci, tidak memanggil onBack/onEdit", async () => {
+    let resolveFetch!: (r: Response) => void;
+    const pending = new Promise<Response>((resolve) => { resolveFetch = resolve; });
+    vi.stubGlobal("fetch", vi.fn(() => pending));
+    const onBack = vi.fn();
+    const onEdit = vi.fn();
+    const onDone = vi.fn();
+    render(<Review draft={initialState("").draft} onEdit={onEdit} onBack={onBack} onDone={onDone} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /submit/i }));
+    // Submit sudah in-flight (belum resolve, label berubah jadi "Saving…") -> Back dan Change harus terkunci.
+    await waitFor(() => expect((screen.getByRole("button", { name: /saving/i }) as HTMLButtonElement).disabled).toBe(true));
+
+    const backButton = screen.getByRole("button", { name: /back/i }) as HTMLButtonElement;
+    const changeButton = screen.getByRole("button", { name: /change/i }) as HTMLButtonElement;
+    expect(backButton.disabled).toBe(true);
+    expect(changeButton.disabled).toBe(true);
+
+    fireEvent.click(backButton);
+    fireEvent.click(changeButton);
+    expect(onBack).not.toHaveBeenCalled();
+    expect(onEdit).not.toHaveBeenCalled();
+
+    // Bereskan request yang menggantung supaya tidak bocor ke test lain.
+    resolveFetch(new Response(JSON.stringify({ ok: true, result: { groundKg: 0, flightKg: 0, hotelKg: 0, totalKg: 0 } }), { status: 200 }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+  });
 });
