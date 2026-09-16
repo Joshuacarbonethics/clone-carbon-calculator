@@ -24,3 +24,8 @@
   --color-coral-700:var(--coral-700);
   --font-sans:var(--font-sans);
 }
+
+/* Headings receive programmatic focus after each wizard transition for screen readers. */
+h1[tabindex="-1"]:focus{
+  outline:none;
+}

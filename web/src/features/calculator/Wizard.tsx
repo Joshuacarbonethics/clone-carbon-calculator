@@ -19,6 +19,8 @@ import {
   initialState,
   loadDraft,
   saveDraft,
+  selectedTravelSteps,
+  stepsFor,
   wizardReducer,
   type Modes as ModesValue,
   type Step,
@@ -42,21 +44,37 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
   const scrollRef = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
 
-  const next = () => dispatch({ type: "next" });
-  const back = () => dispatch({ type: "back" });
+  function markVisited(destination: Step) {
+    setVisited((current) => {
+      if (current.has(destination)) return current;
+      const updated = new Set(current);
+      updated.add(destination);
+      return updated;
+    });
+  }
+
+  function next() {
+    const steps = stepsFor(draft.modes);
+    const index = steps.indexOf(step);
+    const destination = state.returnToReview
+      ? (step === "about" ? "modes" : "review")
+      : steps[Math.min(index + 1, steps.length - 1)];
+    markVisited(destination);
+    dispatch({ type: "next" });
+  }
+
+  function back() {
+    const steps = stepsFor(draft.modes);
+    const index = steps.indexOf(step);
+    markVisited(steps[Math.max(index - 1, 0)]);
+    dispatch({ type: "back" });
+  }
 
   useEffect(() => {
     if (step !== "result") saveDraft(draft);
   }, [draft, step]);
 
   useEffect(() => {
-    setVisited((current) => {
-      if (current.has(step)) return current;
-      const updated = new Set(current);
-      updated.add(step);
-      return updated;
-    });
-
     if (step === "modes") return;
     frameRef.current?.querySelector<HTMLElement>("h1")?.focus();
     const scrollArea = scrollRef.current;
@@ -71,21 +89,26 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
     dispatch({ type: "setModes", modes });
 
     if (state.returnToReview) {
+      markVisited("review");
       dispatch({ type: "next" });
     } else if (resumeStep && modes[resumeStep]) {
+      markVisited(resumeStep);
       dispatch({ type: "goto", step: resumeStep });
     } else {
+      markVisited(selectedTravelSteps(modes)[0] ?? "review");
       dispatch({ type: "next" });
     }
   }
 
   function closeModes() {
+    markVisited("about");
     dispatch({ type: "back" });
     window.setTimeout(() => continueRef.current?.focus(), 0);
   }
 
   function navigateJourney(destination: JourneyNavStep) {
     if (destination === "about" && isTravelStep(step)) resumeStepRef.current = step;
+    markVisited(destination);
     dispatch({ type: "goto", step: destination });
   }
 
@@ -142,10 +165,12 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
         onBack={back}
         onEdit={(destination) => {
           if (destination === "about") resumeStepRef.current = null;
+          markVisited(destination);
           dispatch({ type: "goto", step: destination });
         }}
         onDone={(result) => {
           clearDraft();
+          markVisited("result");
           dispatch({ type: "done", result });
         }}
       />
