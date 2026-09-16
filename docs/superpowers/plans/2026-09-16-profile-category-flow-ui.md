@@ -112,7 +112,7 @@ Run:
 npm test -- tests/schema.test.ts tests/rows.test.ts tests/apps-script-identity-columns.test.ts tests/wizard-state.test.ts
 ```
 
-Working directory: `web`  
+Working directory: `web`
 Expected: PASS.
 
 - [ ] **Step 4: Inspect the integration boundary**

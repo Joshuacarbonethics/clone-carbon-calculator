@@ -1,6 +1,6 @@
 # Profile and Category Flow UI Redesign
 
-Date: 2026-09-16  
+Date: 2026-09-16
 Branch: `feat/onboarding-ui-redesign`
 
 ## Objective
