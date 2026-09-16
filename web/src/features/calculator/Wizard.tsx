@@ -91,11 +91,11 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
 
   return (
     <main className={step === "intro"
-      ? "flex h-dvh w-full flex-col bg-white md:p-6"
+      ? "flex h-dvh w-full flex-col bg-white"
       : "mx-auto flex h-dvh w-full max-w-[480px] flex-col px-4 py-4 sm:py-8"
     }>
       {step === "intro" ? (
-        <div className="flex min-h-0 flex-1 justify-center overflow-hidden bg-white md:rounded-[24px] md:border-2 md:border-[#1682D4]">
+        <div className="flex min-h-0 flex-1 justify-center overflow-hidden bg-white">
           <div className="flex h-full w-full max-w-[430px] flex-col overflow-hidden bg-white md:border-x md:border-line">
             {screen}
           </div>
