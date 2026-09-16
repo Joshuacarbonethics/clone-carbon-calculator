@@ -35,6 +35,17 @@ describe("searchPlaces", () => {
     expect(calledUrl.searchParams.get("q")).toBe("sme tower");
     expect(calledUrl.searchParams.get("countrycode")).toBe("ID");
   });
+
+  it("caches equivalent normalized queries to avoid duplicate provider traffic", async () => {
+    fetchMock.mockReturnValueOnce(photonResponse([
+      { geometry: { coordinates: [106.8, -6.2] }, properties: { name: "Cached place" } },
+    ]));
+
+    await searchPlaces("Cache Me 123");
+    await searchPlaces("  cache   me 123  ");
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("reversePlace", () => {

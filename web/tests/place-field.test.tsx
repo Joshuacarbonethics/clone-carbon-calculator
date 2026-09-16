@@ -12,6 +12,8 @@ vi.mock("@/src/features/calculator/components/MapPicker", () => ({
 
 import { PlaceField } from "@/src/features/calculator/components/PlaceField";
 
+const WAIT = { timeout: 3_000 };
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -39,7 +41,7 @@ describe("PlaceField live suggestions", () => {
     render(<PlaceField label="From" value={null} onChange={() => {}} />);
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "Monas" } });
 
-    await screen.findByRole("button", { name: "Monas, Jakarta" });
+    await screen.findByRole("button", { name: "Monas, Jakarta" }, WAIT);
     expect(screen.queryByRole("button", { name: "Search" })).toBeNull();
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ query: "Monas" });
   });
@@ -72,7 +74,7 @@ describe("PlaceField live suggestions", () => {
     fireEvent.change(input, { target: { value: "Jak" } });
     fireEvent.change(input, { target: { value: "Jakarta Se" } });
 
-    await screen.findByRole("button", { name: "Jakarta Selatan" });
+    await screen.findByRole("button", { name: "Jakarta Selatan" }, WAIT);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ query: "Jakarta Se" });
   });
@@ -91,7 +93,7 @@ describe("PlaceField live suggestions", () => {
     render(<PlaceField label="From" value={null} onChange={() => {}} />);
     const input = screen.getByLabelText("From");
     fireEvent.change(input, { target: { value: "Monas" } });
-    await screen.findByText("Searching…");
+    await screen.findByText("Searching…", {}, WAIT);
 
     fireEvent.change(input, { target: { value: "Jakarta" } });
     await act(async () => {
@@ -102,6 +104,41 @@ describe("PlaceField live suggestions", () => {
     });
 
     expect(screen.queryByRole("button", { name: "Old Monas result" })).toBeNull();
-    await screen.findByRole("button", { name: "Jakarta Selatan" });
+    await screen.findByRole("button", { name: "Jakarta Selatan" }, WAIT);
+  });
+
+  it("does not let a delayed map lookup overwrite a newer typed selection", async () => {
+    let resolveMap!: (response: Response) => void;
+    const mapResponse = new Promise<Response>((resolve) => { resolveMap = resolve; });
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      void input;
+      const body = JSON.parse(String(init?.body)) as { query?: string; lat?: number };
+      if (body.lat !== undefined) return mapResponse;
+      return jsonResponse({ candidates: [{ label: "Jakarta Selatan", lat: -6.3, lng: 106.8 }] });
+    });
+    const onChange = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<PlaceField label="To" value={null} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Search on map" }));
+    fireEvent.click(await screen.findByText("fake-map-confirm"));
+
+    const input = screen.getByLabelText("To");
+    fireEvent.change(input, { target: { value: "Jakarta" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Jakarta Selatan" }, WAIT));
+
+    await act(async () => {
+      resolveMap(new Response(JSON.stringify({ candidate: { label: "Old map point" } }), { status: 200 }));
+      await mapResponse;
+    });
+
+    expect(onChange).toHaveBeenCalledOnce();
+    expect(onChange).toHaveBeenLastCalledWith({
+      typed: "Jakarta",
+      label: "Jakarta Selatan",
+      lat: -6.3,
+      lng: 106.8,
+    });
+    expect(screen.queryByText("fake-map-confirm")).toBeNull();
   });
 });

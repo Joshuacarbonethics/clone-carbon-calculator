@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
@@ -14,7 +14,7 @@ vi.mock("react-leaflet", () => ({
     state.onClick = handlers.click;
     return null;
   },
-  useMap: () => ({ invalidateSize: () => {} }),
+  useMap: () => ({ invalidateSize: () => {}, getCenter: () => ({ lat: -2.5, lng: 118 }) }),
 }));
 
 import { MapPicker } from "@/src/features/calculator/components/MapPicker";
@@ -30,13 +30,15 @@ describe("MapPicker", () => {
     expect((screen.getByRole("button", { name: "Use this location" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("shows a marker and returns the exact selected point", () => {
+  it("shows a marker and returns the exact selected point", async () => {
     const onPick = vi.fn();
     render(<MapPicker onPick={onPick} onClose={() => {}} />);
     act(() => state.onClick?.({ latlng: { lat: -6.2024081, lng: 106.8234493 } }));
 
     expect(screen.getByTestId("marker")).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Use this location" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Use this location" }));
+    });
     expect(onPick).toHaveBeenCalledWith(-6.2024081, 106.8234493);
   });
 
@@ -48,5 +50,44 @@ describe("MapPicker", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close map" }));
     expect(onClose).toHaveBeenCalledOnce();
     expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("traps keyboard focus inside the modal", () => {
+    render(<MapPicker onPick={() => {}} onClose={() => {}} />);
+    const close = screen.getByRole("button", { name: "Close map" });
+    const mapCenter = screen.getByRole("button", { name: "Use map center" });
+
+    expect(document.activeElement).toBe(close);
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(mapCenter);
+  });
+
+  it("restores focus to the opener after Escape closes the modal", () => {
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>Open map</button>
+          {open && <MapPicker onPick={() => {}} onClose={() => setOpen(false)} />}
+        </>
+      );
+    }
+
+    render(<Harness />);
+    const opener = screen.getByRole("button", { name: "Open map" });
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog", { name: "Pick location on map" })).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("lets keyboard users select the current map center", () => {
+    render(<MapPicker onPick={() => {}} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Use map center" }));
+
+    expect(screen.getByTestId("marker").textContent).toBe("-2.5,118");
+    expect((screen.getByRole("button", { name: "Use this location" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

@@ -2,8 +2,15 @@ import "server-only";
 
 export interface PlaceCandidate { label: string; lat: number; lng: number }
 
-const PHOTON_BASE = "https://photon.komoot.io";
+const PHOTON_BASE = process.env.PHOTON_BASE_URL?.trim() || "https://photon.komoot.io";
 const TIMEOUT_MS = 8_000;
+const CACHE_TTL_MS = 10 * 60_000;
+const CACHE_LIMIT = 250;
+
+const searchCache = new Map<string, {
+  expiresAt: number;
+  value: Promise<PlaceCandidate[]>;
+}>();
 
 interface PhotonFeature {
   geometry: { coordinates: [number, number] };
@@ -31,7 +38,7 @@ async function fetchPhoton(path: string, params: Record<string, string>): Promis
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
+    const response = await fetch(url, { signal: controller.signal, next: { revalidate: 3_600 } });
     if (!response.ok) throw new Error(`Photon ${path} returned ${response.status}`);
     return (await response.json()) as PhotonResponse;
   } finally {
@@ -40,23 +47,39 @@ async function fetchPhoton(path: string, params: Record<string, string>): Promis
 }
 
 export async function searchPlaces(query: string): Promise<PlaceCandidate[]> {
-  const data = await fetchPhoton("/api", {
-    q: query,
+  const normalized = query.trim().replace(/\s+/g, " ").toLocaleLowerCase("en");
+  const cached = searchCache.get(normalized);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  if (cached) searchCache.delete(normalized);
+
+  const request = fetchPhoton("/api", {
+    q: query.trim(),
     limit: "5",
     lang: "en",
     countrycode: "ID",
     lat: "-2.5",
     lon: "118",
     zoom: "5",
-  });
-
-  return (data.features ?? [])
+  }).then((data) => (data.features ?? [])
     .map((feature) => ({
       label: labelOf(feature.properties),
       lat: feature.geometry.coordinates[1],
       lng: feature.geometry.coordinates[0],
     }))
-    .filter((candidate) => candidate.label);
+    .filter((candidate) => candidate.label));
+
+  if (searchCache.size >= CACHE_LIMIT) {
+    const oldest = searchCache.keys().next().value;
+    if (oldest !== undefined) searchCache.delete(oldest);
+  }
+  searchCache.set(normalized, { expiresAt: Date.now() + CACHE_TTL_MS, value: request });
+
+  try {
+    return await request;
+  } catch (error) {
+    if (searchCache.get(normalized)?.value === request) searchCache.delete(normalized);
+    throw error;
+  }
 }
 
 export async function reversePlace(lat: number, lng: number): Promise<PlaceCandidate | null> {

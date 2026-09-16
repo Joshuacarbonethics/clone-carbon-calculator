@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 const MapPicker = dynamic(() => import("./MapPicker").then((module) => module.MapPicker), { ssr: false });
 
@@ -26,7 +26,9 @@ export function PlaceField({ label, value, onChange, error }: Props) {
   const [usedGoogle, setUsedGoogle] = useState(false);
   const [showMap, setShowMap] = useState(false);
   const sequence = useRef(0);
+  const changeRef = useRef<HTMLButtonElement>(null);
   const runSearchRef = useRef<(nextQuery: string, provider?: "google") => Promise<void>>(async () => {});
+  const inputId = useId();
 
   const runSearch = useCallback(async (nextQuery: string, provider?: "google") => {
     const requestId = ++sequence.current;
@@ -44,6 +46,7 @@ export function PlaceField({ label, value, onChange, error }: Props) {
         candidates: { label: string; lat: number; lng: number }[];
         error?: string;
       };
+      if (requestId !== sequence.current) return;
       const notFound = response.ok && data.candidates.length === 0;
 
       if (!response.ok || notFound) {
@@ -81,6 +84,7 @@ export function PlaceField({ label, value, onChange, error }: Props) {
 
   function onType(nextQuery: string) {
     sequence.current += 1;
+    setShowMap(false);
     setQuery(nextQuery);
     setCandidates(null);
     setLoading(false);
@@ -89,17 +93,37 @@ export function PlaceField({ label, value, onChange, error }: Props) {
   }
 
   async function handleMapPick(lat: number, lng: number) {
-    setShowMap(false);
+    const requestId = ++sequence.current;
     const fallback = `Map point (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
 
     try {
       const response = await fetch("/api/geocode", { method: "POST", body: JSON.stringify({ lat, lng }) });
       const data = (await response.json().catch(() => ({}))) as { candidate?: { label: string } | null; error?: string };
+      if (requestId !== sequence.current) return;
       if (data.error) console.warn(`[map-pick] reverse geocode failed: ${data.error}`);
       onChange({ typed: "", label: data.candidate?.label ?? fallback, lat, lng });
     } catch {
+      if (requestId !== sequence.current) return;
       onChange({ typed: "", label: fallback, lat, lng });
+    } finally {
+      if (requestId === sequence.current) {
+        setShowMap(false);
+        window.setTimeout(() => changeRef.current?.focus(), 0);
+      }
     }
+  }
+
+  function closeMap() {
+    sequence.current += 1;
+    setShowMap(false);
+  }
+
+  function selectCandidate(candidate: { label: string; lat: number; lng: number }) {
+    sequence.current += 1;
+    setShowMap(false);
+    setLoading(false);
+    onChange({ typed: query, ...candidate });
+    window.setTimeout(() => changeRef.current?.focus(), 0);
   }
 
   if (value) {
@@ -109,6 +133,7 @@ export function PlaceField({ label, value, onChange, error }: Props) {
         <div className="flex min-h-9 items-center justify-between gap-2.5 rounded-md bg-frost-50 px-3 py-2 text-[10px]">
           <span className="min-w-0 truncate">{value.label}</span>
           <button
+            ref={changeRef}
             type="button"
             className="shrink-0 font-medium text-navy underline underline-offset-2"
             onClick={() => {
@@ -129,7 +154,7 @@ export function PlaceField({ label, value, onChange, error }: Props) {
   return (
     <div className="mb-3">
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <label className={`text-xs font-medium ${shown ? "text-coral-700" : "text-label"}`}>{label}</label>
+        <label htmlFor={inputId} className={`text-xs font-medium ${shown ? "text-coral-700" : "text-label"}`}>{label}</label>
         <button
           type="button"
           onClick={() => setShowMap(true)}
@@ -155,6 +180,7 @@ export function PlaceField({ label, value, onChange, error }: Props) {
       </div>
 
       <input
+        id={inputId}
         aria-label={label}
         value={query}
         placeholder="Address, building or area"
@@ -164,8 +190,8 @@ export function PlaceField({ label, value, onChange, error }: Props) {
         className="h-10 w-full rounded-lg border border-line px-3 text-sm aria-[invalid=true]:border-coral-500"
       />
 
-      {loading && <p className="mt-1.5 text-[11px] text-frost-700">Searching…</p>}
-      {shown && <p className="mt-1.5 text-[11px] font-semibold text-coral-700">{shown}</p>}
+      {loading && <p role="status" aria-live="polite" className="mt-1.5 text-[11px] text-frost-700">Searching…</p>}
+      {shown && <p role="status" aria-live="polite" className="mt-1.5 text-[11px] font-semibold text-coral-700">{shown}</p>}
 
       {candidates && (candidates.length > 0 || !usedGoogle) && (
         <div className="mt-2 overflow-hidden rounded-lg border border-frost-300 bg-white">
@@ -173,7 +199,7 @@ export function PlaceField({ label, value, onChange, error }: Props) {
             <button
               key={`${candidate.label}-${candidate.lat}-${candidate.lng}`}
               type="button"
-              onClick={() => onChange({ typed: query, ...candidate })}
+              onClick={() => selectCandidate(candidate)}
               className="block w-full border-t border-frost-200 px-3 py-2.5 text-left text-xs leading-snug first:border-t-0"
             >
               {candidate.label}
@@ -207,7 +233,7 @@ export function PlaceField({ label, value, onChange, error }: Props) {
         </div>
       )}
 
-      {showMap && <MapPicker onPick={handleMapPick} onClose={() => setShowMap(false)} />}
+      {showMap && <MapPicker onPick={handleMapPick} onClose={closeMap} />}
     </div>
   );
 }

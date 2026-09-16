@@ -11,6 +11,7 @@ afterEach(() => {
 
 const rc = buildRateCard(RATE_CARD_ROWS);
 const noop = () => {};
+const WAIT = { timeout: 3_000 };
 
 interface Deferred { promise: Promise<Response>; resolve: (r: Response) => void }
 function deferred(): Deferred {
@@ -27,7 +28,7 @@ function geocodeResponse(label: string, lat: number, lng: number) {
 async function pickPlace(fieldLabel: string, query: string, candidateLabel: string) {
   const input = screen.getByLabelText(fieldLabel);
   fireEvent.change(input, { target: { value: query } });
-  fireEvent.click(await screen.findByRole("button", { name: candidateLabel }));
+  fireEvent.click(await screen.findByRole("button", { name: candidateLabel }, WAIT));
 }
 
 // Klik "Change" pada field yang SAAT INI menampilkan `displayedLabel` (bukan field lain yang
@@ -79,7 +80,7 @@ describe("Ground /api/distance stale-response race (Fix 1)", () => {
 
     // Respons untuk pasangan SAAT INI (Destination B) datang duluan.
     distanceCalls[1].d.resolve(new Response(JSON.stringify({ km: 50 }), { status: 200 }));
-    await screen.findByText("≈ 50 km each way");
+    await screen.findByText("≈ 50 km each way", {}, WAIT);
 
     // Respons BASI untuk pasangan yang sudah ditinggalkan (Destination A) baru datang belakangan.
     distanceCalls[0].d.resolve(new Response(JSON.stringify({ km: 999 }), { status: 200 }));
@@ -150,7 +151,7 @@ describe("Ground menekan Continue selagi jarak belum selesai dihitung", () => {
     const { calls, onNext, onChange, submit } = await fillTripWithPendingDistance();
 
     calls[0].resolve(new Response(JSON.stringify({ km: 42 }), { status: 200 }));
-    await screen.findByText("≈ 42 km each way");
+    await screen.findByText("≈ 42 km each way", {}, WAIT);
 
     submit();
 

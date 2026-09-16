@@ -36,6 +36,12 @@ describe("POST /api/geocode forward search", () => {
     expect(searchPlaces).not.toHaveBeenCalled();
   });
 
+  it("rejects excessively long queries", async () => {
+    const response = await POST(request({ query: "a".repeat(201) }));
+    expect(response.status).toBe(400);
+    expect(searchPlaces).not.toHaveBeenCalled();
+  });
+
   it("uses Photon for automatic suggestions", async () => {
     searchPlaces.mockResolvedValueOnce([{ label: "Monas", lat: -6.2, lng: 106.8 }]);
     const response = await POST(request({ query: "Monas Jakarta" }));
@@ -75,5 +81,12 @@ describe("POST /api/geocode reverse search", () => {
     const response = await POST(request({ lat: -6.2, lng: 106.8 }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ candidate: null });
+  });
+
+  it("rejects coordinates outside valid latitude and longitude ranges", async () => {
+    const response = await POST(request({ lat: 91, lng: 181 }));
+    expect(response.status).toBe(400);
+    expect(reversePlace).not.toHaveBeenCalled();
+    expect(searchPlaces).not.toHaveBeenCalled();
   });
 });

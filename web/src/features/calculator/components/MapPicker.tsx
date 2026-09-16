@@ -16,16 +16,14 @@ L.Icon.Default.mergeOptions({
 });
 
 interface Props {
-  onPick: (lat: number, lng: number) => void;
+  onPick: (lat: number, lng: number) => void | Promise<void>;
   onClose: () => void;
 }
 
 const INDONESIA_CENTER: [number, number] = [-2.5, 118];
-
-function ClickCatcher({ onPoint }: { onPoint: (lat: number, lng: number) => void }) {
-  useMapEvents({ click: (event) => onPoint(event.latlng.lat, event.latlng.lng) });
-  return null;
-}
+const TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL?.trim() || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const TILE_ATTRIBUTION = process.env.NEXT_PUBLIC_MAP_TILE_ATTRIBUTION?.trim()
+  || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 function ResizeFix() {
   const map = useMap();
@@ -36,18 +34,74 @@ function ResizeFix() {
   return null;
 }
 
+function MapInteractions({
+  onPoint,
+  onCenter,
+}: {
+  onPoint: (lat: number, lng: number) => void;
+  onCenter: (lat: number, lng: number) => void;
+}) {
+  const map = useMap();
+  useMapEvents({
+    click: (event) => onPoint(event.latlng.lat, event.latlng.lng),
+    moveend: () => {
+      const center = map.getCenter();
+      onCenter(center.lat, center.lng);
+    },
+  });
+  return null;
+}
+
 export function MapPicker({ onPick, onClose }: Props) {
   const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
+  const [center, setCenter] = useState<{ lat: number; lng: number }>({
+    lat: INDONESIA_CENTER[0],
+    lng: INDONESIA_CENTER[1],
+  });
+  const [submitting, setSubmitting] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeRef.current?.focus();
-    function closeOnEscape(event: KeyboardEvent) {
+
+    function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") onClose();
+      if (event.key !== "Tab") return;
+
+      const focusable = panelRef.current?.querySelectorAll<HTMLElement>(
+        "button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex='-1'])",
+      );
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      if (openerRef.current?.isConnected) openerRef.current.focus();
+    };
   }, [onClose]);
+
+  async function confirm() {
+    if (!point || submitting) return;
+    setSubmitting(true);
+    try {
+      await onPick(point.lat, point.lng);
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div
@@ -56,9 +110,12 @@ export function MapPicker({ onPick, onClose }: Props) {
       aria-label="Pick location on map"
       className="fixed inset-y-0 left-1/2 z-50 flex w-full max-w-[430px] -translate-x-1/2 items-center justify-center bg-black/40 p-4"
     >
-      <div className="flex w-full flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
+      <div ref={panelRef} className="flex w-full flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
-          <span className="text-sm font-semibold text-navy">Tap the map to set the location</span>
+          <div>
+            <h2 className="text-sm font-semibold text-navy">Choose location</h2>
+            <p id="map-picker-help" className="mt-0.5 text-[10px] text-muted">Tap the map, or pan it and use the map center.</p>
+          </div>
           <button
             ref={closeRef}
             type="button"
@@ -71,13 +128,16 @@ export function MapPicker({ onPick, onClose }: Props) {
         </div>
 
         <div className="h-80 w-full">
-          <MapContainer center={INDONESIA_CENTER} zoom={5} className="h-full w-full">
+          <MapContainer center={INDONESIA_CENTER} zoom={5} keyboard className="h-full w-full" aria-describedby="map-picker-help">
             <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+              attribution={TILE_ATTRIBUTION}
+              url={TILE_URL}
             />
             <ResizeFix />
-            <ClickCatcher onPoint={(lat, lng) => setPoint({ lat, lng })} />
+            <MapInteractions
+              onPoint={(lat, lng) => setPoint({ lat, lng })}
+              onCenter={(lat, lng) => setCenter({ lat, lng })}
+            />
             {point && <Marker position={[point.lat, point.lng]} />}
           </MapContainer>
         </div>
@@ -86,14 +146,24 @@ export function MapPicker({ onPick, onClose }: Props) {
           <p className="text-[11px] text-muted">
             {point ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : "No point selected yet"}
           </p>
-          <button
-            type="button"
-            disabled={!point}
-            onClick={() => point && onPick(point.lat, point.lng)}
-            className="rounded-lg bg-navy px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
-          >
-            Use this location
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setPoint(center)}
+              className="text-[10px] font-medium text-navy underline underline-offset-2 disabled:opacity-50"
+            >
+              Use map center
+            </button>
+            <button
+              type="button"
+              disabled={!point || submitting}
+              onClick={() => void confirm()}
+              className="rounded-lg bg-navy px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+            >
+              {submitting ? "Choosing…" : "Use this location"}
+            </button>
+          </div>
         </div>
       </div>
     </div>
