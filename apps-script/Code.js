@@ -76,9 +76,17 @@ function listTabs() {
   });
 }
 
-/** Kolom tab Details: satu baris per perjalanan. Urutannya mengikuti spec bagian 5. */
+/**
+ * Kolom tab Details: satu baris per perjalanan. Urutannya mengikuti spec bagian 5.
+ *
+ * phone_number & organization disisipkan SETELAH guest_category (bukan menggantikannya):
+ * guest_category tetap legacy compatibility field buat kiriman dari UI lama (main), dan
+ * TIDAK PERNAH dipetakan jadi organization. Lihat migrateIdentityColumns() untuk migrasi
+ * sheet yang sudah ada data, dan lib/identityColumns.js untuk konversi baris Staging lama.
+ */
 var DETAIL_HEADERS = [
   'submission_id', 'submitted_at', 'event', 'name', 'email', 'guest_category',
+  'phone_number', 'organization',
   'scope', 'item_no', 'segment_no',
   'mode', 'fuel',
   'origin_typed', 'origin_selected', 'origin_latlng',
@@ -100,9 +108,10 @@ function initDetails() {
   tulisHeader_(prop_('DETAILS_TAB'), DETAIL_HEADERS);
 }
 
-/** Kolom tab Submissions: satu baris per tamu. */
+/** Kolom tab Submissions: satu baris per tamu. Lihat catatan phone_number/organization di DETAIL_HEADERS. */
 var SUBMISSION_HEADERS = [
   'submission_id', 'submitted_at', 'event', 'name', 'email', 'guest_category',
+  'phone_number', 'organization',
   'ground_kg', 'flight_kg', 'hotel_kg',
   'total_kg', 'total_tco2e', 'app_version'
 ];
@@ -148,6 +157,42 @@ function tulisHeader_(tabName, headers) {
   sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
   sh.setFrozenRows(1);
   Logger.log('Header "%s" ditulis: %s kolom.', tabName, headers.length);
+}
+
+/**
+ * Jalankan SEKALI dari editor Apps Script setelah deploy kode ini, SEBELUM sheet menerima
+ * kiriman berformat baru. Menyisipkan kolom phone_number & organization setelah guest_category
+ * di tab Details dan Submissions.
+ *
+ * Idempoten: aman dijalankan berkali-kali. Kalau sebuah tab sudah termigrasi, dilewati tanpa
+ * perubahan apa pun. TIDAK PERNAH menghapus atau menimpa isi kolom lama -- cuma menyisipkan dua
+ * kolom KOSONG lewat insertColumnsAfter, yang otomatis menggeser seluruh baris (termasuk data
+ * lama) supaya tetap sejajar dengan header aslinya. Kalau struktur header tidak dikenali,
+ * melempar error jelas dan tidak mengubah apa pun di tab itu.
+ */
+function migrateIdentityColumns() {
+  var hasil = [
+    migrasiTabIdentitas_(prop_('DETAILS_TAB'), DETAIL_HEADERS),
+    migrasiTabIdentitas_(prop_('SUBMISSIONS_TAB'), SUBMISSION_HEADERS),
+  ];
+  hasil.forEach(function (h) { Logger.log(h); });
+  return hasil;
+}
+
+/** Migrasi satu tab. `newHeaders` = susunan TARGET (sudah termasuk phone_number/organization). */
+function migrasiTabIdentitas_(tabName, newHeaders) {
+  var sh = sheet_(prop_('SUBMISSIONS_SHEET_ID'), tabName);
+  var headers = headerRow_(sh);
+  var rencana = rencanaMigrasiIdentitas_(headers, newHeaders); // lib/identityColumns.js
+
+  if (rencana.action === 'skip') {
+    return 'Tab "' + tabName + '": sudah termigrasi (phone_number, organization sudah ada). Tidak ada perubahan.';
+  }
+
+  sh.insertColumnsAfter(rencana.afterCol, 2);
+  sh.getRange(1, rencana.afterCol + 1, 1, 2).setValues([['phone_number', 'organization']]).setFontWeight('bold');
+  return 'Tab "' + tabName + '": 2 kolom disisipkan setelah guest_category (posisi ' +
+    (rencana.afterCol + 1) + '-' + (rencana.afterCol + 2) + '). Data lama tidak diubah.';
 }
 
 /** Uji cepat dari editor, tanpa perlu deploy. */
@@ -578,6 +623,14 @@ function stage_(body) {
 /** Posisi kolom tab Staging, 1-based. Mengikuti STAGING_HEADERS. */
 var STAGING_COL = { ID: 1, RECEIVED: 2, PAYLOAD: 3, STATUS: 4, ATTEMPTS: 5, ERROR: 6 };
 
+/**
+ * Index 0-based kolom guest_category -- sama persis di baris Details maupun Submissions
+ * (identity columns [submission_id, submitted_at, event, name, email, guest_category, ...]
+ * identik untuk keduanya). Dipakai buat mengonversi baris Staging LAMA (42/12 kolom, dari
+ * sebelum phone_number & organization ada) ke format BARU (44/14) -- lihat prosesStaging_.
+ */
+var IDENTITY_GC_IDX = 5;
+
 /** Sesudah sekian kali gagal, baris berhenti dicoba dan ESG diberi tahu lewat email. */
 var STAGING_MAX_ATTEMPTS = 5;
 
@@ -624,9 +677,20 @@ function prosesStaging_(sh, nomorBaris, baris) {
   var attempts = Number(baris[STAGING_COL.ATTEMPTS - 1] || 0);
   try {
     var payload = JSON.parse(String(baris[STAGING_COL.PAYLOAD - 1]));
+    // Baris Staging bisa masih berformat LAMA (42/12 kolom, diantre sebelum phone_number &
+    // organization ada). normalisasiBarisIdentitas_ (lib/identityColumns.js) menyisipkan dua
+    // string kosong setelah guest_category buat menyamakannya ke format BARU (44/14) --
+    // baris yang SUDAH baru dibiarkan apa adanya. Panjang lain (bukan lama maupun baru)
+    // melempar error jelas lewat catch di bawah, bukan diproses diam-diam.
+    var rowsBaru = (payload.rows || []).map(function (r, idx) {
+      return normalisasiBarisIdentitas_(r, 42, 44, IDENTITY_GC_IDX, 'Details #' + (idx + 1) + ' (submission ' + id + ')');
+    });
+    var summaryBaru = payload.summary
+      ? normalisasiBarisIdentitas_(payload.summary, 12, 14, IDENTITY_GC_IDX, 'Submissions (submission ' + id + ')')
+      : null;
     // duplicate:true berarti baris ini pengulangan dari kiriman yang SUDAH mendarat
     // di Details/Submissions — hasil idempoten yang berhasil, bukan kegagalan.
-    append_({ submissionId: payload.submissionId, rows: payload.rows, summary: payload.summary });
+    append_({ submissionId: payload.submissionId, rows: rowsBaru, summary: summaryBaru });
     // payload_json ikut dikosongkan: begitu datanya aman di Details/Submissions, tidak
     // perlu ada salinan kedua nama/email/alamat tamu tersimpan selamanya di Staging.
     // Sekalian mengecilkan apa yang dibaca flushStaging tiap menit seiring tab ini tumbuh.

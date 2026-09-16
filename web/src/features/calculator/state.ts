@@ -1,12 +1,18 @@
-import type { Submission } from "@/src/lib/schema";
+import type { GuestCategory, Submission } from "@/src/lib/schema";
 
 export type Step = "intro" | "about" | "modes" | "ground" | "flight" | "hotel" | "review" | "result";
 export interface Modes { ground: boolean; flight: boolean; hotel: boolean }
 
+/**
+ * `guestCategory` opsional di `Submission` (dipakai schema.ts/rows.ts buat menerima payload
+ * baru yang tidak mengirimnya) -- tapi draft UI lama di main SELALU mengisinya (lihat
+ * initialState di bawah, dan About.tsx yang UI-nya tidak diubah). Dipersempit jadi wajib
+ * lagi di sini murni supaya cocok dengan prop About yang sudah ada -- tidak mengubah UI.
+ */
 export interface Draft {
   submissionId: string;
   modes: Modes;
-  data: Submission;
+  data: Submission & { guestCategory: GuestCategory };
 }
 
 export interface Result { groundKg: number; flightKg: number; hotelKg: number; totalKg: number }
@@ -50,7 +56,11 @@ export function initialState(event: string): WizardState {
     draft: {
       submissionId: newId(),
       modes: { ground: false, flight: false, hotel: false },
-      data: { event, name: "", email: "", guestCategory: "Peserta", ground: [], flights: [], hotels: [] },
+      data: {
+        event, name: "", email: "", guestCategory: "Peserta",
+        phoneNumber: "", organization: "",
+        ground: [], flights: [], hotels: [],
+      },
     },
   };
 }
@@ -98,7 +108,15 @@ const KEY = "ecc-draft-v1";
 export function loadDraft(): Draft | null {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as Draft) : null;
+    if (!raw) return null;
+    // `data` dilonggarkan ke Partial<Submission>: draft lama (JSON tersimpan sebelum
+    // phoneNumber/organization ada) benar-benar tidak punya kedua key itu di localStorage,
+    // walau tipe Draft "penuh" bilang keduanya wajib ada.
+    const parsed = JSON.parse(raw) as Omit<Draft, "data"> & { data: Partial<Submission> };
+    // Backfill default string kosong buat dua field baru. guestCategory TIDAK PERNAH
+    // dipetakan ke organization: keduanya independen, dan draft lama tidak tahu apa-apa
+    // soal organization.
+    return { ...parsed, data: { phoneNumber: "", organization: "", ...parsed.data } as Draft["data"] };
   } catch {
     return null;
   }
