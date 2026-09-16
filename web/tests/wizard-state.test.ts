@@ -74,6 +74,18 @@ describe("wizardReducer", () => {
     s = wizardReducer(s, { type: "next" });
     expect(s.step).toBe("review");
   });
+
+  it("edit About dari review tetap melewati modal kategori sebelum kembali ke review", () => {
+    let s: WizardState = { ...initialState(""), step: "review" };
+    s = wizardReducer(s, { type: "setModes", modes: { ground: true, flight: false, hotel: false } });
+    s = wizardReducer(s, { type: "goto", step: "about" });
+    s = wizardReducer(s, { type: "next" });
+    expect(s.step).toBe("modes");
+    expect(s.returnToReview).toBe(true);
+    s = wizardReducer(s, { type: "next" });
+    expect(s.step).toBe("review");
+    expect(s.returnToReview).toBe(false);
+  });
 });
 
 describe("loadDraft — kompatibilitas draft lama (sebelum phoneNumber/organization ada)", () => {

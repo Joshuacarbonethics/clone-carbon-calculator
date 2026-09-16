@@ -72,12 +72,17 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
   const i = steps.indexOf(state.step);
   switch (action.type) {
     case "next":
-      if (state.returnToReview && state.step !== "modes") return { ...state, step: "review", returnToReview: false };
+      if (state.returnToReview && state.step === "about") return { ...state, step: "modes" };
+      if (state.returnToReview) return { ...state, step: "review", returnToReview: false };
       return { ...state, step: steps[Math.min(i + 1, steps.length - 1)] };
     case "back":
       return { ...state, step: steps[Math.max(i - 1, 0)] };
     case "goto":
-      return { ...state, step: action.step, returnToReview: state.step === "review" };
+      return {
+        ...state,
+        step: action.step,
+        returnToReview: state.step === "review" ? true : state.returnToReview,
+      };
     case "setModes":
       return {
         ...state,

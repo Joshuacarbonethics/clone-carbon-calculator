@@ -1,0 +1,108 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Wizard } from "@/src/features/calculator/Wizard";
+import { initialState } from "@/src/features/calculator/state";
+import { buildRateCard } from "@/src/lib/ratecard";
+import { RATE_CARD_ROWS } from "./fixtures/ratecard";
+
+const rateCard = buildRateCard(RATE_CARD_ROWS);
+
+beforeEach(() => localStorage.clear());
+afterEach(cleanup);
+
+function openAbout() {
+  render(<Wizard rateCard={rateCard} event="Test Event" />);
+  fireEvent.click(screen.getByRole("button", { name: "Start Calculate" }));
+}
+
+function completeProfile() {
+  fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Budi" } });
+  fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "budi@example.com" } });
+  fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "+62 812 3456" } });
+  fireEvent.change(screen.getByLabelText("Organization"), { target: { value: "CarbonEthics" } });
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+}
+
+describe("Wizard redesigned profile flow", () => {
+  it("opens categories as a modal and renders only saved categories", () => {
+    openAbout();
+    completeProfile();
+
+    expect(screen.getByRole("dialog", { name: "Add category" })).toBeDefined();
+    fireEvent.click(screen.getByLabelText("Air Travel"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByRole("heading", { name: "Flights" })).toBeDefined();
+    expect(screen.getByText("About You")).toBeDefined();
+    expect(screen.getByText("Flight")).toBeDefined();
+    expect(screen.queryByText("Ground Trips")).toBeNull();
+    expect(screen.queryByText("Hotel Stays")).toBeNull();
+  });
+
+  it("closes the modal without saving and returns focus to Continue", async () => {
+    openAbout();
+    completeProfile();
+    fireEvent.click(screen.getByLabelText("Land Travel"));
+    fireEvent.click(screen.getByRole("button", { name: "Close category selection" }));
+
+    expect(screen.queryByRole("dialog", { name: "Add category" })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Continue" })));
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect((screen.getByLabelText("Land Travel") as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("keeps selected future categories visible but disabled", () => {
+    openAbout();
+    completeProfile();
+    fireEvent.click(screen.getByLabelText("Land Travel"));
+    fireEvent.click(screen.getByLabelText("Hotel Stays"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect((screen.getByRole("button", { name: "Hotel Stays" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("returns to the previous selected category after editing About", () => {
+    openAbout();
+    completeProfile();
+    fireEvent.click(screen.getByLabelText("Land Travel"));
+    fireEvent.click(screen.getByLabelText("Air Travel"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "About You" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByRole("button", { name: "Ground Trips" }).getAttribute("aria-current")).toBe("step");
+  });
+
+  it("clears stored items only when a category deselection is saved", async () => {
+    const draft = initialState("Test Event").draft;
+    draft.modes = { ground: true, flight: true, hotel: false };
+    draft.data = {
+      ...draft.data,
+      name: "Budi",
+      email: "budi@example.com",
+      phoneNumber: "+62 812 3456",
+      organization: "CarbonEthics",
+      ground: [{
+        mode: "car", choice: "petrol",
+        originTyped: "Jakarta", originLabel: "Jakarta", originLatLng: { lat: -6.2, lng: 106.8 },
+        destinationTyped: "Bogor", destinationLabel: "Bogor", destinationLatLng: { lat: -6.6, lng: 106.8 },
+        oneWayKm: 50, distanceSource: "maps",
+      }],
+    };
+    localStorage.setItem("ecc-draft-v1", JSON.stringify(draft));
+
+    openAbout();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByLabelText("Land Travel"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByRole("heading", { name: "Flights" })).toBeDefined();
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem("ecc-draft-v1") ?? "{}") as typeof draft;
+      expect(stored.data.ground).toEqual([]);
+    });
+  });
+});

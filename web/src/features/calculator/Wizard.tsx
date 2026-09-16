@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import type { RateCard } from "@/src/lib/ratecard";
-import { Progress } from "./components/Progress";
+import { AppHeader } from "./components/AppHeader";
+import { JourneyProgress, type JourneyNavStep } from "./components/JourneyProgress";
 import { About } from "./screens/About";
 import { Flight } from "./screens/Flight";
 import { Ground } from "./screens/Ground";
@@ -11,107 +12,193 @@ import { Intro } from "./screens/Intro";
 import { Modes } from "./screens/Modes";
 import { Result } from "./screens/Result";
 import { Review } from "./screens/Review";
-import { clearDraft, initialState, loadDraft, saveDraft, stepsFor, wizardReducer } from "./state";
+import {
+  clearDraft,
+  initialState,
+  loadDraft,
+  saveDraft,
+  wizardReducer,
+  type Modes as ModesValue,
+  type Step,
+  type TravelStep,
+} from "./state";
+
+function isTravelStep(step: Step): step is TravelStep {
+  return step === "ground" || step === "flight" || step === "hotel";
+}
 
 export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string }) {
-  // Draft tersimpan dipulihkan secara sinkron di initializer (bukan di useEffect terpisah).
-  // `loadDraft()` aman dipanggil saat SSR (localStorage tidak ada di server -> tertangkap
-  // oleh try/catch-nya, hasilnya null). Kalau restore dilakukan lewat efek terpisah yang
-  // berjalan setelah efek saveDraft (mount-nya sama), saveDraft sempat menulis draft kosong
-  // memakai closure lama SEBELUM restore diterapkan -- di React Strict Mode (aktif secara
-  // default di App Router saat `next dev`) ini nyata menimpa draft tersimpan dengan draft
-  // kosong secara permanen setiap kali halaman dimuat ulang (diverifikasi dengan Playwright:
-  // reload menghapus nama/email yang sudah diisi di `next dev`, tapi aman di `next build`
-  // + `next start`). Inisialisasi sinkron menghindari race ini sama sekali.
   const [state, dispatch] = useReducer(wizardReducer, event, (ev) => {
     const base = initialState(ev);
     const saved = loadDraft();
     return saved ? { ...base, draft: { ...saved, data: { ...saved.data, event: ev } } } : base;
   });
   const { draft, step } = state;
+  const [visited, setVisited] = useState<Set<Step>>(() => new Set(["intro"]));
+  const resumeStepRef = useRef<TravelStep | null>(null);
+  const continueRef = useRef<HTMLButtonElement>(null);
+  const scrollRef = useRef<HTMLElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+
   const next = () => dispatch({ type: "next" });
   const back = () => dispatch({ type: "back" });
-  const scrollRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (step !== "result") saveDraft(draft);
   }, [draft, step]);
 
-  // Plain <h1> tidak masuk natural focus order browser -- .focus() di elemen non-interaktif
-  // tanpa tabindex adalah no-op senyap (tidak ada efek, tidak ada error). Supaya heading tiap
-  // step bisa jadi target fokus di sini, setiap screen (Intro/About/Modes, dan ground/flight/
-  // hotel/review/result yang menyusul) WAJIB memberi `tabIndex={-1}` di elemen <h1>-nya.
-  // Yang di-scroll ke atas adalah <section> itu sendiri (bukan window) -- sejak layout
-  // dikunci ke tinggi viewport, <section> yang scroll secara internal, bukan halaman.
   useEffect(() => {
-    document.querySelector("h1")?.focus();
-    const el = scrollRef.current;
-    if (!el) return;
-    if (typeof el.scrollTo === "function") el.scrollTo({ top: 0, behavior: "smooth" });
-    else el.scrollTop = 0;
+    setVisited((current) => {
+      if (current.has(step)) return current;
+      const updated = new Set(current);
+      updated.add(step);
+      return updated;
+    });
+
+    if (step === "modes") return;
+    frameRef.current?.querySelector<HTMLElement>("h1")?.focus();
+    const scrollArea = scrollRef.current;
+    if (!scrollArea) return;
+    if (typeof scrollArea.scrollTo === "function") scrollArea.scrollTo({ top: 0, behavior: "smooth" });
+    else scrollArea.scrollTop = 0;
   }, [step]);
 
-  const screen = (
-    <>
-      <Progress steps={stepsFor(draft.modes)} step={step} />
-      <section
-        ref={scrollRef}
-        className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${step === "intro" ? "overscroll-contain" : "px-5 pt-5"}`}
-      >
-        {step === "intro" && <Intro event={event} onStart={next} />}
-        {step === "about" && (
-          <About value={draft.data} onChange={(v) => dispatch({ type: "setData", data: v })} onNext={next} />
-        )}
-        {step === "modes" && (
-          <Modes
-            value={draft.modes}
-            onSave={(modes) => {
-              dispatch({ type: "setModes", modes });
-              next();
-            }}
-            onClose={back}
-          />
-        )}
-        {step === "ground" && (
-          <Ground rateCard={rateCard} value={draft.data.ground}
-            onChange={(v) => dispatch({ type: "setData", data: { ground: v } })} onNext={next} onBack={back} />
-        )}
-        {step === "flight" && (
-          <Flight value={draft.data.flights}
-            onChange={(v) => dispatch({ type: "setData", data: { flights: v } })} onNext={next} onBack={back} />
-        )}
-        {step === "hotel" && (
-          <Hotel rateCard={rateCard} value={draft.data.hotels}
-            onChange={(v) => dispatch({ type: "setData", data: { hotels: v } })} onNext={next} onBack={back} />
-        )}
-        {step === "review" && (
-          <Review draft={draft} onBack={back}
-            onEdit={(s) => dispatch({ type: "goto", step: s })}
-            onDone={(r) => { clearDraft(); dispatch({ type: "done", result: r }); }} />
-        )}
-        {step === "result" && state.result && (
-          <Result result={state.result} showFlight={draft.modes.flight} onRestart={() => dispatch({ type: "restart" })} />
-        )}
-      </section>
-    </>
+  function saveModes(modes: ModesValue) {
+    const resumeStep = resumeStepRef.current;
+    resumeStepRef.current = null;
+    dispatch({ type: "setModes", modes });
+
+    if (state.returnToReview) {
+      dispatch({ type: "next" });
+    } else if (resumeStep && modes[resumeStep]) {
+      dispatch({ type: "goto", step: resumeStep });
+    } else {
+      dispatch({ type: "next" });
+    }
+  }
+
+  function closeModes() {
+    dispatch({ type: "back" });
+    window.setTimeout(() => continueRef.current?.focus(), 0);
+  }
+
+  function navigateJourney(destination: JourneyNavStep) {
+    if (destination === "about" && isTravelStep(step)) resumeStepRef.current = step;
+    dispatch({ type: "goto", step: destination });
+  }
+
+  const about = (
+    <About
+      value={draft.data}
+      onChange={(data) => dispatch({ type: "setData", data })}
+      onNext={next}
+      continueRef={continueRef}
+    />
   );
 
+  let activeScreen = about;
+  if (step === "ground") {
+    activeScreen = (
+      <Ground
+        rateCard={rateCard}
+        value={draft.data.ground}
+        onChange={(ground) => dispatch({ type: "setData", data: { ground } })}
+        onNext={next}
+        onBack={back}
+      />
+    );
+  } else if (step === "flight") {
+    activeScreen = (
+      <Flight
+        value={draft.data.flights}
+        onChange={(flights) => dispatch({ type: "setData", data: { flights } })}
+        onNext={next}
+        onBack={back}
+      />
+    );
+  } else if (step === "hotel") {
+    activeScreen = (
+      <Hotel
+        rateCard={rateCard}
+        value={draft.data.hotels}
+        onChange={(hotels) => dispatch({ type: "setData", data: { hotels } })}
+        onNext={next}
+        onBack={back}
+      />
+    );
+  } else if (step === "review") {
+    activeScreen = (
+      <Review
+        draft={draft}
+        onBack={back}
+        onEdit={(destination) => {
+          if (destination === "about") resumeStepRef.current = null;
+          dispatch({ type: "goto", step: destination });
+        }}
+        onDone={(result) => {
+          clearDraft();
+          dispatch({ type: "done", result });
+        }}
+      />
+    );
+  } else if (step === "result" && state.result) {
+    activeScreen = (
+      <Result
+        result={state.result}
+        showFlight={draft.modes.flight}
+        onRestart={() => {
+          resumeStepRef.current = null;
+          setVisited(new Set(["intro"]));
+          dispatch({ type: "restart" });
+        }}
+      />
+    );
+  }
+
+  const showJourneyProgress = isTravelStep(step);
+
   return (
-    <main className={step === "intro"
-      ? "flex h-dvh w-full flex-col bg-white"
-      : "mx-auto flex h-dvh w-full max-w-[480px] flex-col px-4 py-4 sm:py-8"
-    }>
-      {step === "intro" ? (
-        <div className="flex min-h-0 flex-1 justify-center overflow-hidden bg-white">
-          <div className="flex h-full w-full max-w-[430px] flex-col overflow-hidden bg-white md:border-x md:border-line">
-            {screen}
-          </div>
+    <main className="flex h-dvh w-full flex-col bg-white">
+      <div className="flex min-h-0 flex-1 justify-center overflow-hidden bg-white">
+        <div
+          ref={frameRef}
+          className="relative flex h-full w-full max-w-[430px] flex-col overflow-hidden bg-white md:border-x md:border-line"
+        >
+          {step === "intro" ? (
+            <Intro event={event} onStart={next} />
+          ) : (
+            <>
+              <div
+                aria-hidden={step === "modes" ? true : undefined}
+                inert={step === "modes" ? true : undefined}
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                <AppHeader />
+                <div className="-mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[18px] bg-white">
+                  {showJourneyProgress && (
+                    <JourneyProgress
+                      modes={draft.modes}
+                      active={step}
+                      visited={visited}
+                      onNavigate={navigateJourney}
+                    />
+                  )}
+                  <section
+                    ref={scrollRef}
+                    className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${showJourneyProgress ? "px-3 pt-4" : "px-5 pt-5"}`}
+                  >
+                    {activeScreen}
+                  </section>
+                </div>
+              </div>
+
+              {step === "modes" && (
+                <Modes value={draft.modes} onSave={saveModes} onClose={closeModes} />
+              )}
+            </>
+          )}
         </div>
-      ) : (
-        <div className="flex flex-1 flex-col overflow-hidden rounded-3xl border border-frost-300 bg-[var(--white)] shadow-[0_2px_4px_rgba(15,57,89,.12)]">
-          {screen}
-        </div>
-      )}
+      </div>
     </main>
   );
 }

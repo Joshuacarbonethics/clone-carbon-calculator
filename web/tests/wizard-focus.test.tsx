@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildRateCard } from "@/src/lib/ratecard";
 import { Wizard } from "@/src/features/calculator/Wizard";
 import { RATE_CARD_ROWS } from "./fixtures/ratecard";
 
+beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 const rateCard = buildRateCard(RATE_CARD_ROWS);
@@ -15,18 +16,19 @@ describe("Wizard step-transition focus", () => {
     // Step awal: "intro". Pindah ke "about" lewat tombol Start Calculate.
     fireEvent.click(screen.getByRole("button", { name: "Start Calculate" }));
 
-    const aboutHeading = screen.getByRole("heading", { level: 1, name: "About you" });
+    const aboutHeading = screen.getByRole("heading", { level: 1, name: "About You" });
     // tabIndex={-1} dibutuhkan supaya <h1> ini bisa jadi target .focus() -- lihat komentar di Wizard.tsx.
     expect(aboutHeading.tabIndex).toBe(-1);
     expect(document.activeElement).toBe(aboutHeading);
 
-    // Isi form minimal supaya validasi "About" lolos, lalu lanjut ke "modes".
+    // Isi semua field wajib supaya validasi "About" lolos, lalu buka modal kategori.
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Budi" } });
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "budi@example.com" } });
+    fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "+62 812 3456" } });
+    fireEvent.change(screen.getByLabelText("Organization"), { target: { value: "CarbonEthics" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    const modesHeading = screen.getByRole("heading", { level: 1, name: "How did you travel to this event?" });
-    expect(modesHeading.tabIndex).toBe(-1);
-    expect(document.activeElement).toBe(modesHeading);
+    expect(screen.getByRole("dialog", { name: "Add category" })).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close category selection" }));
   });
 });
