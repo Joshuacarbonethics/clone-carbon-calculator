@@ -23,7 +23,13 @@ export async function POST(req: Request) {
   // di sini. Token Turnstile SEKALI PAKAI; menukarnya sekarang tanpa bisa membalas tiket akan
   // membakar token yang sebentar lagi dikirim ke /api/submit, sehingga submit itu pasti gagal.
   // Pulang lebih awal membuat fitur ini benar-benar no-op saat env belum diisi.
-  if (!ticketSigningEnabled()) return NextResponse.json({ ok: true });
+  //
+  // ip === "anon" berarti clientIp() tidak menemukan x-forwarded-for (proxy yang tidak
+  // menyetelnya, atau deploy tanpa proxy) -- kalau tiket tetap diterbitkan, SEMUA pengunjung
+  // ber-IP "anon" akan lolos memakainya, karena pengecekan tiket di /api/submit menyamakan
+  // string IP, bukan alamat asli. Sama seperti secret kosong, ini juga harus pulang lebih awal
+  // sebelum siteverify dipanggil.
+  if (!ticketSigningEnabled() || ip === "anon") return NextResponse.json({ ok: true });
 
   // `as` hanya berlaku saat kompilasi. Body JSON `null` lolos dari .catch() (parse-nya
   // berhasil), lalu destructuring null melempar TypeError -> 500 tak terkendali. Pola dua

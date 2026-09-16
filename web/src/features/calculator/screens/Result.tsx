@@ -2,11 +2,12 @@
 
 import { useMemo } from "react";
 import { equivalences, funFactSentences } from "@/src/lib/funfacts";
+import { ArrowButton } from "../components/ArrowButton";
 import type { Result as R } from "../state";
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
 
-export function Result({ result, showFlight }: { result: R; showFlight: boolean }) {
+export function Result({ result, showFlight, onRestart }: { result: R; showFlight: boolean; onRestart: () => void }) {
   const facts = useMemo(() => funFactSentences(equivalences(result.totalKg)), [result.totalKg]);
   const parts = [
     { key: "ground", label: "Ground", kg: result.groundKg, color: "bg-turquoise-500" },
@@ -53,6 +54,9 @@ export function Result({ result, showFlight }: { result: R; showFlight: boolean 
         {showFlight && <li>Flight emissions include non-CO₂ effects (radiative forcing).</li>}
         <li>Factors: UK Government (DESNZ) 2026, NZ Ministry for the Environment 2026, Greenview 2026.</li>
       </ul>
+      <div className="mb-4 flex justify-center">
+        <ArrowButton type="button" variant="outline" onClick={onRestart}>Start over</ArrowButton>
+      </div>
     </>
   );
 }

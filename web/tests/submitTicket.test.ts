@@ -55,6 +55,15 @@ describe("signTicket / verifyTicket round-trip", () => {
     delete process.env.SUBMIT_TICKET_SECRET;
     expect(() => signTicket(IP)).toThrow(/SUBMIT_TICKET_SECRET/);
   });
+
+  // Important #2 (review paket tiket): "anon" bukan IP sungguhan (nilai fallback clientIp()
+  // saat x-forwarded-for tidak ada) -- menerbitkan tiket untuknya berarti tiket itu berlaku
+  // untuk SEMUA pemanggil yang juga jatuh ke "anon", karena verifyTicket menyamakan string ini
+  // apa adanya. Pemanggil saat ini (verify-turnstile/route.ts) sudah menyaring ini duluan;
+  // dijaga lagi di sini supaya pemanggil lain di masa depan tidak lupa.
+  it("signTicket menolak menerbitkan tiket untuk IP anon", () => {
+    expect(() => signTicket("anon")).toThrow(/anon/);
+  });
 });
 
 describe("verifyTicket menolak IP yang tidak cocok", () => {

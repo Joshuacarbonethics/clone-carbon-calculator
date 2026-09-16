@@ -84,7 +84,9 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
               onEdit={(s) => dispatch({ type: "goto", step: s })}
               onDone={(r) => { clearDraft(); dispatch({ type: "done", result: r }); }} />
           )}
-          {step === "result" && state.result && <Result result={state.result} showFlight={draft.modes.flight} />}
+          {step === "result" && state.result && (
+            <Result result={state.result} showFlight={draft.modes.flight} onRestart={() => dispatch({ type: "restart" })} />
+          )}
         </section>
       </div>
     </main>

@@ -30,6 +30,11 @@ export function ticketSigningEnabled(): boolean {
 export function signTicket(ip: string): string {
   const secret = process.env.SUBMIT_TICKET_SECRET;
   if (!secret) throw new Error("SUBMIT_TICKET_SECRET belum diisi");
+  // "anon" bukan IP sungguhan (lihat clientIp di ratelimit.ts) -- kalau diterbitkan, satu tiket
+  // berlaku untuk SEMUA pemanggil yang juga jatuh ke "anon", karena verifyTicket menyamakan
+  // string ini apa adanya. Pemanggil saat ini (verify-turnstile/route.ts) sudah menyaring ini
+  // lebih dulu; dijaga lagi di sini supaya pemanggil lain di masa depan tidak lupa.
+  if (ip === "anon") throw new Error("tidak menerbitkan tiket untuk IP anon");
   const encoded = Buffer.from(JSON.stringify({ ip, exp: Date.now() + TTL_MS })).toString("base64url");
   const mac = createHmac("sha256", secret).update(encoded).digest("base64url");
   return `${encoded}.${mac}`;

@@ -42,10 +42,13 @@ function Section({ title, lines, onEdit, disabled }: {
 }
 
 export function Review({ draft, onEdit, onBack, onDone }: Props) {
-  const [token, setToken] = useState("");
-  // Tiket hasil pre-verifikasi (lihat handleVerify). Kosong = belum/ tidak tersedia, dan submit
-  // memakai jalur lama dengan token mentah.
-  const [ticket, setTicket] = useState("");
+  // Token/tiket TIDAK pernah dirender -- disimpan di ref, bukan state. Dua alasan: (1) submit()
+  // yang dipicu otomatis dari dalam handleVerify (lihat retryPending) harus membaca nilai
+  // TERBARU, bukan closure basi dari sebelum setState ter-commit; (2) dua panggilan onVerify
+  // di tick yang sama (React StrictMode me-mount efek dua kali) langsung terlihat satu sama
+  // lain lewat ref, bukan dua-duanya membaca token state yang sama-sama masih kosong.
+  const tokenRef = useRef("");
+  const ticketRef = useRef("");
   const [honeypot, setHoneypot] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -54,8 +57,16 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
   const [turnstileKey, setTurnstileKey] = useState(0);
   // Penanda pre-verifikasi TERAKHIR yang masih relevan, pola yang sama dengan seqRef di
   // PlaceField: respons yang sudah keburu usang (token diganti, atau widget di-reset) dibuang
-  // diam-diam alih-alih menaruh tiket basi ke state.
+  // diam-diam alih-alih menaruh tiket basi ke ref.
   const verifySeq = useRef(0);
+  // true di antara "tiket ditolak /api/submit" dan solve baru yang dipicu otomatis untuk
+  // menggantikannya -- lihat submit(). Tiket terikat ke IP saat pre-verifikasi (lihat
+  // submitTicket.ts); tamu yang IP-nya berubah sebelum klik Submit (jaringan seluler, proxy
+  // korporat) akan gagal di pengecekan IP itu. SEBELUM tiket ada, perubahan IP semacam ini
+  // tidak pernah menggagalkan submit sama sekali (Cloudflare tidak mensyaratkan IP cocok) --
+  // jadi satu retry senyap ini mengembalikan perilaku itu, tanpa melonggarkan verifikasi
+  // apa pun: retry-nya tetap perlu solve Turnstile baru yang sungguhan.
+  const retryPending = useRef(false);
   const d = draft.data;
 
   // Token Turnstile sekali pakai: siteverify di server menandainya terpakai begitu dicek,
@@ -70,8 +81,8 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
   // solve sebelumnya -- tamu tidak benar-benar perlu menyelesaikan tantangan baru, padahal
   // itulah maksud me-reset widget.
   function resetTurnstile() {
-    setToken("");
-    setTicket("");
+    tokenRef.current = "";
+    ticketRef.current = "";
     verifySeq.current += 1;
     setTurnstileKey((k) => k + 1);
   }
@@ -88,17 +99,24 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
     // Callback widget bisa terpanggil lagi dengan token yang SAMA (mis. layar ini ter-render
     // ulang). Token Turnstile sekali pakai di siteverify, jadi menukarnya dua kali membuat
     // penukaran kedua pasti gagal -- dan lebih buruk, bisa menghapus tiket yang sudah didapat.
-    if (t === token) return;
+    if (t === tokenRef.current) return;
     const mySeq = ++verifySeq.current;
-    setToken(t);
+    tokenRef.current = t;
     // Token baru (atau token kedaluwarsa -> "") membuat tiket lama tidak relevan lagi.
-    setTicket("");
+    ticketRef.current = "";
     if (!t) return;
+    // Solve baru datang selagi retry otomatis menunggu (lihat submit()) -- pakai token mentah
+    // ini LANGSUNG, tidak perlu menunggu pre-verifikasinya sendiri kelar dulu.
+    if (retryPending.current) {
+      retryPending.current = false;
+      void submit();
+      return;
+    }
     void fetch("/api/verify-turnstile", { method: "POST", body: JSON.stringify({ token: t }) })
       .then(async (res) => {
         const data = (await res.json().catch(() => ({}))) as { ok?: boolean; ticket?: string };
         if (mySeq !== verifySeq.current) return;
-        if (res.ok && data.ok && data.ticket) setTicket(data.ticket);
+        if (res.ok && data.ok && data.ticket) ticketRef.current = data.ticket;
       })
       .catch((err) => console.warn("Pre-verifikasi Turnstile gagal, submit memakai jalur lama", err));
   }
@@ -106,6 +124,7 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
   async function submit() {
     setSaving(true);
     setError("");
+    const usedTicket = Boolean(ticketRef.current);
     try {
       const res = await fetch("/api/submit", {
         method: "POST",
@@ -113,24 +132,37 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
         // (tamu mengklik lebih cepat daripada pre-verifikasi, atau pre-verifikasinya gagal) ->
         // kirim token mentah persis seperti sebelum ada fitur ini.
         body: JSON.stringify(
-          ticket
-            ? { submissionId: draft.submissionId, ticket, honeypot, payload: d }
-            : { submissionId: draft.submissionId, turnstileToken: token, honeypot, payload: d },
+          ticketRef.current
+            ? { submissionId: draft.submissionId, ticket: ticketRef.current, honeypot, payload: d }
+            : { submissionId: draft.submissionId, turnstileToken: tokenRef.current, honeypot, payload: d },
         ),
       });
       const json = (await res.json()) as { ok: boolean; result?: Result; error?: string };
       // Layar hasil HANYA muncul kalau server benar-benar mengonfirmasi tersimpan.
       if (res.ok && json.ok && json.result) {
         onDone(json.result);
-      } else {
-        setError(json.error ?? "Not saved yet");
-        resetTurnstile();
+        return;
       }
+      // Retry senyap HANYA untuk kegagalan verifikasi Turnstile yang memakai tiket (400,
+      // pesan persis dari /api/submit) -- bukan untuk kegagalan lain seperti gateway/Apps
+      // Script yang sedang down (502 "Not saved yet"). Solve Turnstile baru tidak akan
+      // memperbaiki gateway yang mati, jadi kegagalan semacam itu tetap harus langsung
+      // tampil seperti sebelum ada fitur ini, bukan menunda error demi retry yang sia-sia.
+      if (usedTicket && res.status === 400 && json.error === "Verification failed" && !retryPending.current) {
+        retryPending.current = true;
+        resetTurnstile();
+        return;
+      }
+      setError(json.error ?? "Not saved yet");
+      resetTurnstile();
     } catch {
       setError("Not saved yet");
       resetTurnstile();
     } finally {
-      setSaving(false);
+      // Selagi retry otomatis menunggu solve baru, tombol harus tetap "Calculating..." --
+      // bukan berkedip balik ke "Submit" dulu baru "Calculating..." lagi begitu handleVerify
+      // memanggil submit() untuk kedua kalinya.
+      if (!retryPending.current) setSaving(false);
     }
   }
 
@@ -157,7 +189,7 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
       </div>
       <TurnstileWidget key={turnstileKey} onVerify={handleVerify} />
       <StickyNav onBack={onBack} backDisabled={saving}>
-        <ArrowButton type="button" onClick={submit} disabled={saving}>{saving ? "Saving…" : "Submit"}</ArrowButton>
+        <ArrowButton type="button" onClick={submit} disabled={saving}>{saving ? "Calculating…" : "Submit"}</ArrowButton>
       </StickyNav>
     </>
   );

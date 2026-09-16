@@ -25,7 +25,8 @@ export type WizardAction =
   | { type: "setModes"; modes: Modes }
   | { type: "setData"; data: Partial<Submission> }
   | { type: "done"; result: Result }
-  | { type: "restore"; draft: Draft };
+  | { type: "restore"; draft: Draft }
+  | { type: "restart" };
 
 export function stepsFor(m: Modes): Step[] {
   const s: Step[] = ["intro", "about", "modes"];
@@ -85,6 +86,10 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
       return { ...state, step: "result", result: action.result };
     case "restore":
       return { ...state, draft: action.draft };
+    case "restart":
+      // ID kiriman baru, bukan cuma layar kembali ke awal -- ini submission yang berbeda,
+      // bukan lanjutan yang satu id-nya dipakai lagi.
+      return initialState(state.draft.data.event);
   }
 }
 

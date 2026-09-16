@@ -100,6 +100,31 @@ describe("POST /api/verify-turnstile", () => {
     });
   });
 
+  // Important #2 (review paket tiket): clientIp() jatuh ke "anon" kalau x-forwarded-for tidak
+  // ada. Kalau tiket tetap diterbitkan untuk "anon", SEMUA pemanggil ber-IP "anon" akan lolos
+  // memakainya -- satu solve Turnstile membuka gerbang untuk semua orang, sama persis dengan
+  // kasus secret kosong: pulang lebih awal SEBELUM siteverify dipanggil, supaya token yang
+  // sebentar lagi dipakai /api/submit tidak ikut terbakar untuk nol tiket yang dihasilkan.
+  describe('clientIp() jatuh ke "anon"', () => {
+    beforeEach(() => {
+      clientIp.mockReturnValue("anon");
+    });
+
+    it("-> 200 ok tanpa tiket, dan verifyTurnstile TIDAK dipanggil", async () => {
+      const res = await POST(req({ token: "token-widget" }));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ok: true });
+      expect(verifyTurnstile).not.toHaveBeenCalled();
+    });
+
+    it("pulang lebih awal bahkan sebelum body diurai", async () => {
+      const res = await POST(req("{bukan json"));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ ok: true });
+      expect(verifyTurnstile).not.toHaveBeenCalled();
+    });
+  });
+
   describe("body tidak layak -> 400, Cloudflare tidak ditanya", () => {
     it.each([
       ["body bukan JSON", "{bukan json"],

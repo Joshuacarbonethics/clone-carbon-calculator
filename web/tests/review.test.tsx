@@ -60,8 +60,8 @@ describe("Review", () => {
     render(<Review draft={initialState("").draft} onEdit={onEdit} onBack={onBack} onDone={onDone} />);
 
     fireEvent.click(screen.getByRole("button", { name: /submit/i }));
-    // Submit sudah in-flight (belum resolve, label berubah jadi "Saving…") -> Back dan Change harus terkunci.
-    await waitFor(() => expect((screen.getByRole("button", { name: /saving/i }) as HTMLButtonElement).disabled).toBe(true));
+    // Submit sudah in-flight (belum resolve, label berubah jadi "Calculating…") -> Back dan Change harus terkunci.
+    await waitFor(() => expect((screen.getByRole("button", { name: /calculating/i }) as HTMLButtonElement).disabled).toBe(true));
 
     const backButton = screen.getByRole("button", { name: /back/i }) as HTMLButtonElement;
     const changeButton = screen.getByRole("button", { name: /change/i }) as HTMLButtonElement;

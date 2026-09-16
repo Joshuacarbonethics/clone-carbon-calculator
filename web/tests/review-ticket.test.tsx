@@ -259,3 +259,71 @@ describe("Review — reset Turnstile membuang tiket", () => {
     expect(submitBodies[1]).toMatchObject({ ticket: "TIKET-2" });
   });
 });
+
+// Review paket ini (Important #1): tiket terikat IP saat pre-verifikasi (lihat submitTicket.ts).
+// Tamu yang IP-nya berubah sebelum klik Submit (jaringan seluler, proxy korporat) akan ditolak
+// di pengecekan IP itu -- SEBELUM tiket ada, perubahan IP semacam ini tidak pernah menggagalkan
+// submit sama sekali. Jadi kegagalan verifikasi yang memakai tiket dicoba ulang SEKALI secara
+// otomatis dengan solve baru, sebelum tamu melihat error apa pun.
+describe("Review — retry otomatis saat tiket ditolak /api/submit", () => {
+  it("400 Verification failed dengan tiket -> retry sekali otomatis pakai token baru, tidak ada error yang tampil", async () => {
+    const { submitBodies } = setupFetch({
+      submit: seq(json({ ok: false, error: "Verification failed" }, 400), json({ ok: true, result: RESULT })),
+    });
+    const onDone = renderReview();
+
+    await sendToken("tok-1");
+    clickSubmit();
+    await waitFor(() => expect(submitBodies).toHaveLength(1));
+    expect(submitBodies[0]).toMatchObject({ ticket: "TIKET-1" });
+
+    // Retry senyap sedang menunggu solve baru -- tidak ada error yang tampil, tombol tetap
+    // menunjukkan sedang berjalan (bukan berkedip balik ke "Submit").
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect((screen.getByRole("button", { name: /calculating/i }) as HTMLButtonElement).disabled).toBe(true);
+
+    // Widget di-remount (key bertambah) lalu mengirim token hasil solve baru -- dipakai LANGSUNG
+    // sebagai token mentah, tidak menunggu pre-verifikasinya sendiri kelar dulu.
+    await sendToken("tok-2");
+    await waitFor(() => expect(submitBodies).toHaveLength(2));
+    expect(submitBodies[1]).toMatchObject({ turnstileToken: "tok-2" });
+    expect(submitBodies[1].ticket).toBeUndefined();
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(RESULT));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("retry otomatis juga gagal -> error baru ditampilkan, tidak ada percobaan ketiga", async () => {
+    const { submitBodies } = setupFetch({
+      submit: seq(
+        json({ ok: false, error: "Verification failed" }, 400),
+        json({ ok: false, error: "Verification failed" }, 400),
+      ),
+    });
+    renderReview();
+
+    await sendToken("tok-1");
+    clickSubmit();
+    await waitFor(() => expect(submitBodies).toHaveLength(1));
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    // Percobaan kedua ini TANPA tiket (belum sempat pre-verifikasi), jadi kegagalannya --
+    // walau pesannya sama -- tidak memicu retry lagi (usedTicket sudah false).
+    await sendToken("tok-2");
+    await waitFor(() => expect(submitBodies).toHaveLength(2));
+    await waitFor(() => expect(screen.getByRole("alert")).toBeDefined());
+  });
+
+  it("kegagalan yang BUKAN soal verifikasi (gateway down, 502) tidak memicu retry senyap -- error tampil langsung", async () => {
+    const { submitBodies } = setupFetch({
+      submit: () => Promise.resolve(json({ ok: false, error: "Not saved yet" }, 502)),
+    });
+    renderReview();
+
+    await sendToken("tok-1");
+    clickSubmit();
+    await waitFor(() => expect(screen.getByRole("alert")).toBeDefined());
+    // Tepat satu percobaan -- solve Turnstile baru tidak akan memperbaiki gateway yang mati,
+    // jadi tidak ada gunanya menunda error ini demi retry.
+    expect(submitBodies).toHaveLength(1);
+  });
+});
