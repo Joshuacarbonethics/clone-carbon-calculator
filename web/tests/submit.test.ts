@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { callGateway, verifyTurnstile, allow, getAirports, getRateCard } = vi.hoisted(() => ({
   callGateway: vi.fn(),
@@ -14,9 +14,16 @@ vi.mock("@/src/lib/ratelimit", () => ({ allow, clientIp: () => "127.0.0.1" }));
 vi.mock("@/src/lib/airports", () => ({ getAirports }));
 vi.mock("@/src/lib/ratecard-cache", () => ({ getRateCard }));
 
+// submitTicket SENGAJA tidak di-mock: yang diuji justru bahwa tiket asli menggantikan
+// panggilan ke Cloudflare, dan bahwa tiket cacat benar-benar jatuh ke jalur lama.
 import { POST } from "@/app/api/submit/route";
 import { buildRateCard } from "@/src/lib/ratecard";
+import { signTicket } from "@/src/lib/submitTicket";
 import { RATE_CARD_ROWS } from "./fixtures/ratecard";
+
+// clientIp di-mock ke nilai tetap di atas; tiket harus dikunci ke IP yang sama.
+const IP = "127.0.0.1";
+const TICKET_SECRET = "rahasia-uji-yang-cukup-panjang";
 
 const CGK = { iata: "CGK", name: "Soekarno-Hatta", city: "Jakarta", country: "Indonesia", lat: -6.125567, lng: 106.655897, type: "large_airport" };
 const SIN = { iata: "SIN", name: "Changi", city: "Singapore", country: "Singapore", lat: 1.36442, lng: 103.991531, type: "large_airport" };
@@ -40,6 +47,7 @@ const req = (body: unknown) =>
   new Request("http://localhost/api/submit", { method: "POST", body: JSON.stringify(body) });
 
 beforeEach(() => {
+  process.env.SUBMIT_TICKET_SECRET = TICKET_SECRET;
   callGateway.mockReset();
   verifyTurnstile.mockReset();
   allow.mockReset();
@@ -48,6 +56,11 @@ beforeEach(() => {
   getAirports.mockResolvedValue([CGK, SIN]);
   getRateCard.mockReset();
   getRateCard.mockResolvedValue({ ...buildRateCard(RATE_CARD_ROWS), source: "live" });
+});
+
+afterEach(() => {
+  delete process.env.SUBMIT_TICKET_SECRET;
+  vi.useRealTimers();
 });
 
 describe("POST /api/submit", () => {
@@ -186,5 +199,110 @@ describe("POST /api/submit", () => {
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ ok: false, error: "Invalid input" });
     expect(callGateway).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/submit — tiket pre-verifikasi", () => {
+  // Di semua tes "tiket sah", verifyTurnstile dibuat MENOLAK. Jadi respons 200 hanya mungkin
+  // datang dari tiket: kalau route sampai menanyakan Cloudflare, tesnya gagal.
+  describe("tiket sah -> Cloudflare tidak ditanya sama sekali", () => {
+    beforeEach(() => {
+      verifyTurnstile.mockResolvedValue(false);
+      callGateway.mockResolvedValue({ staged: true, submissionId: "abcdefgh" });
+    });
+
+    it("tersimpan tanpa satu pun panggilan verifyTurnstile", async () => {
+      const res = await POST(req({ submissionId: "abcdefgh", ticket: signTicket(IP), payload }));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ ok: true });
+      expect(verifyTurnstile).not.toHaveBeenCalled();
+      expect(callGateway).toHaveBeenCalledTimes(1);
+    });
+
+    it("token mentah yang ikut terkirim tidak membuat Cloudflare ditanya (|| short-circuit)", async () => {
+      const res = await POST(req({ submissionId: "abcdefgh", ticket: signTicket(IP), turnstileToken: "token-basi", payload }));
+      expect(res.status).toBe(200);
+      expect(verifyTurnstile).not.toHaveBeenCalled();
+    });
+
+    it("tiket tidak melewati validasi payload: input jelek tetap 422", async () => {
+      const res = await POST(req({ ticket: signTicket(IP), payload: { ...payload, email: "bukan-email" } }));
+      expect(res.status).toBe(422);
+      expect(callGateway).not.toHaveBeenCalled();
+    });
+
+    it("tiket tidak melewati honeypot: bot tetap diabaikan tanpa menyimpan", async () => {
+      const res = await POST(req({ ticket: signTicket(IP), honeypot: "bot", payload }));
+      expect(await res.json()).toMatchObject({ ok: true, ignored: true });
+      expect(callGateway).not.toHaveBeenCalled();
+    });
+
+    it("tiket tidak melewati rate limit: tetap 429", async () => {
+      allow.mockReturnValue(false);
+      const res = await POST(req({ ticket: signTicket(IP), payload }));
+      expect(res.status).toBe(429);
+      expect(callGateway).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("tiket tidak sah -> jatuh ke jalur lama (token mentah diperiksa sekarang)", () => {
+    beforeEach(() => {
+      callGateway.mockResolvedValue({ staged: true, submissionId: "abcdefgh" });
+    });
+
+    it("tiket dirusak + token sah -> Cloudflare ditanya, kiriman tetap tersimpan", async () => {
+      verifyTurnstile.mockResolvedValue(true);
+      const rusak = signTicket(IP).slice(0, -3) + "xxx";
+      const res = await POST(req({ submissionId: "abcdefgh", ticket: rusak, turnstileToken: "ok", payload }));
+      expect(res.status).toBe(200);
+      expect(verifyTurnstile).toHaveBeenCalledTimes(1);
+      expect(verifyTurnstile).toHaveBeenCalledWith("ok", IP);
+      expect(callGateway).toHaveBeenCalledTimes(1);
+    });
+
+    it("tiket kedaluwarsa + token sah -> fallback berhasil", async () => {
+      // Hanya Date yang dipalsukan: setTimeout retry route ini dibiarkan nyata.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-09-16T10:00:00Z"));
+      const ticket = signTicket(IP);
+      vi.setSystemTime(new Date("2026-09-16T10:11:00Z")); // TTL tiket 10 menit
+
+      verifyTurnstile.mockResolvedValue(true);
+      const res = await POST(req({ submissionId: "abcdefgh", ticket, turnstileToken: "ok", payload }));
+      expect(res.status).toBe(200);
+      expect(verifyTurnstile).toHaveBeenCalledTimes(1);
+    });
+
+    it("tiket sah tapi milik IP lain -> fallback, bukan lolos begitu saja", async () => {
+      verifyTurnstile.mockResolvedValue(true);
+      const res = await POST(req({ submissionId: "abcdefgh", ticket: signTicket("198.51.100.1"), turnstileToken: "ok", payload }));
+      expect(res.status).toBe(200);
+      expect(verifyTurnstile).toHaveBeenCalledWith("ok", IP);
+    });
+
+    it("tiket milik IP lain TANPA token sah -> 400, tidak tersimpan", async () => {
+      verifyTurnstile.mockResolvedValue(false);
+      const res = await POST(req({ ticket: signTicket("198.51.100.1"), payload }));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ ok: false, error: "Verification failed" });
+      expect(callGateway).not.toHaveBeenCalled();
+    });
+
+    it("tiket sampah tanpa token -> 400, Cloudflare ditanya dengan token kosong", async () => {
+      verifyTurnstile.mockResolvedValue(false);
+      const res = await POST(req({ ticket: "sampah.sekali", payload }));
+      expect(res.status).toBe(400);
+      expect(verifyTurnstile).toHaveBeenCalledWith("", IP);
+      expect(callGateway).not.toHaveBeenCalled();
+    });
+
+    it("tanpa SUBMIT_TICKET_SECRET, tiket yang tadinya sah diabaikan dan token dipakai", async () => {
+      const ticket = signTicket(IP);
+      delete process.env.SUBMIT_TICKET_SECRET;
+      verifyTurnstile.mockResolvedValue(true);
+      const res = await POST(req({ submissionId: "abcdefgh", ticket, turnstileToken: "ok", payload }));
+      expect(res.status).toBe(200);
+      expect(verifyTurnstile).toHaveBeenCalledTimes(1);
+    });
   });
 });

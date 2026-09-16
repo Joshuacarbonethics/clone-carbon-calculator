@@ -6,6 +6,7 @@ import { allow, clientIp } from "@/src/lib/ratelimit";
 import { getRateCard } from "@/src/lib/ratecard-cache";
 import { buildDetailRows, buildSubmissionRow, computeSubmission, rateCardVersion, roundedKg } from "@/src/lib/rows";
 import { submissionSchema } from "@/src/lib/schema";
+import { verifyTicket } from "@/src/lib/submitTicket";
 import { verifyTurnstile } from "@/src/lib/turnstile";
 
 const APP_VERSION = process.env.npm_package_version ?? "1.0.0";
@@ -24,14 +25,26 @@ export async function POST(req: Request) {
   }
 
   const raw = (await req.json().catch(() => null)) as
-    | { submissionId?: string; turnstileToken?: string; honeypot?: string; payload?: unknown }
+    | { submissionId?: string; turnstileToken?: string; ticket?: string; honeypot?: string; payload?: unknown }
     | null;
   if (!raw) return NextResponse.json({ ok: false, error: "Bad request" }, { status: 400 });
 
   // Honeypot terisi berarti bot. Balas seolah berhasil, tanpa menyimpan apa pun.
   if (raw.honeypot) return NextResponse.json({ ok: true, ignored: true });
 
-  if (!(await verifyTurnstile(raw.turnstileToken ?? "", clientIp(req)))) {
+  // Tiket lokal DULU: kalau sah, Cloudflare tidak perlu ditanya lagi karena pertanyaannya sudah
+  // dijawab di /api/verify-turnstile selagi tamu membaca ringkasan (|| memang short-circuit --
+  // itu inti percepatannya). Tamu yang mengklik lebih cepat dari pre-verifikasi datang tanpa
+  // tiket dan jatuh ke jalur lama persis seperti sebelumnya: token mentah, diperiksa sekarang.
+  //
+  // Trade-off yang disengaja: tiket ini TIDAK sekali pakai (tidak ada penyimpanan yang mencatat
+  // tiket sudah ditukar), berbeda dari token Turnstile mentah yang ditolak Cloudflare pada
+  // pemakaian kedua -- dalam 10 menit, dari IP yang sama, satu tiket bisa mengesahkan lebih dari
+  // satu kiriman. Dibendung rate limit per-IP di atas, bukan proteksi sekali pakai penuh.
+  const verified =
+    verifyTicket(raw.ticket ?? "", clientIp(req)) ||
+    (await verifyTurnstile(raw.turnstileToken ?? "", clientIp(req)));
+  if (!verified) {
     return NextResponse.json({ ok: false, error: "Verification failed" }, { status: 400 });
   }
 

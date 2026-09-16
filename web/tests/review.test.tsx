@@ -1,20 +1,38 @@
+import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Review } from "@/src/features/calculator/screens/Review";
 import { initialState } from "@/src/features/calculator/state";
 
+// Widget asli memanggil onVerify dari callback Turnstile, TIDAK pernah saat render; stub yang
+// memanggilnya di badan render memicu setState-in-render dan peringatan React yang menyesatkan.
 vi.mock("@/src/features/calculator/components/TurnstileWidget", () => ({
   TurnstileWidget: ({ onVerify }: { onVerify: (t: string) => void }) => {
-    onVerify("token-uji");
+    useEffect(() => onVerify("token-uji"), []); // eslint-disable-line react-hooks/exhaustive-deps
     return null;
   },
 }));
+
+/**
+ * Stub fetch yang SADAR URL. Layar Review melakukan pre-verifikasi sendiri (POST ke
+ * /api/verify-turnstile begitu widget mengirim token), jadi satu stub yang membalas objek
+ * Response yang SAMA untuk semua URL tidak aman: body Response sekali baca, dan pemanggil
+ * kedua akan melempar "Body is unusable". Pre-verifikasi di sini sengaja membalas tanpa
+ * `ticket` supaya tes-tes ini tetap menguji jalur token mentah seperti semula.
+ */
+function stubFetch(onSubmit: () => Promise<Response> | Response) {
+  vi.stubGlobal("fetch", vi.fn((url: string) =>
+    String(url).includes("/api/verify-turnstile")
+      ? Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+      : Promise.resolve(onSubmit()),
+  ));
+}
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Review", () => {
   it("gagal simpan: tampilkan Not saved yet dan JANGAN pindah ke hasil", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: false, error: "Not saved yet" }), { status: 502 })));
+    stubFetch(() => new Response(JSON.stringify({ ok: false, error: "Not saved yet" }), { status: 502 }));
     const onDone = vi.fn();
     const draft = initialState("").draft;
     render(<Review draft={draft} onEdit={() => {}} onBack={() => {}} onDone={onDone} />);
@@ -25,7 +43,7 @@ describe("Review", () => {
 
   it("berhasil: meneruskan hasil dari server", async () => {
     const result = { groundKg: 1, flightKg: 2, hotelKg: 3, totalKg: 6 };
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, result }), { status: 200 })));
+    stubFetch(() => new Response(JSON.stringify({ ok: true, result }), { status: 200 }));
     const onDone = vi.fn();
     render(<Review draft={initialState("").draft} onEdit={() => {}} onBack={() => {}} onDone={onDone} />);
     fireEvent.click(screen.getByRole("button", { name: /submit/i }));
@@ -35,7 +53,7 @@ describe("Review", () => {
   it("saat submit masih pending: Back dan Change terkunci, tidak memanggil onBack/onEdit", async () => {
     let resolveFetch!: (r: Response) => void;
     const pending = new Promise<Response>((resolve) => { resolveFetch = resolve; });
-    vi.stubGlobal("fetch", vi.fn(() => pending));
+    stubFetch(() => pending);
     const onBack = vi.fn();
     const onEdit = vi.fn();
     const onDone = vi.fn();

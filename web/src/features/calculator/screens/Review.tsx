@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Draft, Result, Step } from "../state";
 import { ArrowButton } from "../components/ArrowButton";
 import { StickyNav } from "../components/StickyNav";
@@ -43,12 +43,19 @@ function Section({ title, lines, onEdit, disabled }: {
 
 export function Review({ draft, onEdit, onBack, onDone }: Props) {
   const [token, setToken] = useState("");
+  // Tiket hasil pre-verifikasi (lihat handleVerify). Kosong = belum/ tidak tersedia, dan submit
+  // memakai jalur lama dengan token mentah.
+  const [ticket, setTicket] = useState("");
   const [honeypot, setHoneypot] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   // Bertambah setiap submit gagal -> dipakai sebagai `key` TurnstileWidget di bawah, supaya
   // widget di-unmount lalu mount ulang alih-alih dipertahankan.
   const [turnstileKey, setTurnstileKey] = useState(0);
+  // Penanda pre-verifikasi TERAKHIR yang masih relevan, pola yang sama dengan seqRef di
+  // PlaceField: respons yang sudah keburu usang (token diganti, atau widget di-reset) dibuang
+  // diam-diam alih-alih menaruh tiket basi ke state.
+  const verifySeq = useRef(0);
   const d = draft.data;
 
   // Token Turnstile sekali pakai: siteverify di server menandainya terpakai begitu dicek,
@@ -57,9 +64,43 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
   // akan SELALU gagal di langkah Turnstile walau input lain sudah benar -- pengguna terjebak
   // tak bisa retry. Mengganti `turnstileKey` me-remount widget: instance baru me-render ulang
   // tantangan dan mengirim token baru lewat onVerify.
+  //
+  // Tiketnya ikut dibuang, dan pre-verifikasi yang masih terbang ikut dibatalkan lewat
+  // verifySeq. Kalau tidak: percobaan ulang bisa mengesahkan DIRINYA SENDIRI dengan tiket dari
+  // solve sebelumnya -- tamu tidak benar-benar perlu menyelesaikan tantangan baru, padahal
+  // itulah maksud me-reset widget.
   function resetTurnstile() {
     setToken("");
+    setTicket("");
+    verifySeq.current += 1;
     setTurnstileKey((k) => k + 1);
+  }
+
+  // Pre-verifikasi: begitu widget mengirim token -- biasanya selagi tamu masih membaca
+  // ringkasan, jauh sebelum ia menekan Submit -- token itu langsung ditukar ke server. Yang
+  // ditanyakan ke Cloudflare persis sama dengan dulu, cuma tidak lagi terjadi di dalam
+  // detik-detik tunggu setelah klik; balasannya tiket pendek yang bisa diperiksa /api/submit
+  // tanpa jaringan.
+  //
+  // Kegagalan di sini SENGAJA tidak ditampilkan: tamu belum mencoba mengirim apa pun, dan
+  // submit tetap punya jalur lama (token mentah, diverifikasi saat itu juga).
+  function handleVerify(t: string) {
+    // Callback widget bisa terpanggil lagi dengan token yang SAMA (mis. layar ini ter-render
+    // ulang). Token Turnstile sekali pakai di siteverify, jadi menukarnya dua kali membuat
+    // penukaran kedua pasti gagal -- dan lebih buruk, bisa menghapus tiket yang sudah didapat.
+    if (t === token) return;
+    const mySeq = ++verifySeq.current;
+    setToken(t);
+    // Token baru (atau token kedaluwarsa -> "") membuat tiket lama tidak relevan lagi.
+    setTicket("");
+    if (!t) return;
+    void fetch("/api/verify-turnstile", { method: "POST", body: JSON.stringify({ token: t }) })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as { ok?: boolean; ticket?: string };
+        if (mySeq !== verifySeq.current) return;
+        if (res.ok && data.ok && data.ticket) setTicket(data.ticket);
+      })
+      .catch((err) => console.warn("Pre-verifikasi Turnstile gagal, submit memakai jalur lama", err));
   }
 
   async function submit() {
@@ -68,7 +109,14 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
     try {
       const res = await fetch("/api/submit", {
         method: "POST",
-        body: JSON.stringify({ submissionId: draft.submissionId, turnstileToken: token, honeypot, payload: d }),
+        // Ada tiket -> /api/submit tidak perlu menelepon Cloudflare sama sekali. Belum ada
+        // (tamu mengklik lebih cepat daripada pre-verifikasi, atau pre-verifikasinya gagal) ->
+        // kirim token mentah persis seperti sebelum ada fitur ini.
+        body: JSON.stringify(
+          ticket
+            ? { submissionId: draft.submissionId, ticket, honeypot, payload: d }
+            : { submissionId: draft.submissionId, turnstileToken: token, honeypot, payload: d },
+        ),
       });
       const json = (await res.json()) as { ok: boolean; result?: Result; error?: string };
       // Layar hasil HANYA muncul kalau server benar-benar mengonfirmasi tersimpan.
@@ -107,7 +155,7 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
         <label htmlFor="form_context">Additional context</label>
         <input id="form_context" name="form_context" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
       </div>
-      <TurnstileWidget key={turnstileKey} onVerify={setToken} />
+      <TurnstileWidget key={turnstileKey} onVerify={handleVerify} />
       <StickyNav onBack={onBack} backDisabled={saving}>
         <ArrowButton type="button" onClick={submit} disabled={saving}>{saving ? "Saving…" : "Submit"}</ArrowButton>
       </StickyNav>
