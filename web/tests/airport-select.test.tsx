@@ -8,6 +8,20 @@ afterEach(() => {
 });
 
 describe("AirportSelect lookup failure messaging (Fix 3)", () => {
+  it("mengembalikan objek Airport lengkap saat hasil dipilih", () => {
+    const onChange = vi.fn();
+    render(<AirportSelect label="To" value="" pinCgk onChange={onChange} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Jakarta \(CGK\)/ }));
+
+    expect(onChange).toHaveBeenCalledWith("CGK", expect.objectContaining({
+      iata: "CGK",
+      city: "Jakarta",
+      lat: -6.125567,
+      lng: 106.655897,
+    }));
+  });
+
   it("menampilkan pesan kegagalan saat /api/airports mengembalikan error (mis. 503), bukan diam-diam kosong", async () => {
     vi.stubGlobal("fetch", vi.fn(() =>
       Promise.resolve(new Response(JSON.stringify({ results: [], error: "airport lookup failed" }), { status: 503 }))));

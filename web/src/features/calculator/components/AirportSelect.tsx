@@ -5,7 +5,7 @@ import type { Airport } from "@/src/lib/airports";
 
 const CGK: Airport = { iata: "CGK", name: "Soekarno-Hatta International Airport", city: "Jakarta", country: "Indonesia", lat: -6.125567, lng: 106.655897, type: "large_airport" };
 
-interface Props { label: string; value: string; onChange: (iata: string) => void; pinCgk?: boolean; error?: string }
+interface Props { label: string; value: string; onChange: (iata: string, airport?: Airport) => void; pinCgk?: boolean; error?: string }
 
 export function AirportSelect({ label, value, onChange, pinCgk, error }: Props) {
   const [q, setQ] = useState("");
@@ -72,7 +72,7 @@ export function AirportSelect({ label, value, onChange, pinCgk, error }: Props) 
             <ul className="mt-2 overflow-hidden rounded-xl border border-frost-300">
               {results.map((a) => (
                 <li key={a.iata}>
-                  <button type="button" onClick={() => onChange(a.iata)} className="w-full border-t border-frost-200 px-3.5 py-3 text-left text-sm first:border-t-0">
+                  <button type="button" onClick={() => onChange(a.iata, a)} className="w-full border-t border-frost-200 px-3.5 py-3 text-left text-sm first:border-t-0">
                     <b>{a.city} ({a.iata})</b> <span className="text-muted">· {a.name}</span>
                   </button>
                 </li>
