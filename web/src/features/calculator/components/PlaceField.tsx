@@ -35,11 +35,11 @@ export function PlaceField({ label, value, onChange, error }: Props) {
 
   if (value) {
     return (
-      <div className="mb-4">
-        <span className="mb-1.5 block text-sm font-semibold text-label">{label}</span>
-        <div className="flex items-center justify-between gap-2.5 rounded-xl bg-frost-50 px-3 py-2 text-sm">
-          <span>{value.label}</span>
-          <button type="button" className="font-semibold text-navy underline" onClick={() => { onChange(null); setCands(null); }}>
+      <div className="mb-3">
+        <span className="mb-1.5 block text-xs font-medium text-label">{label}</span>
+        <div className="flex min-h-9 items-center justify-between gap-2.5 rounded-md bg-frost-50 px-3 py-2 text-[10px]">
+          <span className="min-w-0 truncate">{value.label}</span>
+          <button type="button" className="shrink-0 font-medium text-navy underline underline-offset-2" onClick={() => { onChange(null); setCands(null); }}>
             Change
           </button>
         </div>
@@ -49,16 +49,16 @@ export function PlaceField({ label, value, onChange, error }: Props) {
 
   const shown = error || msg;
   return (
-    <div className="mb-4">
-      <label className={`mb-1.5 block text-sm font-semibold ${shown ? "text-coral-700" : "text-label"}`}>{label}</label>
+    <div className="mb-3">
+      <label className={`mb-1.5 block text-xs font-medium ${shown ? "text-coral-700" : "text-label"}`}>{label}</label>
       <div className="flex gap-2">
         <input aria-label={label} value={q} placeholder="Address, building or area" autoComplete="off"
           aria-invalid={shown ? true : undefined}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (!loading) void search(); } }}
-          className="h-[46px] w-full rounded-xl border border-line px-3.5 text-base aria-[invalid=true]:border-coral-500" />
+          className="h-10 w-full rounded-lg border border-line px-3 text-sm aria-[invalid=true]:border-coral-500" />
         <button type="button" onClick={search} disabled={loading}
-          className="h-[46px] whitespace-nowrap rounded-full border border-navy px-4 font-semibold text-navy disabled:opacity-60">
+          className="h-10 whitespace-nowrap rounded-lg border border-navy px-3 text-xs font-medium text-navy disabled:opacity-60">
           {loading ? "Searching…" : "Search"}
         </button>
       </div>

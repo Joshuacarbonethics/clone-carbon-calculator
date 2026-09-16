@@ -9,14 +9,14 @@ interface Props {
 
 export function ChipGroup({ legend, name, options, value, onChange, error }: Props) {
   return (
-    <fieldset className="mb-4 min-w-0 border-0 p-0">
-      <legend className={`mb-1.5 text-sm font-semibold ${error ? "text-coral-700" : "text-label"}`}>{legend}</legend>
-      <div className="flex flex-wrap gap-2">
+    <fieldset className="mb-3 min-w-0 border-0 p-0">
+      <legend className={`mb-1.5 text-xs font-medium ${error ? "text-coral-700" : "text-label"}`}>{legend}</legend>
+      <div className="flex flex-wrap gap-1.5">
         {options.map((o) => (
           <label key={o.value} className="relative">
             <input type="radio" name={name} value={o.value} checked={value === o.value}
               onChange={() => onChange(o.value)} className="peer absolute opacity-0" aria-label={o.label} />
-            <span className="inline-flex min-h-[42px] cursor-pointer items-center rounded-full border border-line bg-white px-4 text-[15px] transition peer-checked:border-navy peer-checked:bg-navy peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-navy/40">
+            <span className="inline-flex min-h-6 cursor-pointer items-center rounded-full border border-line bg-white px-3 py-0.5 text-[10px] text-label transition peer-checked:border-navy peer-checked:bg-frost-50 peer-checked:text-navy peer-focus-visible:ring-2 peer-focus-visible:ring-navy/30">
               {o.label}
             </span>
           </label>

@@ -13,7 +13,7 @@ export function CarbonFooter({ totalKg, onNext, disabled }: CarbonFooterProps) {
   const displayedTotal = numberFormatter.format(Number.isFinite(totalKg) ? Math.max(0, totalKg) : 0);
 
   return (
-    <div className="sticky bottom-0 mt-auto border-t border-line bg-white px-5 py-4">
+    <div className="sticky bottom-0 -mx-3 mt-auto border-t border-line bg-white px-3 py-3">
       <div className="flex min-h-12 items-center rounded-[10px] bg-navy px-4 py-2 text-white">
         <span className="flex-1 text-[10px]">Your Carbon Footprint</span>
         <span className="mr-3 text-right">

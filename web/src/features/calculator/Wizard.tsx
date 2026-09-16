@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState } from "react";
+import { previewSubmissionKg } from "@/src/lib/preview";
 import type { RateCard } from "@/src/lib/ratecard";
+import type { Submission } from "@/src/lib/schema";
 import { AppHeader } from "./components/AppHeader";
 import { JourneyProgress, type JourneyNavStep } from "./components/JourneyProgress";
 import { About } from "./screens/About";
@@ -87,6 +89,9 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
     dispatch({ type: "goto", step: destination });
   }
 
+  const previewTotal = (patch: Partial<Pick<Submission, "ground" | "flights" | "hotels">>) =>
+    previewSubmissionKg({ ...draft.data, ...patch }, rateCard, draft.airportCache).totalKg;
+
   const about = (
     <About
       value={draft.data}
@@ -105,6 +110,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
         onChange={(ground) => dispatch({ type: "setData", data: { ground } })}
         onNext={next}
         onBack={back}
+        previewTotal={previewTotal}
       />
     );
   } else if (step === "flight") {

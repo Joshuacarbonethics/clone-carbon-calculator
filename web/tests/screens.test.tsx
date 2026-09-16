@@ -16,6 +16,35 @@ function renderGround() {
 }
 
 describe("Ground", () => {
+  it("menampilkan komposisi Land Travel dan footer footprint", () => {
+    renderGround();
+    expect(screen.getByRole("heading", { name: "Land Travel" })).toBeDefined();
+    expect(screen.getByText("Add each trips you made by roads")).toBeDefined();
+    expect(screen.getByRole("button", { name: /Add another trip/ })).toBeDefined();
+    expect(screen.getByText("Your Carbon Footprint")).toBeDefined();
+  });
+
+  it("menampilkan aksi Change untuk lokasi trip yang sudah lengkap", () => {
+    const previewTotal = vi.fn(() => 4.2);
+    render(<Ground
+      rateCard={rc}
+      value={[{
+        mode: "car", choice: "petrol",
+        originTyped: "Jakarta", originLabel: "CarbonEthics, DKI Jakarta", originLatLng: { lat: -6.2, lng: 106.8 },
+        destinationTyped: "Sudirman", destinationLabel: "Stasiun Sudirman, DKI Jakarta", destinationLatLng: { lat: -6.21, lng: 106.82 },
+        oneWayKm: 5, distanceSource: "maps",
+      }]}
+      onChange={noop}
+      onNext={noop}
+      onBack={noop}
+      previewTotal={previewTotal}
+    />);
+
+    expect(screen.getAllByRole("button", { name: "Change" })).toHaveLength(2);
+    expect(previewTotal).toHaveBeenCalledWith({ ground: [expect.objectContaining({ oneWayKm: 5 })] });
+    expect(screen.getByText("4.2")).toBeDefined();
+  });
+
   it("menampilkan empat moda tanpa LRT/MRT/KRL", () => {
     renderGround();
     expect(screen.getByLabelText("Car")).toBeDefined();
@@ -65,7 +94,7 @@ describe("Hotel batas kamar/malam sama dengan schema", () => {
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Jakarta" } });
     fireEvent.click(screen.getByLabelText("4 ★"));
     const set = (label: string, v: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: v } });
-    const submit = () => fireEvent.click(screen.getByText("Continue"));
+    const submit = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     return { onNext, onChange, set, submit };
   }
 
@@ -126,7 +155,7 @@ describe("Ground batas jarak manual sama dengan schema", () => {
     const onChange = vi.fn();
     render(<Ground rateCard={rc} value={[savedManualTrip]} onChange={onChange} onNext={onNext} onBack={noop} />);
     const km = screen.getByLabelText("Estimated distance (km, one way)");
-    return { onNext, onChange, km, submit: () => fireEvent.click(screen.getByText("Continue")) };
+    return { onNext, onChange, km, submit: () => fireEvent.click(screen.getByRole("button", { name: "Continue" })) };
   }
 
   it("jarak di atas batas schema (5000 km) ditolak di layar", () => {

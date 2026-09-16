@@ -136,7 +136,7 @@ describe("Ground menekan Continue selagi jarak belum selesai dihitung", () => {
     await pickPlace("From", "Origin", "Origin HQ");
     await pickPlace("To", "Dest A", "Destination A");
     await waitFor(() => expect(calls).toHaveLength(1));
-    return { calls, onNext, onChange, submit: () => fireEvent.click(screen.getByText("Continue")) };
+    return { calls, onNext, onChange, submit: () => fireEvent.click(screen.getByRole("button", { name: "Continue" })) };
   }
 
   it("menahan Continue dan menampilkan pesan, bukan membuang trip diam-diam", async () => {

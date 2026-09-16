@@ -3,10 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { RateCard } from "@/src/lib/ratecard";
 import { LIMITS, type Submission } from "@/src/lib/schema";
-import { ArrowButton } from "../components/ArrowButton";
+import { CarbonFooter } from "../components/CarbonFooter";
 import { ChipGroup } from "../components/ChipGroup";
 import { PlaceField, type Place } from "../components/PlaceField";
-import { StickyNav } from "../components/StickyNav";
 
 type Trip = Submission["ground"][number];
 
@@ -62,10 +61,11 @@ interface Props {
   value: Trip[];
   onChange: (v: Trip[]) => void;
   onNext: () => void;
-  onBack: () => void;
+  onBack?: () => void;
+  previewTotal?: (patch: { ground: Trip[] }) => number;
 }
 
-export function Ground({ rateCard, value, onChange, onNext, onBack }: Props) {
+export function Ground({ rateCard, value, onChange, onNext, previewTotal = () => 0 }: Props) {
   // Isian tersimpan (`value`) dipulihkan lewat toLocal, bukan dibuang -- kalau tidak, kembali
   // ke step ini (mis. dari Review) akan menampilkan trip kosong padahal datanya sudah ada,
   // dan menekan Continue lagi akan menimpa Submission.ground dengan array kosong/salah.
@@ -161,21 +161,36 @@ export function Ground({ rateCard, value, onChange, onNext, onBack }: Props) {
     onNext();
   }
 
+  const validTrips = trips.map(toTrip).filter((trip): trip is Trip => trip !== null);
+
   return (
     <>
-      <h1 className="mb-2.5 text-[26px] font-semibold tracking-tight text-navy" tabIndex={-1}>Ground trips</h1>
-      <p className="mb-4 text-[15px] text-label">Add each trip you made by road.</p>
+      <div className="mb-4 flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[20px] font-medium tracking-tight text-label" tabIndex={-1}>Land Travel</h1>
+          <p className="mt-1 text-[10px] text-muted">Add each trips you made by roads</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setTrips((current) => [...current, empty()])}
+          className="shrink-0 pb-0.5 text-[10px] font-medium text-navy"
+        >
+          <span aria-hidden>+</span> Add another trip
+        </button>
+      </div>
       {trips.map((t, i) => {
         const mode = rateCard.groundModes.find((m) => m.id === t.mode);
         return (
-          <div key={t.id} className="mb-3.5 rounded-2xl border border-frost-300 bg-white p-4">
-            <div className="mb-2.5 flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-frost-700">Trip {i + 1}</h2>
-              {trips.length > 1 && (
-                <button type="button" className="text-sm font-semibold text-navy underline" onClick={() => setTrips((x) => x.filter((y) => y.id !== t.id))}>
-                  Remove
-                </button>
-              )}
+          <div key={t.id} className="mb-3 rounded-[10px] border border-line bg-white p-3">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-[10px] font-medium uppercase tracking-[0.04em] text-frost-700">Trip {i + 1}</h2>
+              <button
+                type="button"
+                className="text-[10px] font-medium text-navy underline underline-offset-2"
+                onClick={() => setTrips((current) => current.length === 1 ? [empty()] : current.filter((item) => item.id !== t.id))}
+              >
+                Remove
+              </button>
             </div>
             <ChipGroup legend="How did you travel?" name={`mode-${t.id}`} value={t.mode} error={errors[`${t.id}.mode`]}
               options={rateCard.groundModes.map((m) => ({ value: m.id, label: m.label }))}
@@ -187,29 +202,25 @@ export function Ground({ rateCard, value, onChange, onNext, onBack }: Props) {
             )}
             <PlaceField label="From" value={t.from} error={errors[`${t.id}.from`]} onChange={(p) => update(t.id, { from: p, km: null, distanceFailed: false })} />
             <PlaceField label="To" value={t.to} error={errors[`${t.id}.to`]} onChange={(p) => update(t.id, { to: p, km: null, distanceFailed: false })} />
-            {t.km !== null && <p className="-mt-1.5 mb-3.5 text-[13px] text-frost-700">≈ {t.km} km each way</p>}
+            {t.km !== null && <p className="-mt-1 mb-3 text-[10px] text-frost-700">≈ {t.km} km each way</p>}
             {!t.distanceFailed && errors[`${t.id}.km`] && (
               <p className="-mt-2 mb-3.5 text-[13px] font-semibold text-coral-700">{errors[`${t.id}.km`]}</p>
             )}
             {t.distanceFailed && (
               <div className="mb-4">
-                <label htmlFor={`km-${t.id}`} className="mb-1.5 block text-sm font-semibold text-label">Estimated distance (km, one way)</label>
+                <label htmlFor={`km-${t.id}`} className="mb-1.5 block text-xs font-medium text-label">Estimated distance (km, one way)</label>
                 <p className="mb-2 text-[13px] text-muted">We couldn’t calculate it automatically. Our team will review this trip.</p>
                 <input id={`km-${t.id}`} type="number" inputMode="decimal" min="0.1" max={LIMITS.oneWayKm.max} value={t.manualKm}
                   onChange={(e) => update(t.id, { manualKm: e.target.value })}
                   aria-invalid={errors[`${t.id}.km`] ? true : undefined}
-                  className="h-[46px] w-32 rounded-xl border border-line px-3.5 aria-[invalid=true]:border-coral-500" />
+                  className="h-10 w-32 rounded-lg border border-line px-3 aria-[invalid=true]:border-coral-500" />
                 {errors[`${t.id}.km`] && <p className="mt-1.5 text-[13px] font-semibold text-coral-700">{errors[`${t.id}.km`]}</p>}
               </div>
             )}
           </div>
         );
       })}
-      <button type="button" onClick={() => setTrips((t) => [...t, empty()])}
-        className="mb-1 min-h-12 w-full rounded-2xl border-[1.5px] border-dashed border-frost-400 bg-frost-25 font-semibold text-navy">
-        + Add another trip
-      </button>
-      <StickyNav onBack={onBack}><ArrowButton type="button" onClick={next}>Continue</ArrowButton></StickyNav>
+      <CarbonFooter totalKg={previewTotal({ ground: validTrips })} onNext={next} />
     </>
   );
 }
