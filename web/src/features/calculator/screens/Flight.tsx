@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import type { Airport } from "@/src/lib/airports";
 import type { Submission } from "@/src/lib/schema";
 import { AirportSelect } from "../components/AirportSelect";
-import { ArrowButton } from "../components/ArrowButton";
+import { CarbonFooter } from "../components/CarbonFooter";
 import { ChipGroup } from "../components/ChipGroup";
-import { StickyNav } from "../components/StickyNav";
 
 type F = Submission["flights"][number];
 interface Local { id: string; from: string; to: string; stop: "direct" | "stop"; via: string; cabinClass: "" | "Economy" | "Business" }
@@ -15,9 +15,27 @@ const makeId = () => `flight-${++idSeq}`;
 const empty = (): Local => ({ id: makeId(), from: "", to: "", stop: "direct", via: "", cabinClass: "" });
 const toLocal = (f: F): Local => ({ id: makeId(), from: f.from, to: f.to, stop: f.via ? "stop" : "direct", via: f.via ?? "", cabinClass: f.cabinClass });
 
-interface Props { value: F[]; onChange: (v: F[]) => void; onNext: () => void; onBack: () => void }
+function toFlight(flight: Local): F | null {
+  if (!flight.from || !flight.to || flight.from === flight.to || !flight.cabinClass) return null;
+  if (flight.stop === "stop" && !flight.via) return null;
+  return {
+    from: flight.from,
+    to: flight.to,
+    via: flight.stop === "stop" ? flight.via : undefined,
+    cabinClass: flight.cabinClass,
+  };
+}
 
-export function Flight({ value, onChange, onNext, onBack }: Props) {
+interface Props {
+  value: F[];
+  onChange: (v: F[]) => void;
+  onNext: () => void;
+  onBack?: () => void;
+  previewTotal?: (patch: { flights: F[] }) => number;
+  onAirportSelected?: (airport: Airport) => void;
+}
+
+export function Flight({ value, onChange, onNext, previewTotal = () => 0, onAirportSelected = () => {} }: Props) {
   const [items, setItems] = useState<Local[]>(() => (value.length ? value.map(toLocal) : [empty()]));
   const [errors, setErrors] = useState<Record<string, string>>({});
   // Dikunci per id, bukan index array, supaya menghapus satu penerbangan tidak membuat
@@ -35,11 +53,11 @@ export function Flight({ value, onChange, onNext, onBack }: Props) {
     });
     setErrors(e);
     if (Object.keys(e).length) return;
-    onChange(items.map((f) => ({
-      from: f.from, to: f.to, via: f.stop === "stop" ? f.via : undefined, cabinClass: f.cabinClass as "Economy" | "Business",
-    })));
+    onChange(items.map(toFlight).filter((flight): flight is F => flight !== null));
     onNext();
   }
+
+  const validFlights = items.map(toFlight).filter((flight): flight is F => flight !== null);
 
   return (
     <>
@@ -55,13 +73,22 @@ export function Flight({ value, onChange, onNext, onBack }: Props) {
               </button>
             )}
           </div>
-          <AirportSelect label="From" value={f.from} error={errors[`${f.id}.from`]} onChange={(v) => update(f.id, { from: v })} />
-          <AirportSelect label="To" value={f.to} error={errors[`${f.id}.to`]} pinCgk onChange={(v) => update(f.id, { to: v })} />
+          <AirportSelect label="From" value={f.from} error={errors[`${f.id}.from`]} onChange={(v, airport) => {
+            if (airport) onAirportSelected(airport);
+            update(f.id, { from: v });
+          }} />
+          <AirportSelect label="To" value={f.to} error={errors[`${f.id}.to`]} pinCgk onChange={(v, airport) => {
+            if (airport) onAirportSelected(airport);
+            update(f.id, { to: v });
+          }} />
           <ChipGroup legend="Journey" name={`stop-${f.id}`} value={f.stop}
             options={[{ value: "direct", label: "Direct" }, { value: "stop", label: "With a stop" }]}
             onChange={(v) => update(f.id, { stop: v as Local["stop"], via: v === "direct" ? "" : f.via })} />
           {f.stop === "stop" && (
-            <AirportSelect label="Connecting airport" value={f.via} error={errors[`${f.id}.via`]} onChange={(v) => update(f.id, { via: v })} />
+            <AirportSelect label="Connecting airport" value={f.via} error={errors[`${f.id}.via`]} onChange={(v, airport) => {
+              if (airport) onAirportSelected(airport);
+              update(f.id, { via: v });
+            }} />
           )}
           <ChipGroup legend="Cabin class" name={`cabin-${f.id}`} value={f.cabinClass} error={errors[`${f.id}.cabin`]}
             options={[{ value: "Economy", label: "Economy" }, { value: "Business", label: "Business" }]}
@@ -72,7 +99,7 @@ export function Flight({ value, onChange, onNext, onBack }: Props) {
         className="mb-1 min-h-12 w-full rounded-2xl border-[1.5px] border-dashed border-frost-400 bg-frost-25 font-semibold text-navy">
         + Add another flight
       </button>
-      <StickyNav onBack={onBack}><ArrowButton type="button" onClick={next}>Continue</ArrowButton></StickyNav>
+      <CarbonFooter totalKg={previewTotal({ flights: validFlights })} onNext={next} />
     </>
   );
 }

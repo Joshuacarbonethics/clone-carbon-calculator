@@ -31,6 +31,25 @@ function stubFetch(onSubmit: () => Promise<Response> | Response) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Review", () => {
+  it("menampilkan empat data profil baru tanpa guest category lama", () => {
+    stubFetch(() => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const draft = initialState("").draft;
+    draft.data = {
+      ...draft.data,
+      name: "Budi",
+      email: "budi@example.com",
+      phoneNumber: "+62 812 3456",
+      organization: "CarbonEthics",
+      guestCategory: undefined,
+    };
+    render(<Review draft={draft} onEdit={() => {}} onBack={() => {}} onDone={() => {}} />);
+
+    for (const value of ["Budi", "budi@example.com", "+62 812 3456", "CarbonEthics"]) {
+      expect(screen.getByText(value)).toBeDefined();
+    }
+    expect(screen.queryByText(/Participant|VIP/)).toBeNull();
+  });
+
   it("gagal simpan: tampilkan Not saved yet dan JANGAN pindah ke hasil", async () => {
     stubFetch(() => new Response(JSON.stringify({ ok: false, error: "Not saved yet" }), { status: 502 }));
     const onDone = vi.fn();

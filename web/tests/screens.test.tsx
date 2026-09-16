@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { Flight } from "@/src/features/calculator/screens/Flight";
 import { Ground } from "@/src/features/calculator/screens/Ground";
 import { Hotel } from "@/src/features/calculator/screens/Hotel";
 import { buildRateCard } from "@/src/lib/ratecard";
@@ -78,6 +79,23 @@ describe("Hotel", () => {
     render(<Hotel rateCard={rc} value={[]} onChange={noop} onNext={noop} onBack={noop} />);
     expect(screen.queryByLabelText(/hotel name/i)).toBeNull();
     expect(screen.getByLabelText("City")).toBeDefined();
+  });
+
+  it("menggunakan footer footprint tanpa tombol Back", () => {
+    render(<Hotel rateCard={rc} value={[]} onChange={noop} onNext={noop} onBack={noop} />);
+    expect(screen.getByText("Your Carbon Footprint")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  });
+});
+
+describe("Flight", () => {
+  it("menggunakan footer footprint tanpa tombol Back", () => {
+    const onAirportSelected = vi.fn();
+    render(<Flight value={[]} onChange={noop} onNext={noop} onBack={noop} onAirportSelected={onAirportSelected} />);
+    expect(screen.getByText("Your Carbon Footprint")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Jakarta \(CGK\)/ }));
+    expect(onAirportSelected).toHaveBeenCalledWith(expect.objectContaining({ iata: "CGK" }));
   });
 });
 

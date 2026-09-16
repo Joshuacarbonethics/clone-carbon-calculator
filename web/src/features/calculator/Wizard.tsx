@@ -120,6 +120,8 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
         onChange={(flights) => dispatch({ type: "setData", data: { flights } })}
         onNext={next}
         onBack={back}
+        previewTotal={previewTotal}
+        onAirportSelected={(airport) => dispatch({ type: "cacheAirport", airport })}
       />
     );
   } else if (step === "hotel") {
@@ -130,6 +132,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
         onChange={(hotels) => dispatch({ type: "setData", data: { hotels } })}
         onNext={next}
         onBack={back}
+        previewTotal={previewTotal}
       />
     );
   } else if (step === "review") {
