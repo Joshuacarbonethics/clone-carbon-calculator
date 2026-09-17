@@ -148,6 +148,22 @@ describe("Ground menekan Continue selagi jarak belum selesai dihitung", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("pesan 'Still working out' basi hilang begitu jarak selesai dihitung -- tidak nongol bareng '≈ X km each way'", async () => {
+    const { calls, submit } = await fillTripWithPendingDistance();
+
+    // Tamu menekan Continue selagi masih pending -> pesan "Still working out" muncul.
+    submit();
+    expect(screen.getByText("Still working out the distance — try again in a moment")).toBeDefined();
+
+    // Distance-nya lalu SELESAI (berhasil) TANPA tamu menekan Continue lagi.
+    calls[0].resolve(new Response(JSON.stringify({ km: 17.1 }), { status: 200 }));
+    await screen.findByText("≈ 17.1 km each way");
+
+    // Pesan basi dari percobaan submit SEBELUMNYA harus sudah hilang -- bukan nongol
+    // berbarengan dengan jarak yang sudah berhasil dihitung.
+    expect(screen.queryByText("Still working out the distance — try again in a moment")).toBeNull();
+  });
+
   it("begitu jarak selesai, Continue jalan normal dan trip ikut terkirim", async () => {
     const { calls, onNext, onChange, submit } = await fillTripWithPendingDistance();
 

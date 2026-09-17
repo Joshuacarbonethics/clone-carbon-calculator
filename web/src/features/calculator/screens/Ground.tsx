@@ -106,6 +106,17 @@ export function Ground({ rateCard, value, onChange, onNext, onBack }: Props) {
             if (x.id !== t.id || !samePlace(x.from, requested.from) || !samePlace(x.to, requested.to)) return x;
             return ok ? { ...x, km: data.km! } : { ...x, distanceFailed: true };
           }));
+          // Kalau jarak barusan berhasil, buang pesan "Still working out..." basi yang mungkin
+          // tertinggal dari percobaan Continue SEBELUMNYA (waktu km masih null) -- tanpa ini,
+          // pesan itu terus nongol berbarengan dengan "≈ X km each way" sampai guest menekan
+          // Continue lagi (yang baru re-run validasi dan menghitung ulang errors).
+          if (ok) {
+            setErrors((e) => {
+              if (!(`${t.id}.km` in e)) return e;
+              const { [`${t.id}.km`]: _stale, ...rest } = e;
+              return rest;
+            });
+          }
         })
         .catch(() => {
           setTrips((ts) => ts.map((x) =>
