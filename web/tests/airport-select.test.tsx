@@ -83,6 +83,8 @@ describe("AirportSelect lookup failure messaging (Fix 3)", () => {
     fireEvent.focus(input);
     await screen.findByText(/Denpasar \(DPS\)/);
 
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
     fireEvent.keyDown(input, { key: "ArrowDown" });
     const option = screen.getByRole("option", { name: /Denpasar \(DPS\)/ });
     expect(option.getAttribute("aria-selected")).toBe("true");

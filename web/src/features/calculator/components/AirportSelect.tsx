@@ -44,7 +44,8 @@ export function AirportSelect({ label, value, onChange, pinCgk, error }: Props) 
 
   const query = q.trim();
   const currentLookup = lookup.query === query ? lookup : { query, results: [], message: "" };
-  const results = open ? withPinnedCgk(currentLookup.results, pinCgk) : [];
+  const availableResults = withPinnedCgk(currentLookup.results, pinCgk);
+  const results = open ? availableResults : [];
   const lookupMessage = open ? currentLookup.message : "";
   const shown = lookupMessage || error || "";
 
@@ -145,12 +146,14 @@ export function AirportSelect({ label, value, onChange, pinCgk, error }: Props) 
               setActiveIndex(-1);
             }}
             onKeyDown={(event) => {
-              if (event.key === "ArrowDown" && results.length > 0) {
+              if (event.key === "ArrowDown" && availableResults.length > 0) {
                 event.preventDefault();
-                setActiveIndex((current) => current < results.length - 1 ? current + 1 : 0);
-              } else if (event.key === "ArrowUp" && results.length > 0) {
+                if (!open) setOpen(true);
+                setActiveIndex((current) => !open || current >= availableResults.length - 1 ? 0 : current + 1);
+              } else if (event.key === "ArrowUp" && availableResults.length > 0) {
                 event.preventDefault();
-                setActiveIndex((current) => current > 0 ? current - 1 : results.length - 1);
+                if (!open) setOpen(true);
+                setActiveIndex((current) => !open || current <= 0 ? availableResults.length - 1 : current - 1);
               } else if (event.key === "Enter" && activeIndex >= 0 && activeIndex < results.length) {
                 event.preventDefault();
                 selectAirport(results[activeIndex]);
