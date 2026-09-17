@@ -23,6 +23,8 @@ describe("Wizard step-transition focus", () => {
     // Isi form minimal supaya validasi "About" lolos, lalu lanjut ke "modes".
     fireEvent.change(screen.getByLabelText("Full name"), { target: { value: "Budi" } });
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "budi@example.com" } });
+    fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "+62 812-345-678" } });
+    fireEvent.change(screen.getByLabelText("Organization"), { target: { value: "CarbonEthics" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     const modesHeading = screen.getByRole("heading", { level: 1, name: "How did you travel to this event?" });

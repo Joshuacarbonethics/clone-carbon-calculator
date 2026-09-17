@@ -1,18 +1,12 @@
-import type { GuestCategory, Submission } from "@/src/lib/schema";
+import type { Submission } from "@/src/lib/schema";
 
 export type Step = "intro" | "about" | "modes" | "ground" | "flight" | "hotel" | "review" | "result";
 export interface Modes { ground: boolean; flight: boolean; hotel: boolean }
 
-/**
- * `guestCategory` opsional di `Submission` (dipakai schema.ts/rows.ts buat menerima payload
- * baru yang tidak mengirimnya) -- tapi draft UI lama di main SELALU mengisinya (lihat
- * initialState di bawah, dan About.tsx yang UI-nya tidak diubah). Dipersempit jadi wajib
- * lagi di sini murni supaya cocok dengan prop About yang sudah ada -- tidak mengubah UI.
- */
 export interface Draft {
   submissionId: string;
   modes: Modes;
-  data: Submission & { guestCategory: GuestCategory };
+  data: Submission;
 }
 
 export interface Result { groundKg: number; flightKg: number; hotelKg: number; totalKg: number }
@@ -57,7 +51,7 @@ export function initialState(event: string): WizardState {
       submissionId: newId(),
       modes: { ground: false, flight: false, hotel: false },
       data: {
-        event, name: "", email: "", guestCategory: "Peserta",
+        event, name: "", email: "",
         phoneNumber: "", organization: "",
         ground: [], flights: [], hotels: [],
       },
