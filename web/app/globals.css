@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Global (bukan di MapPicker.tsx) sengaja -- Leaflet perlu CSS ini siap SEBELUM peta pertama
+   kali di-mount, kalau tidak panel tile-nya salah posisi dan render blank. */
+@import "leaflet/dist/leaflet.css";
 
 :root{
   --navy:#0A3E6D; --ink:#2A2728; --label:#564E50; --muted:#949494;
