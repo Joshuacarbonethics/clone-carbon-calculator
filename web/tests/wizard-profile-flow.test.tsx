@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Wizard } from "@/src/features/calculator/Wizard";
 import { initialState } from "@/src/features/calculator/state";
@@ -80,6 +80,24 @@ describe("Wizard redesigned profile flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(screen.getByRole("heading", { name: "Land Travel" })).toBeDefined();
+  });
+
+  it("marks and unmarks a category automatically as its fields become valid", async () => {
+    openAbout();
+    completeProfile();
+    fireEvent.click(screen.getByLabelText("Hotel Stays"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const hotelTab = screen.getByRole("button", { name: "Hotel Stays" });
+    expect(within(hotelTab).queryByText("Completed")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Jakarta" } });
+    fireEvent.click(screen.getByRole("radio", { name: /^3/ }));
+
+    await waitFor(() => expect(within(hotelTab).getByText("Completed")).toBeDefined());
+
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "" } });
+    await waitFor(() => expect(within(hotelTab).queryByText("Completed")).toBeNull());
   });
 
   it("clears stored items only when a category deselection is saved", async () => {

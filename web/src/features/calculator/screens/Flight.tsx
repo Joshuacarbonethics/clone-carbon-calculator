@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Airport } from "@/src/lib/airports";
 import type { Submission } from "@/src/lib/schema";
 import { AirportSelect } from "../components/AirportSelect";
 import { CarbonFooter } from "../components/CarbonFooter";
 import { ChipGroup } from "../components/ChipGroup";
+import { useAutoSaveValidItems } from "../components/useAutoSaveValidItems";
 
 type F = Submission["flights"][number];
 interface Local { id: string; from: string; to: string; stop: "direct" | "stop"; via: string; cabinClass: "" | "Economy" | "Business" }
@@ -57,7 +58,11 @@ export function Flight({ value, onChange, onNext, previewTotal = () => 0, onAirp
     onNext();
   }
 
-  const validFlights = items.map(toFlight).filter((flight): flight is F => flight !== null);
+  const validFlights = useMemo(
+    () => items.map(toFlight).filter((flight): flight is F => flight !== null),
+    [items],
+  );
+  useAutoSaveValidItems(value, validFlights, items.length, onChange);
 
   return (
     <>

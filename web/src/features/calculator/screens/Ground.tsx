@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { RateCard } from "@/src/lib/ratecard";
 import { LIMITS, type Submission } from "@/src/lib/schema";
 import { CarbonFooter } from "../components/CarbonFooter";
 import { ChipGroup } from "../components/ChipGroup";
 import { PlaceField, type Place } from "../components/PlaceField";
+import { useAutoSaveValidItems } from "../components/useAutoSaveValidItems";
 
 type Trip = Submission["ground"][number];
 
@@ -47,7 +48,7 @@ function samePlace(a: Place | null, b: Place | null): boolean {
 
 function toTrip(l: Local): Trip | null {
   const km = l.distanceFailed ? Number(l.manualKm) : l.km;
-  if (!l.mode || !l.choice || !l.from || !l.to || !km || km <= 0) return null;
+  if (!l.mode || !l.choice || !l.from || !l.to || !km || km <= 0 || km > LIMITS.oneWayKm.max) return null;
   return {
     mode: l.mode, choice: l.choice,
     originTyped: l.from.typed, originLabel: l.from.label, originLatLng: { lat: l.from.lat, lng: l.from.lng },
@@ -161,7 +162,11 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
     onNext();
   }
 
-  const validTrips = trips.map(toTrip).filter((trip): trip is Trip => trip !== null);
+  const validTrips = useMemo(
+    () => trips.map(toTrip).filter((trip): trip is Trip => trip !== null),
+    [trips],
+  );
+  useAutoSaveValidItems(value, validTrips, trips.length, onChange);
 
   return (
     <>

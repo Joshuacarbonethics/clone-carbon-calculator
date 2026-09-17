@@ -8,6 +8,15 @@ export interface Airport {
 
 const RANK: Record<string, number> = { large_airport: 0, medium_airport: 1, small_airport: 2 };
 
+export function browseAirports(list: Airport[], limit = 8): Airport[] {
+  return [...list]
+    .sort((a, b) =>
+      (RANK[a.type] ?? 9) - (RANK[b.type] ?? 9)
+      || a.city.localeCompare(b.city)
+      || a.iata.localeCompare(b.iata))
+    .slice(0, limit);
+}
+
 export function parseAirports(headers: string[], rows: unknown[][]): Airport[] {
   const i = (nama: string) => headers.findIndex((h) => h.trim().toLowerCase() === nama.toLowerCase());
   const iIata = i("IATA"), iName = i("Airport"), iCity = i("City / Municipality");

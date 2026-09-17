@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAirports, searchAirports } from "@/src/lib/airports";
+import { browseAirports, parseAirports, searchAirports } from "@/src/lib/airports";
 
 const headers = ["IATA", "Airport", "City / Municipality", "Country", "Latitude", "Longitude", "Airport Type", "Data Updated"];
 const rows = [
@@ -42,5 +42,12 @@ describe("searchAirports", () => {
   });
   it("membatasi jumlah hasil", () => {
     expect(searchAirports(list, "a", 2).length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("browseAirports", () => {
+  it("returns a stable limited list with larger airports first", () => {
+    const list = parseAirports(headers, rows);
+    expect(browseAirports(list, 2).map((airport) => airport.iata)).toEqual(["CGK", "YIA"]);
   });
 });

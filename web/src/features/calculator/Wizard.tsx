@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useReducer, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useReducer, useRef, type ReactNode } from "react";
+import type { Airport } from "@/src/lib/airports";
 import { previewSubmissionKg } from "@/src/lib/preview";
 import type { RateCard } from "@/src/lib/ratecard";
 import type { Submission } from "@/src/lib/schema";
@@ -46,6 +47,12 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
   const continueRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
+  const updateGround = useCallback((ground: Submission["ground"]) => dispatch({ type: "setData", data: { ground } }), []);
+  const updateFlights = useCallback((flights: Submission["flights"]) => dispatch({ type: "setData", data: { flights } }), []);
+  const updateHotels = useCallback((hotels: Submission["hotels"]) => dispatch({ type: "setData", data: { hotels } }), []);
+  const cacheAirport = useCallback((airport: Airport) => {
+    dispatch({ type: "cacheAirport", airport });
+  }, []);
 
   function next() {
     dispatch({ type: "next" });
@@ -118,7 +125,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
       <Ground
         rateCard={rateCard}
         value={draft.data.ground}
-        onChange={(ground) => dispatch({ type: "setData", data: { ground } })}
+        onChange={updateGround}
         onNext={() => finishTravelStep("ground")}
         onBack={back}
         previewTotal={previewTotal}
@@ -127,18 +134,18 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
     flight: (
       <Flight
         value={draft.data.flights}
-        onChange={(flights) => dispatch({ type: "setData", data: { flights } })}
+        onChange={updateFlights}
         onNext={() => finishTravelStep("flight")}
         onBack={back}
         previewTotal={previewTotal}
-        onAirportSelected={(airport) => dispatch({ type: "cacheAirport", airport })}
+        onAirportSelected={cacheAirport}
       />
     ),
     hotel: (
       <Hotel
         rateCard={rateCard}
         value={draft.data.hotels}
-        onChange={(hotels) => dispatch({ type: "setData", data: { hotels } })}
+        onChange={updateHotels}
         onNext={() => finishTravelStep("hotel")}
         onBack={back}
         previewTotal={previewTotal}

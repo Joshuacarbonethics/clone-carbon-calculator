@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { RateCard } from "@/src/lib/ratecard";
 import { LIMITS, type Submission } from "@/src/lib/schema";
 import { CarbonFooter } from "../components/CarbonFooter";
 import { ChipGroup } from "../components/ChipGroup";
 import { Field } from "../components/Field";
+import { useAutoSaveValidItems } from "../components/useAutoSaveValidItems";
 
 type H = Submission["hotels"][number];
 interface Local { id: string; city: string; star: string; rooms: string; nights: string }
@@ -67,7 +68,11 @@ export function Hotel({ rateCard, value, onChange, onNext, previewTotal = () => 
     onNext();
   }
 
-  const validHotels = items.map(toHotel).filter((hotel): hotel is H => hotel !== null);
+  const validHotels = useMemo(
+    () => items.map(toHotel).filter((hotel): hotel is H => hotel !== null),
+    [items],
+  );
+  useAutoSaveValidItems(value, validHotels, items.length, onChange);
 
   return (
     <>

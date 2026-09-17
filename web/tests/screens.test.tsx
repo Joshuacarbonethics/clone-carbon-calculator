@@ -94,6 +94,7 @@ describe("Flight", () => {
     render(<Flight value={[]} onChange={noop} onNext={noop} onBack={noop} onAirportSelected={onAirportSelected} />);
     expect(screen.getByText("Your Carbon Footprint")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    fireEvent.focus(screen.getByLabelText("To"));
     fireEvent.click(screen.getByRole("button", { name: /Jakarta \(CGK\)/ }));
     expect(onAirportSelected).toHaveBeenCalledWith(expect.objectContaining({ iata: "CGK" }));
   });

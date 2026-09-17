@@ -1,79 +1,137 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { Airport } from "@/src/lib/airports";
 
-const CGK: Airport = { iata: "CGK", name: "Soekarno-Hatta International Airport", city: "Jakarta", country: "Indonesia", lat: -6.125567, lng: 106.655897, type: "large_airport" };
+const CGK: Airport = {
+  iata: "CGK",
+  name: "Soekarno-Hatta International Airport",
+  city: "Jakarta",
+  country: "Indonesia",
+  lat: -6.125567,
+  lng: 106.655897,
+  type: "large_airport",
+};
 
-interface Props { label: string; value: string; onChange: (iata: string, airport?: Airport) => void; pinCgk?: boolean; error?: string }
+interface Props {
+  label: string;
+  value: string;
+  onChange: (iata: string, airport?: Airport) => void;
+  pinCgk?: boolean;
+  error?: string;
+}
+
+function withPinnedCgk(list: Airport[], pinCgk?: boolean): Airport[] {
+  if (!pinCgk) return list;
+  return [CGK, ...list.filter((airport) => airport.iata !== "CGK")];
+}
 
 export function AirportSelect({ label, value, onChange, pinCgk, error }: Props) {
+  const inputId = useId();
+  const listboxId = useId();
   const [q, setQ] = useState("");
-  // `fetched` hanya diisi dari respons /api/airports. Kasus "query terlalu pendek" ditangani
-  // sebagai nilai turunan (`results` di bawah), bukan lewat setState sinkron di badan effect --
-  // memanggil setState sinkron langsung di effect (bukan di dalam callback network) memicu
-  // render berantai dan dilarang oleh aturan react-hooks/set-state-in-effect.
+  const [open, setOpen] = useState(false);
   const [fetched, setFetched] = useState<Airport[]>([]);
-  // Pesan kegagalan lookup (beda dengan "tidak ada hasil") -- sama seperti `msg` di PlaceField,
-  // supaya gangguan gateway (mis. 503) tidak diam-diam tampil sama seperti "tidak ketemu".
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
-    if (q.trim().length < 2) return;
-    // `cancelled` menjaga dua hal: (1) respons lambat dari ketikan LAMA tidak menimpa hasil
-    // dari ketikan BARU yang kebetulan selesai lebih dulu (request di luar urutan), dan
-    // (2) tidak memanggil setState setelah komponennya dilepas (mis. baris penerbangan ini
-    // dihapus selagi pencarian masih berjalan).
+    if (!open) return;
+
     let cancelled = false;
-    const t = setTimeout(() => {
-      fetch(`/api/airports?q=${encodeURIComponent(q)}`)
-        .then(async (res) => {
-          const data = (await res.json().catch(() => ({}))) as { results?: Airport[]; error?: string };
+    const query = q.trim();
+    const timer = window.setTimeout(() => {
+      fetch(`/api/airports?q=${encodeURIComponent(query)}`)
+        .then(async (response) => {
+          const data = (await response.json().catch(() => ({}))) as {
+            results?: Airport[];
+            error?: string;
+          };
           if (cancelled) return;
-          if (!res.ok || data.error) {
+          if (!response.ok || data.error) {
             setMsg(data.error ?? "Lookup unavailable");
-            setFetched(pinCgk ? [CGK] : []);
+            setFetched([]);
             return;
           }
           setMsg("");
-          const list = data.results ?? [];
-          // Pada field To, CGK selalu di urutan pertama bila ikut cocok.
-          setFetched(pinCgk ? [...list.filter((a) => a.iata === "CGK"), ...list.filter((a) => a.iata !== "CGK")] : list);
+          setFetched(data.results ?? []);
         })
         .catch(() => {
           if (cancelled) return;
           setMsg("Lookup unavailable");
-          setFetched(pinCgk ? [CGK] : []);
+          setFetched([]);
         });
-    }, 250);
-    return () => { cancelled = true; clearTimeout(t); };
-  }, [q, pinCgk]);
+    }, query.length >= 2 ? 250 : 0);
 
-  const results = q.trim().length < 2 ? (pinCgk ? [CGK] : []) : fetched;
-  // Sembunyikan pesan kegagalan begitu query kependekan lagi (mis. guest menghapus isian) --
-  // derived, bukan setState di effect, dengan alasan yang sama seperti `results` di atas.
-  const lookupMsg = q.trim().length < 2 ? "" : msg;
-  const shown = error || lookupMsg;
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, q]);
+
+  const results = open ? withPinnedCgk(fetched, pinCgk) : [];
+  const shown = error || (open ? msg : "");
 
   return (
-    <div className="mb-4">
-      <label className={`mb-1.5 block text-sm font-semibold ${shown ? "text-coral-700" : "text-label"}`}>{label}</label>
+    <div
+      className="mb-4"
+      onBlur={(event) => {
+        const next = event.relatedTarget;
+        if (!(next instanceof Node) || !event.currentTarget.contains(next)) setOpen(false);
+      }}
+    >
+      <label htmlFor={inputId} className={`mb-1.5 block text-sm font-semibold ${shown ? "text-coral-700" : "text-label"}`}>
+        {label}
+      </label>
       {value ? (
         <div className="flex items-center justify-between rounded-xl bg-frost-50 px-3 py-2 text-sm">
           <span>{value}</span>
-          <button type="button" className="font-semibold text-navy underline" onClick={() => onChange("")}>Change</button>
+          <button
+            type="button"
+            className="font-semibold text-navy underline"
+            onClick={() => {
+              setQ("");
+              setOpen(true);
+              onChange("");
+            }}
+          >
+            Change
+          </button>
         </div>
       ) : (
         <>
-          <input aria-label={label} value={q} onChange={(e) => setQ(e.target.value)} placeholder="City or airport code"
+          <input
+            id={inputId}
+            role="combobox"
+            aria-label={label}
+            aria-autocomplete="list"
+            aria-expanded={open}
+            aria-controls={open ? listboxId : undefined}
+            value={q}
+            onFocus={() => setOpen(true)}
+            onChange={(event) => {
+              setQ(event.target.value);
+              setOpen(true);
+            }}
+            placeholder="City or airport code"
+            autoComplete="off"
             aria-invalid={shown ? true : undefined}
-            className="h-[46px] w-full rounded-xl border border-line px-3.5 text-base aria-[invalid=true]:border-coral-500" />
+            className="h-[46px] w-full rounded-xl border border-line px-3.5 text-base aria-[invalid=true]:border-coral-500"
+          />
           {results.length > 0 && (
-            <ul className="mt-2 overflow-hidden rounded-xl border border-frost-300">
-              {results.map((a) => (
-                <li key={a.iata}>
-                  <button type="button" onClick={() => onChange(a.iata, a)} className="w-full border-t border-frost-200 px-3.5 py-3 text-left text-sm first:border-t-0">
-                    <b>{a.city} ({a.iata})</b> <span className="text-muted">· {a.name}</span>
+            <ul id={listboxId} role="listbox" aria-label={`${label} airport options`} className="mt-2 overflow-hidden rounded-xl border border-frost-300">
+              {results.map((airport) => (
+                <li key={airport.iata}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQ("");
+                      setOpen(false);
+                      onChange(airport.iata, airport);
+                    }}
+                    className="w-full border-t border-frost-200 px-3.5 py-3 text-left text-sm first:border-t-0"
+                  >
+                    <b>{airport.city} ({airport.iata})</b>{" "}
+                    <span className="text-muted">· {airport.name}</span>
                   </button>
                 </li>
               ))}
