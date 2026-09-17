@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, type ReactNode } from "react";
 import { previewSubmissionKg } from "@/src/lib/preview";
 import type { RateCard } from "@/src/lib/ratecard";
 import type { Submission } from "@/src/lib/schema";
@@ -20,7 +20,6 @@ import {
   loadDraft,
   saveDraft,
   selectedTravelSteps,
-  stepsFor,
   wizardReducer,
   type Modes as ModesValue,
   type Step,
@@ -31,6 +30,12 @@ function isTravelStep(step: Step): step is TravelStep {
   return step === "ground" || step === "flight" || step === "hotel";
 }
 
+function hasCompletedData(data: Submission, step: TravelStep): boolean {
+  if (step === "ground") return data.ground.length > 0;
+  if (step === "flight") return data.flights.length > 0;
+  return data.hotels.length > 0;
+}
+
 export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string }) {
   const [state, dispatch] = useReducer(wizardReducer, event, (ev) => {
     const base = initialState(ev);
@@ -38,35 +43,15 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
     return saved ? { ...base, draft: { ...saved, data: { ...saved.data, event: ev } } } : base;
   });
   const { draft, step } = state;
-  const [visited, setVisited] = useState<Set<Step>>(() => new Set(["intro"]));
-  const resumeStepRef = useRef<TravelStep | null>(null);
   const continueRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
 
-  function markVisited(destination: Step) {
-    setVisited((current) => {
-      if (current.has(destination)) return current;
-      const updated = new Set(current);
-      updated.add(destination);
-      return updated;
-    });
-  }
-
   function next() {
-    const steps = stepsFor(draft.modes);
-    const index = steps.indexOf(step);
-    const destination = state.returnToReview
-      ? (step === "about" ? "modes" : "review")
-      : steps[Math.min(index + 1, steps.length - 1)];
-    markVisited(destination);
     dispatch({ type: "next" });
   }
 
   function back() {
-    const steps = stepsFor(draft.modes);
-    const index = steps.indexOf(step);
-    markVisited(steps[Math.max(index - 1, 0)]);
     dispatch({ type: "back" });
   }
 
@@ -76,7 +61,10 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
 
   useEffect(() => {
     if (step === "modes") return;
-    frameRef.current?.querySelector<HTMLElement>("h1")?.focus();
+    const heading = isTravelStep(step)
+      ? scrollRef.current?.querySelector<HTMLElement>(`[data-travel-step="${step}"] h1`)
+      : frameRef.current?.querySelector<HTMLElement>("h1");
+    heading?.focus();
     const scrollArea = scrollRef.current;
     if (!scrollArea) return;
     if (typeof scrollArea.scrollTo === "function") scrollArea.scrollTo({ top: 0, behavior: "smooth" });
@@ -84,32 +72,33 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
   }, [step]);
 
   function saveModes(modes: ModesValue) {
-    const resumeStep = resumeStepRef.current;
-    resumeStepRef.current = null;
     dispatch({ type: "setModes", modes });
-
-    if (state.returnToReview) {
-      markVisited("review");
-      dispatch({ type: "next" });
-    } else if (resumeStep && modes[resumeStep]) {
-      markVisited(resumeStep);
-      dispatch({ type: "goto", step: resumeStep });
-    } else {
-      markVisited(selectedTravelSteps(modes)[0] ?? "review");
-      dispatch({ type: "next" });
-    }
+    dispatch({ type: "next" });
   }
 
   function closeModes() {
-    markVisited("about");
     dispatch({ type: "back" });
     window.setTimeout(() => continueRef.current?.focus(), 0);
   }
 
   function navigateJourney(destination: JourneyNavStep) {
-    if (destination === "about" && isTravelStep(step)) resumeStepRef.current = step;
-    markVisited(destination);
     dispatch({ type: "goto", step: destination });
+  }
+
+  function finishTravelStep(completedStep: TravelStep) {
+    if (state.returnToReview) {
+      dispatch({ type: "next" });
+      return;
+    }
+
+    const selected = selectedTravelSteps(draft.modes);
+    const completedIndex = selected.indexOf(completedStep);
+    const remaining = [
+      ...selected.slice(completedIndex + 1),
+      ...selected.slice(0, completedIndex),
+    ];
+    const nextIncomplete = remaining.find((candidate) => !hasCompletedData(draft.data, candidate));
+    dispatch({ type: "goto", step: nextIncomplete ?? "review" });
   }
 
   const previewTotal = (patch: Partial<Pick<Submission, "ground" | "flights" | "hotels">>) =>
@@ -124,53 +113,50 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
     />
   );
 
-  let activeScreen = about;
-  if (step === "ground") {
-    activeScreen = (
+  const travelScreens = {
+    ground: (
       <Ground
         rateCard={rateCard}
         value={draft.data.ground}
         onChange={(ground) => dispatch({ type: "setData", data: { ground } })}
-        onNext={next}
+        onNext={() => finishTravelStep("ground")}
         onBack={back}
         previewTotal={previewTotal}
       />
-    );
-  } else if (step === "flight") {
-    activeScreen = (
+    ),
+    flight: (
       <Flight
         value={draft.data.flights}
         onChange={(flights) => dispatch({ type: "setData", data: { flights } })}
-        onNext={next}
+        onNext={() => finishTravelStep("flight")}
         onBack={back}
         previewTotal={previewTotal}
         onAirportSelected={(airport) => dispatch({ type: "cacheAirport", airport })}
       />
-    );
-  } else if (step === "hotel") {
-    activeScreen = (
+    ),
+    hotel: (
       <Hotel
         rateCard={rateCard}
         value={draft.data.hotels}
         onChange={(hotels) => dispatch({ type: "setData", data: { hotels } })}
-        onNext={next}
+        onNext={() => finishTravelStep("hotel")}
         onBack={back}
         previewTotal={previewTotal}
       />
-    );
-  } else if (step === "review") {
+    ),
+  } satisfies Record<TravelStep, ReactNode>;
+
+  let activeScreen = about;
+  if (step === "review") {
     activeScreen = (
       <Review
         draft={draft}
         onBack={back}
         onEdit={(destination) => {
-          if (destination === "about") resumeStepRef.current = null;
-          markVisited(destination);
           dispatch({ type: "goto", step: destination });
         }}
         onDone={(result) => {
           clearDraft();
-          markVisited("result");
           dispatch({ type: "done", result });
         }}
       />
@@ -181,8 +167,6 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
         result={state.result}
         showFlight={draft.modes.flight}
         onRestart={() => {
-          resumeStepRef.current = null;
-          setVisited(new Set(["intro"]));
           dispatch({ type: "restart" });
         }}
       />
@@ -190,6 +174,10 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
   }
 
   const showJourneyProgress = isTravelStep(step);
+  const completedTravelSteps = new Set<TravelStep>();
+  for (const travelStep of selectedTravelSteps(draft.modes)) {
+    if (hasCompletedData(draft.data, travelStep)) completedTravelSteps.add(travelStep);
+  }
 
   return (
     <main className="flex h-dvh w-full flex-col bg-white">
@@ -209,20 +197,37 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
               >
                 <AppHeader />
                 <div className="-mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[18px] bg-white">
-                  {showJourneyProgress && (
-                    <JourneyProgress
-                      modes={draft.modes}
-                      active={step}
-                      visited={visited}
-                      onNavigate={navigateJourney}
-                    />
+                  {showJourneyProgress ? (
+                    <>
+                      <JourneyProgress
+                        modes={draft.modes}
+                        active={step}
+                        completed={completedTravelSteps}
+                        onNavigate={navigateJourney}
+                      />
+                      <section ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-4">
+                        {selectedTravelSteps(draft.modes).map((travelStep) => {
+                          const current = step === travelStep;
+                          return (
+                            <div
+                              key={travelStep}
+                              data-travel-step={travelStep}
+                              hidden={!current}
+                              aria-hidden={!current || undefined}
+                              inert={!current || undefined}
+                              className={current ? "flex min-h-full flex-col" : "hidden"}
+                            >
+                              {travelScreens[travelStep]}
+                            </div>
+                          );
+                        })}
+                      </section>
+                    </>
+                  ) : (
+                    <section ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pt-5">
+                      {activeScreen}
+                    </section>
                   )}
-                  <section
-                    ref={scrollRef}
-                    className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${showJourneyProgress ? "px-3 pt-4" : "px-5 pt-5"}`}
-                  >
-                    {activeScreen}
-                  </section>
                 </div>
               </div>
 

@@ -33,7 +33,7 @@ describe("Wizard redesigned profile flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(screen.getByRole("heading", { name: "Flights" })).toBeDefined();
-    expect(screen.getByText("About You")).toBeDefined();
+    expect(screen.queryByText("About You")).toBeNull();
     expect(screen.getByText("Flight")).toBeDefined();
     expect(screen.queryByText("Ground Trips")).toBeNull();
     expect(screen.queryByText("Hotel Stays")).toBeNull();
@@ -52,28 +52,34 @@ describe("Wizard redesigned profile flow", () => {
     expect((screen.getByLabelText("Land Travel") as HTMLInputElement).checked).toBe(false);
   });
 
-  it("keeps selected future categories visible but disabled", () => {
-    openAbout();
-    completeProfile();
-    fireEvent.click(screen.getByLabelText("Land Travel"));
-    fireEvent.click(screen.getByLabelText("Hotel Stays"));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    expect((screen.getByRole("button", { name: "Hotel Stays" }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it("returns to the previous selected category after editing About", () => {
+  it("lets users switch directly between selected categories and keeps partial input", () => {
     openAbout();
     completeProfile();
     fireEvent.click(screen.getByLabelText("Land Travel"));
     fireEvent.click(screen.getByLabelText("Air Travel"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "About You" }));
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Car" }));
+    fireEvent.click(screen.getByRole("button", { name: "Flight" }));
+    expect(screen.getByRole("heading", { name: "Flights" })).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ground Trips" }));
+    expect((screen.getByRole("radio", { name: "Car" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("routes Continue to an incomplete selected category before Review", () => {
+    openAbout();
+    completeProfile();
+    fireEvent.click(screen.getByLabelText("Land Travel"));
+    fireEvent.click(screen.getByLabelText("Hotel Stays"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(screen.getByRole("button", { name: "Ground Trips" }).getAttribute("aria-current")).toBe("step");
+    fireEvent.click(screen.getByRole("button", { name: "Hotel Stays" }));
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Jakarta" } });
+    fireEvent.click(screen.getByRole("radio", { name: /^3/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByRole("heading", { name: "Land Travel" })).toBeDefined();
   });
 
   it("clears stored items only when a category deselection is saved", async () => {

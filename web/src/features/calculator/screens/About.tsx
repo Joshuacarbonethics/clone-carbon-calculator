@@ -72,7 +72,7 @@ export function About({ value, onChange, onNext, continueRef }: Props) {
         {(a) => <input {...a} ref={emailRef} type="email" inputMode="email" className={input} autoComplete="email" value={value.email} onChange={(e) => onChange({ email: e.target.value })} />}
       </Field>
       <Field label="Phone number" error={errors.phoneNumber}>
-        {(a) => <input {...a} ref={phoneRef} type="tel" inputMode="tel" className={input} autoComplete="tel" value={value.phoneNumber} onChange={(e) => onChange({ phoneNumber: e.target.value })} />}
+        {(a) => <input {...a} ref={phoneRef} type="tel" inputMode="numeric" pattern="[0-9]*" className={input} autoComplete="tel" value={value.phoneNumber} onChange={(e) => onChange({ phoneNumber: e.target.value.replace(/\D/g, "") })} />}
       </Field>
       <Field label="Organization" error={errors.organization}>
         {(a) => <input {...a} ref={organizationRef} className={input} autoComplete="organization" value={value.organization} onChange={(e) => onChange({ organization: e.target.value })} />}

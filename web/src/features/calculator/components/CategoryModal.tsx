@@ -106,8 +106,18 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
                     setPending((current) => ({ ...current, [option.key]: !current[option.key] }));
                     setError("");
                   }}
-                  className="h-4 w-4 cursor-pointer accent-navy"
+                  className="sr-only"
                 />
+                <span
+                  aria-hidden
+                  className={`grid h-[18px] w-[18px] flex-none place-items-center rounded-[4px] border-[1.5px] transition-colors ${
+                    pending[option.key] ? "border-navy bg-frost-100 text-navy" : "border-frost-400 bg-white text-transparent"
+                  }`}
+                >
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m3.5 8 2.8 2.8 6.2-6.2" />
+                  </svg>
+                </span>
               </label>
             ))}
           </fieldset>

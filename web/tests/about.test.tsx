@@ -45,6 +45,20 @@ describe("About redesigned profile form", () => {
     expect(onNext).not.toHaveBeenCalled();
   });
 
+  it("keeps phone entry numeric without using a number input", () => {
+    const onChange = vi.fn();
+    render(<About value={EMPTY} onChange={onChange} onNext={() => {}} />);
+
+    const phone = screen.getByLabelText("Phone number") as HTMLInputElement;
+    expect(phone.type).toBe("tel");
+    expect(phone.inputMode).toBe("numeric");
+    expect(phone.pattern).toBe("[0-9]*");
+
+    fireEvent.change(phone, { target: { value: "08a5 43-75" } });
+
+    expect(onChange).toHaveBeenCalledWith({ phoneNumber: "0854375" });
+  });
+
   it("rejects an organization longer than the shared 120 character limit", () => {
     const onNext = vi.fn();
     render(<About

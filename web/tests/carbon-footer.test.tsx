@@ -9,9 +9,13 @@ describe("CarbonFooter", () => {
     const onNext = vi.fn();
     render(<CarbonFooter totalKg={4.24} onNext={onNext} />);
 
+    const button = screen.getByRole("button", { name: "Continue" });
     expect(screen.getByText("Your Carbon Footprint")).toBeDefined();
     expect(screen.getByText("4.2")).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    const descriptionIds = button.getAttribute("aria-describedby")?.split(" ") ?? [];
+    expect(descriptionIds.map((id) => document.getElementById(id)?.textContent).join(" ")).toContain("Your Carbon Footprint");
+    expect(descriptionIds.map((id) => document.getElementById(id)?.textContent).join(" ")).toContain("4.2 kg CO₂e");
+    fireEvent.click(screen.getByText("Your Carbon Footprint"));
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
