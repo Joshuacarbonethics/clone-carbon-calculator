@@ -91,10 +91,16 @@ describe("Wizard redesigned profile flow", () => {
     const hotelTab = screen.getByRole("button", { name: "Hotel Stays" });
     expect(within(hotelTab).queryByText("Completed")).toBeNull();
 
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByText("Enter the city")).toBeDefined();
+    expect(screen.getByText("Choose a star rating")).toBeDefined();
+
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Jakarta" } });
     fireEvent.click(screen.getByRole("radio", { name: /^3/ }));
 
     await waitFor(() => expect(within(hotelTab).getByText("Completed")).toBeDefined());
+    expect(screen.queryByText("Enter the city")).toBeNull();
+    expect(screen.queryByText("Choose a star rating")).toBeNull();
 
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "" } });
     await waitFor(() => expect(within(hotelTab).queryByText("Completed")).toBeNull());

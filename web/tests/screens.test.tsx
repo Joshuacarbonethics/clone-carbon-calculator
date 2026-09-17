@@ -86,6 +86,7 @@ describe("Hotel", () => {
     expect(screen.getByText("Your Carbon Footprint")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
   });
+
 });
 
 describe("Flight", () => {
@@ -95,9 +96,10 @@ describe("Flight", () => {
     expect(screen.getByText("Your Carbon Footprint")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
     fireEvent.focus(screen.getByLabelText("To"));
-    fireEvent.click(screen.getByRole("button", { name: /Jakarta \(CGK\)/ }));
+    fireEvent.click(screen.getByRole("option", { name: /Jakarta \(CGK\)/ }));
     expect(onAirportSelected).toHaveBeenCalledWith(expect.objectContaining({ iata: "CGK" }));
   });
+
 });
 
 /**
@@ -191,6 +193,16 @@ describe("Ground batas jarak manual sama dengan schema", () => {
     submit();
     expect(screen.getByText("Enter an estimated distance")).toBeDefined();
     expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it("menghapus error jarak manual segera setelah nilainya dibetulkan", () => {
+    const { km, submit } = renderManual();
+    fireEvent.change(km, { target: { value: "" } });
+    submit();
+    expect(screen.getByText("Enter an estimated distance")).toBeDefined();
+
+    fireEvent.change(km, { target: { value: "12" } });
+    expect(screen.queryByText("Enter an estimated distance")).toBeNull();
   });
 
   it("jarak di dalam batas lolos", () => {

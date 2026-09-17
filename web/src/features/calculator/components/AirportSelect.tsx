@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Airport } from "@/src/lib/airports";
 
 const CGK: Airport = {
@@ -21,6 +21,12 @@ interface Props {
   error?: string;
 }
 
+interface LookupState {
+  query: string;
+  results: Airport[];
+  message: string;
+}
+
 function withPinnedCgk(list: Airport[], pinCgk?: boolean): Airport[] {
   if (!pinCgk) return list;
   return [CGK, ...list.filter((airport) => airport.iata !== "CGK")];
@@ -29,16 +35,23 @@ function withPinnedCgk(list: Airport[], pinCgk?: boolean): Airport[] {
 export function AirportSelect({ label, value, onChange, pinCgk, error }: Props) {
   const inputId = useId();
   const listboxId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const focusAfterChange = useRef(false);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
-  const [fetched, setFetched] = useState<Airport[]>([]);
-  const [msg, setMsg] = useState("");
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [lookup, setLookup] = useState<LookupState>({ query: "", results: [], message: "" });
+
+  const query = q.trim();
+  const currentLookup = lookup.query === query ? lookup : { query, results: [], message: "" };
+  const results = open ? withPinnedCgk(currentLookup.results, pinCgk) : [];
+  const lookupMessage = open ? currentLookup.message : "";
+  const shown = lookupMessage || error || "";
 
   useEffect(() => {
     if (!open) return;
 
     let cancelled = false;
-    const query = q.trim();
     const timer = window.setTimeout(() => {
       fetch(`/api/airports?q=${encodeURIComponent(query)}`)
         .then(async (response) => {
@@ -48,17 +61,13 @@ export function AirportSelect({ label, value, onChange, pinCgk, error }: Props) 
           };
           if (cancelled) return;
           if (!response.ok || data.error) {
-            setMsg(data.error ?? "Lookup unavailable");
-            setFetched([]);
+            setLookup({ query, results: [], message: data.error ?? "Lookup unavailable" });
             return;
           }
-          setMsg("");
-          setFetched(data.results ?? []);
+          setLookup({ query, results: data.results ?? [], message: "" });
         })
         .catch(() => {
-          if (cancelled) return;
-          setMsg("Lookup unavailable");
-          setFetched([]);
+          if (!cancelled) setLookup({ query, results: [], message: "Lookup unavailable" });
         });
     }, query.length >= 2 ? 250 : 0);
 
@@ -66,17 +75,35 @@ export function AirportSelect({ label, value, onChange, pinCgk, error }: Props) 
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, q]);
+  }, [open, query]);
 
-  const results = open ? withPinnedCgk(fetched, pinCgk) : [];
-  const shown = error || (open ? msg : "");
+  useEffect(() => {
+    if (!value && focusAfterChange.current) {
+      focusAfterChange.current = false;
+      inputRef.current?.focus();
+    }
+  }, [value]);
+
+  function selectAirport(airport: Airport) {
+    setQ("");
+    setOpen(false);
+    setActiveIndex(-1);
+    onChange(airport.iata, airport);
+  }
+
+  function optionId(index: number) {
+    return `${listboxId}-option-${index}`;
+  }
 
   return (
     <div
       className="mb-4"
       onBlur={(event) => {
         const next = event.relatedTarget;
-        if (!(next instanceof Node) || !event.currentTarget.contains(next)) setOpen(false);
+        if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
+          setOpen(false);
+          setActiveIndex(-1);
+        }
       }}
     >
       <label htmlFor={inputId} className={`mb-1.5 block text-sm font-semibold ${shown ? "text-coral-700" : "text-label"}`}>
@@ -89,8 +116,10 @@ export function AirportSelect({ label, value, onChange, pinCgk, error }: Props) 
             type="button"
             className="font-semibold text-navy underline"
             onClick={() => {
+              focusAfterChange.current = true;
               setQ("");
               setOpen(true);
+              setActiveIndex(-1);
               onChange("");
             }}
           >
@@ -100,17 +129,36 @@ export function AirportSelect({ label, value, onChange, pinCgk, error }: Props) 
       ) : (
         <>
           <input
+            ref={inputRef}
             id={inputId}
             role="combobox"
             aria-label={label}
             aria-autocomplete="list"
-            aria-expanded={open}
-            aria-controls={open ? listboxId : undefined}
+            aria-expanded={results.length > 0}
+            aria-controls={results.length > 0 ? listboxId : undefined}
+            aria-activedescendant={activeIndex >= 0 && activeIndex < results.length ? optionId(activeIndex) : undefined}
             value={q}
             onFocus={() => setOpen(true)}
             onChange={(event) => {
               setQ(event.target.value);
               setOpen(true);
+              setActiveIndex(-1);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" && results.length > 0) {
+                event.preventDefault();
+                setActiveIndex((current) => current < results.length - 1 ? current + 1 : 0);
+              } else if (event.key === "ArrowUp" && results.length > 0) {
+                event.preventDefault();
+                setActiveIndex((current) => current > 0 ? current - 1 : results.length - 1);
+              } else if (event.key === "Enter" && activeIndex >= 0 && activeIndex < results.length) {
+                event.preventDefault();
+                selectAirport(results[activeIndex]);
+              } else if (event.key === "Escape" && open) {
+                event.preventDefault();
+                setOpen(false);
+                setActiveIndex(-1);
+              }
             }}
             placeholder="City or airport code"
             autoComplete="off"
@@ -119,20 +167,19 @@ export function AirportSelect({ label, value, onChange, pinCgk, error }: Props) 
           />
           {results.length > 0 && (
             <ul id={listboxId} role="listbox" aria-label={`${label} airport options`} className="mt-2 overflow-hidden rounded-xl border border-frost-300">
-              {results.map((airport) => (
-                <li key={airport.iata}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQ("");
-                      setOpen(false);
-                      onChange(airport.iata, airport);
-                    }}
-                    className="w-full border-t border-frost-200 px-3.5 py-3 text-left text-sm first:border-t-0"
-                  >
-                    <b>{airport.city} ({airport.iata})</b>{" "}
-                    <span className="text-muted">· {airport.name}</span>
-                  </button>
+              {results.map((airport, index) => (
+                <li
+                  id={optionId(index)}
+                  key={airport.iata}
+                  role="option"
+                  aria-selected={activeIndex === index}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => selectAirport(airport)}
+                  className={`cursor-pointer border-t border-frost-200 px-3.5 py-3 text-left text-sm first:border-t-0 ${activeIndex === index ? "bg-frost-50" : "bg-white"}`}
+                >
+                  <b>{airport.city} ({airport.iata})</b>{" "}
+                  <span className="text-muted">· {airport.name}</span>
                 </li>
               ))}
             </ul>

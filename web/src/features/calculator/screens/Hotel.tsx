@@ -6,6 +6,7 @@ import { LIMITS, type Submission } from "@/src/lib/schema";
 import { CarbonFooter } from "../components/CarbonFooter";
 import { ChipGroup } from "../components/ChipGroup";
 import { Field } from "../components/Field";
+import { appendItemWithinLimit, canAddItem } from "../components/itemLimits";
 import { useAutoSaveValidItems } from "../components/useAutoSaveValidItems";
 
 type H = Submission["hotels"][number];
@@ -38,7 +39,14 @@ interface Props {
 export function Hotel({ rateCard, value, onChange, onNext, previewTotal = () => 0 }: Props) {
   const [items, setItems] = useState<Local[]>(() => (value.length ? value.map(toLocal) : [empty()]));
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const update = (id: string, p: Partial<Local>) => setItems((x) => x.map((it) => (it.id === id ? { ...it, ...p } : it)));
+  const update = (id: string, p: Partial<Local>) => {
+    setItems((x) => x.map((it) => (it.id === id ? { ...it, ...p } : it)));
+    setErrors((current) => {
+      const nextErrors = { ...current };
+      Object.keys(p).forEach((field) => delete nextErrors[`${id}.${field}`]);
+      return nextErrors;
+    });
+  };
   const input = "h-[46px] w-full rounded-xl border border-line px-3.5 text-base aria-[invalid=true]:border-coral-500";
 
   // Batasnya diambil dari schema.ts, bukan disalin: batas klien yang lebih longgar
@@ -54,6 +62,9 @@ export function Hotel({ rateCard, value, onChange, onNext, previewTotal = () => 
 
   function next() {
     const e: Record<string, string> = {};
+    if (items.length > LIMITS.itemsPerScope.max) {
+      e.scope = `Add at most ${LIMITS.itemsPerScope.max} hotel stays`;
+    }
     items.forEach((h) => {
       if (!h.city.trim()) e[`${h.id}.city`] = "Enter the city";
       if (!h.star) e[`${h.id}.star`] = "Choose a star rating";
@@ -72,7 +83,7 @@ export function Hotel({ rateCard, value, onChange, onNext, previewTotal = () => 
     () => items.map(toHotel).filter((hotel): hotel is H => hotel !== null),
     [items],
   );
-  useAutoSaveValidItems(value, validHotels, items.length, onChange);
+  useAutoSaveValidItems(value, validHotels, items.length, LIMITS.itemsPerScope.max, onChange);
 
   return (
     <>
@@ -108,10 +119,14 @@ export function Hotel({ rateCard, value, onChange, onNext, previewTotal = () => 
           </div>
         </div>
       ))}
-      <button type="button" onClick={() => setItems((x) => [...x, empty()])}
-        className="mb-1 min-h-12 w-full rounded-2xl border-[1.5px] border-dashed border-frost-400 bg-frost-25 font-semibold text-navy">
+      <button type="button" disabled={!canAddItem(items.length, LIMITS.itemsPerScope.max)}
+        onClick={() => setItems((current) => appendItemWithinLimit(current, empty, LIMITS.itemsPerScope.max))}
+        className="mb-1 min-h-12 w-full rounded-2xl border-[1.5px] border-dashed border-frost-400 bg-frost-25 font-semibold text-navy disabled:cursor-not-allowed disabled:opacity-50">
         + Add another stay
       </button>
+      {errors.scope && items.length > LIMITS.itemsPerScope.max && (
+        <p className="mb-2 text-[13px] font-semibold text-coral-700">{errors.scope}</p>
+      )}
       <CarbonFooter totalKg={previewTotal({ hotels: validHotels })} onNext={next} />
     </>
   );

@@ -5,6 +5,7 @@ import type { RateCard } from "@/src/lib/ratecard";
 import { LIMITS, type Submission } from "@/src/lib/schema";
 import { CarbonFooter } from "../components/CarbonFooter";
 import { ChipGroup } from "../components/ChipGroup";
+import { appendItemWithinLimit, canAddItem } from "../components/itemLimits";
 import { PlaceField, type Place } from "../components/PlaceField";
 import { useAutoSaveValidItems } from "../components/useAutoSaveValidItems";
 
@@ -21,6 +22,7 @@ let idSeq = 0;
 const makeId = () => `trip-${++idSeq}`;
 
 const empty = (): Local => ({ id: makeId(), mode: "", choice: "", from: null, to: null, km: null, manualKm: "", distanceFailed: false });
+const DISTANCE_PENDING_ERROR = "Still working out the distance — try again in a moment";
 
 // Dipakai untuk memulihkan trip yang sudah tersimpan (mis. kembali dari Review) supaya
 // isiannya tidak hilang -- lihat catatan di bawah komponen.
@@ -79,8 +81,17 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
   // entry di sini akan ditimpa oleh request baru -- lihat pengecekan di bawah.
   const pending = useRef<Map<string, { from: Place; to: Place }>>(new Map());
 
-  const update = (id: string, patch: Partial<Local>) =>
+  const update = (id: string, patch: Partial<Local>) => {
     setTrips((t) => t.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+    setErrors((current) => {
+      const nextErrors = { ...current };
+      Object.keys(patch).forEach((field) => {
+        delete nextErrors[`${id}.${field === "manualKm" ? "km" : field}`];
+      });
+      if ("from" in patch || "to" in patch) delete nextErrors[`${id}.km`];
+      return nextErrors;
+    });
+  };
 
   // Hitung jarak begitu From dan To terpilih. Kalau gagal, tawarkan isian km manual.
   // Dikunci per id (bukan index array) supaya penghapusan trip lain tidak membuat hasil
@@ -133,6 +144,9 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
 
   function next() {
     const e: Record<string, string> = {};
+    if (trips.length > LIMITS.itemsPerScope.max) {
+      e.scope = `Add at most ${LIMITS.itemsPerScope.max} ground trips`;
+    }
     trips.forEach((t) => {
       if (!t.mode) e[`${t.id}.mode`] = "Choose how you travelled";
       else if (!t.choice) e[`${t.id}.choice`] = "Choose the fuel";
@@ -153,7 +167,7 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
         // Jarak belum ada: request /api/distance masih berjalan (atau belum sempat mulai) dan
         // belum juga gagal. Tanpa cabang ini validasi lolos tanpa error, lalu toTrip()
         // mengembalikan null karena km masih null -- trip tamu hilang diam-diam dari submission.
-        e[`${t.id}.km`] = "Still working out the distance — try again in a moment";
+        e[`${t.id}.km`] = DISTANCE_PENDING_ERROR;
       }
     });
     setErrors(e);
@@ -166,7 +180,7 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
     () => trips.map(toTrip).filter((trip): trip is Trip => trip !== null),
     [trips],
   );
-  useAutoSaveValidItems(value, validTrips, trips.length, onChange);
+  useAutoSaveValidItems(value, validTrips, trips.length, LIMITS.itemsPerScope.max, onChange);
 
   return (
     <>
@@ -177,8 +191,9 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
         </div>
         <button
           type="button"
-          onClick={() => setTrips((current) => [...current, empty()])}
-          className="shrink-0 pb-0.5 text-[10px] font-medium text-navy"
+          disabled={!canAddItem(trips.length, LIMITS.itemsPerScope.max)}
+          onClick={() => setTrips((current) => appendItemWithinLimit(current, empty, LIMITS.itemsPerScope.max))}
+          className="shrink-0 pb-0.5 text-[10px] font-medium text-navy disabled:cursor-not-allowed disabled:opacity-50"
         >
           <span aria-hidden>+</span> Add another trip
         </button>
@@ -208,7 +223,7 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
             <PlaceField label="From" value={t.from} error={errors[`${t.id}.from`]} onChange={(p) => update(t.id, { from: p, km: null, distanceFailed: false })} />
             <PlaceField label="To" value={t.to} error={errors[`${t.id}.to`]} onChange={(p) => update(t.id, { to: p, km: null, distanceFailed: false })} />
             {t.km !== null && <p className="-mt-1 mb-3 text-[10px] text-frost-700">≈ {t.km} km each way</p>}
-            {!t.distanceFailed && errors[`${t.id}.km`] && (
+            {!t.distanceFailed && errors[`${t.id}.km`] && (t.km === null || t.km > LIMITS.oneWayKm.max) && (
               <p className="-mt-2 mb-3.5 text-[13px] font-semibold text-coral-700">{errors[`${t.id}.km`]}</p>
             )}
             {t.distanceFailed && (
@@ -217,14 +232,19 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
                 <p className="mb-2 text-[13px] text-muted">We couldn’t calculate it automatically. Our team will review this trip.</p>
                 <input id={`km-${t.id}`} type="number" inputMode="decimal" min="0.1" max={LIMITS.oneWayKm.max} value={t.manualKm}
                   onChange={(e) => update(t.id, { manualKm: e.target.value })}
-                  aria-invalid={errors[`${t.id}.km`] ? true : undefined}
+                  aria-invalid={errors[`${t.id}.km`] && errors[`${t.id}.km`] !== DISTANCE_PENDING_ERROR ? true : undefined}
                   className="h-10 w-32 rounded-lg border border-line px-3 aria-[invalid=true]:border-coral-500" />
-                {errors[`${t.id}.km`] && <p className="mt-1.5 text-[13px] font-semibold text-coral-700">{errors[`${t.id}.km`]}</p>}
+                {errors[`${t.id}.km`] && errors[`${t.id}.km`] !== DISTANCE_PENDING_ERROR && (
+                  <p className="mt-1.5 text-[13px] font-semibold text-coral-700">{errors[`${t.id}.km`]}</p>
+                )}
               </div>
             )}
           </div>
         );
       })}
+      {errors.scope && trips.length > LIMITS.itemsPerScope.max && (
+        <p className="mb-2 text-[13px] font-semibold text-coral-700">{errors.scope}</p>
+      )}
       <CarbonFooter totalKg={previewTotal({ ground: validTrips })} onNext={next} />
     </>
   );

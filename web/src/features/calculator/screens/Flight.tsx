@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from "react";
 import type { Airport } from "@/src/lib/airports";
-import type { Submission } from "@/src/lib/schema";
+import { LIMITS, type Submission } from "@/src/lib/schema";
 import { AirportSelect } from "../components/AirportSelect";
 import { CarbonFooter } from "../components/CarbonFooter";
 import { ChipGroup } from "../components/ChipGroup";
+import { appendItemWithinLimit, canAddItem } from "../components/itemLimits";
 import { useAutoSaveValidItems } from "../components/useAutoSaveValidItems";
 
 type F = Submission["flights"][number];
@@ -41,10 +42,21 @@ export function Flight({ value, onChange, onNext, previewTotal = () => 0, onAirp
   const [errors, setErrors] = useState<Record<string, string>>({});
   // Dikunci per id, bukan index array, supaya menghapus satu penerbangan tidak membuat
   // update field penerbangan lain (atau AirportSelect yang sedang mencari) nyasar ke baris salah.
-  const update = (id: string, p: Partial<Local>) => setItems((x) => x.map((it) => (it.id === id ? { ...it, ...p } : it)));
+  const update = (id: string, p: Partial<Local>) => {
+    setItems((x) => x.map((it) => (it.id === id ? { ...it, ...p } : it)));
+    setErrors((current) => {
+      const nextErrors = { ...current };
+      Object.keys(p).forEach((field) => delete nextErrors[`${id}.${field === "cabinClass" ? "cabin" : field}`]);
+      if ("from" in p || "to" in p) delete nextErrors[`${id}.to`];
+      return nextErrors;
+    });
+  };
 
   function next() {
     const e: Record<string, string> = {};
+    if (items.length > LIMITS.itemsPerScope.max) {
+      e.scope = `Add at most ${LIMITS.itemsPerScope.max} flights`;
+    }
     items.forEach((f) => {
       if (!f.from) e[`${f.id}.from`] = "Choose the departure airport";
       if (!f.to) e[`${f.id}.to`] = "Choose the arrival airport";
@@ -62,7 +74,7 @@ export function Flight({ value, onChange, onNext, previewTotal = () => 0, onAirp
     () => items.map(toFlight).filter((flight): flight is F => flight !== null),
     [items],
   );
-  useAutoSaveValidItems(value, validFlights, items.length, onChange);
+  useAutoSaveValidItems(value, validFlights, items.length, LIMITS.itemsPerScope.max, onChange);
 
   return (
     <>
@@ -100,10 +112,14 @@ export function Flight({ value, onChange, onNext, previewTotal = () => 0, onAirp
             onChange={(v) => update(f.id, { cabinClass: v as Local["cabinClass"] })} />
         </div>
       ))}
-      <button type="button" onClick={() => setItems((x) => [...x, empty()])}
-        className="mb-1 min-h-12 w-full rounded-2xl border-[1.5px] border-dashed border-frost-400 bg-frost-25 font-semibold text-navy">
+      <button type="button" disabled={!canAddItem(items.length, LIMITS.itemsPerScope.max)}
+        onClick={() => setItems((current) => appendItemWithinLimit(current, empty, LIMITS.itemsPerScope.max))}
+        className="mb-1 min-h-12 w-full rounded-2xl border-[1.5px] border-dashed border-frost-400 bg-frost-25 font-semibold text-navy disabled:cursor-not-allowed disabled:opacity-50">
         + Add another flight
       </button>
+      {errors.scope && items.length > LIMITS.itemsPerScope.max && (
+        <p className="mb-2 text-[13px] font-semibold text-coral-700">{errors.scope}</p>
+      )}
       <CarbonFooter totalKg={previewTotal({ flights: validFlights })} onNext={next} />
     </>
   );

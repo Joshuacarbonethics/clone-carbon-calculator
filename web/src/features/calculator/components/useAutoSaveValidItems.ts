@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
+import { isCompleteItemSet } from "./itemLimits";
 
 /**
  * Keep the persisted category value aligned with the form's live validity.
@@ -9,9 +10,10 @@ export function useAutoSaveValidItems<T>(
   initialValue: readonly T[],
   validItems: readonly T[],
   itemCount: number,
+  maxItems: number,
   onChange: (value: T[]) => void,
 ) {
-  const complete = itemCount > 0 && validItems.length === itemCount;
+  const complete = isCompleteItemSet(validItems.length, itemCount, maxItems);
   const payload = useMemo(() => complete ? validItems : [], [complete, validItems]);
   const payloadKey = JSON.stringify(payload);
   const lastSavedKey = useRef(JSON.stringify(initialValue));
