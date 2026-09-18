@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { getAirports, type Airport } from "@/src/lib/airports";
 import { callGateway } from "@/src/lib/gateway";
 import { allow, clientIp } from "@/src/lib/ratelimit";
@@ -53,11 +53,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Invalid input", issues: parsed.error.issues }, { status: 422 });
   }
 
-  // getAirports() hanya dibutuhkan untuk menyelesaikan segmen penerbangan. Untuk kiriman
-  // darat/hotel saja, memanggilnya berarti membaca ~4000 baris dari Apps Script tanpa guna —
-  // dan, karena getAirports() TIDAK punya fallback snapshot seperti getRateCard(), satu
-  // gangguan gateway dulu bisa menggagalkan kiriman yang sama sekali tidak memuat pesawat.
-  // Keduanya dibungkus: kegagalan jadi 503 terkendali, bukan 500 mentah.
+  // getRateCard() dan getAirports() sekarang dibekukan saat build (lihat ratecard-cache.ts
+  // dan airports.ts) -- tidak lagi memanggil gateway, jadi try/catch ini murni jaga-jaga
+  // (mis. kalau SNAPSHOT_ROWS suatu saat rusak) alih-alih 500 mentah.
   let rc: Awaited<ReturnType<typeof getRateCard>>;
   let airports: Airport[];
   try {
@@ -92,32 +90,42 @@ export async function POST(req: Request) {
     summary: buildSubmissionRow(id, at, parsed.data, computed, APP_VERSION),
   };
 
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-    try {
-      // `stage`, bukan `append`: gateway cuma menulis SATU baris mentah ke tab Staging.
-      // Validasi penuh, dedup, dan penulisan Details+Submissions dikerjakan Apps Script
-      // sendiri lewat trigger satu menitnya, jadi tamu tidak lagi menunggu pemindaian
-      // duplikat yang makin lambat seiring sheet tumbuh. Yang tidak berubah: baris ini
-      // tetap harus BENAR-BENAR berhasil sebelum kita balas ok:true.
-      await callGateway<{ staged: boolean; submissionId: string }>("stage", body);
-      return NextResponse.json({
-        ok: true,
-        submissionId: id,
-        // Angka yang SAMA dengan yang ditulis ke sheet (lihat roundedKg di rows.ts), bukan
-        // hasil hitungan mentah: layar Result tidak boleh menampilkan total yang berbeda
-        // dari baris Submissions, dan bagian-bagiannya harus menjumlah persis ke totalnya.
-        result: roundedKg(computed),
-      });
-    } catch (err) {
-      lastError = err;
-      // Jeda sebelum retry: lock Apps Script yang dipakai `stage` sama dengan yang dipakai
-      // `append` di dalam trigger flushStaging-nya sendiri. Tanpa jeda, 3 percobaan beruntun
-      // bisa jatuh di jendela sibuk yang sama persis dan gagal semua walau sistemnya sehat --
-      // cuma soal antre giliran lock, bukan gangguan nyata.
-      if (attempt < ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
+  // Optimistic: tamu dibalas SEGERA begitu input lolos verifikasi & hitungan selesai (keduanya
+  // cepat, lokal). Penulisan sungguhan ke Apps Script (`stage`) dijadwalkan lewat after() supaya
+  // jalan SETELAH respons terkirim -- tamu tidak pernah menunggu Apps Script, dan kalau Apps
+  // Script sedang lambat/rebutan lock, itu tidak lagi terasa sebagai jeda di layar.
+  //
+  // Konsekuensi yang disengaja: kalau ketiga percobaan di background tetap gagal, baris itu
+  // BENAR-BENAR tidak tersimpan dan tamu tidak pernah tahu -- tidak ada UI retry/error yang
+  // ditunjukkan ke tamu awam yang tidak akan paham harus berbuat apa. Kegagalan itu cuma
+  // tercatat lewat console.error (log Vercel) untuk ditindaklanjuti manual.
+  after(async () => {
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+      try {
+        // `stage`, bukan `append`: gateway cuma menulis SATU baris mentah ke tab Staging.
+        // Validasi penuh, dedup, dan penulisan Details+Submissions dikerjakan Apps Script
+        // sendiri lewat trigger satu menitnya.
+        await callGateway<{ staged: boolean; submissionId: string }>("stage", body);
+        return;
+      } catch (err) {
+        lastError = err;
+        // Jeda sebelum retry: lock Apps Script yang dipakai `stage` sama dengan yang dipakai
+        // `append` di dalam trigger flushStaging-nya sendiri. Tanpa jeda, 3 percobaan beruntun
+        // bisa jatuh di jendela sibuk yang sama persis dan gagal semua walau sistemnya sehat --
+        // cuma soal antre giliran lock, bukan gangguan nyata.
+        if (attempt < ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
+      }
     }
-  }
-  console.error("[submit] gagal setelah", ATTEMPTS, "percobaan:", lastError);
-  return NextResponse.json({ ok: false, error: "Not saved yet" }, { status: 502 });
+    console.error("[submit] gagal setelah", ATTEMPTS, "percobaan di background, submissionId:", id, lastError);
+  });
+
+  return NextResponse.json({
+    ok: true,
+    submissionId: id,
+    // Angka yang SAMA dengan yang (nanti) ditulis ke sheet (lihat roundedKg di rows.ts), bukan
+    // hasil hitungan mentah: layar Result tidak boleh menampilkan total yang berbeda dari baris
+    // Submissions, dan bagian-bagiannya harus menjumlah persis ke totalnya.
+    result: roundedKg(computed),
+  });
 }

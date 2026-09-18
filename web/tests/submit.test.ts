@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { callGateway, verifyTurnstile, allow, getAirports, getRateCard } = vi.hoisted(() => ({
+const { callGateway, verifyTurnstile, allow, getAirports, getRateCard, after } = vi.hoisted(() => ({
   callGateway: vi.fn(),
   verifyTurnstile: vi.fn(),
   allow: vi.fn(),
   getAirports: vi.fn(),
   getRateCard: vi.fn(),
+  after: vi.fn(),
 }));
 
 vi.mock("@/src/lib/gateway", () => ({ callGateway, GatewayError: class extends Error {} }));
@@ -13,6 +14,20 @@ vi.mock("@/src/lib/turnstile", () => ({ verifyTurnstile }));
 vi.mock("@/src/lib/ratelimit", () => ({ allow, clientIp: () => "127.0.0.1" }));
 vi.mock("@/src/lib/airports", () => ({ getAirports }));
 vi.mock("@/src/lib/ratecard-cache", () => ({ getRateCard }));
+// Penulisan ke Apps Script dijadwalkan lewat after() -- jalan SETELAH respons dikirim ke tamu,
+// jadi tamu tidak menunggu Apps Script sama sekali (lihat submit/route.ts). NextResponse tetap
+// yang asli, cuma after() yang diganti supaya tes bisa menangkap lalu memicu callback-nya sendiri.
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>();
+  return { ...actual, after };
+});
+
+/** Ambil callback yang didaftarkan ke after() pada request TERAKHIR, lalu jalankan -- mensimulasikan
+ * platform benar-benar mengeksekusinya setelah respons terkirim. */
+async function flushBackgroundStage() {
+  expect(after).toHaveBeenCalledTimes(1);
+  await after.mock.calls[0][0]();
+}
 
 // submitTicket SENGAJA tidak di-mock: yang diuji justru bahwa tiket asli menggantikan
 // panggilan ke Cloudflare, dan bahwa tiket cacat benar-benar jatuh ke jalur lama.
@@ -56,6 +71,7 @@ beforeEach(() => {
   getAirports.mockResolvedValue([CGK, SIN]);
   getRateCard.mockReset();
   getRateCard.mockResolvedValue({ ...buildRateCard(RATE_CARD_ROWS), source: "live" });
+  after.mockReset();
 });
 
 afterEach(() => {
@@ -104,11 +120,15 @@ describe("POST /api/submit", () => {
     expect(callGateway).not.toHaveBeenCalled();
   });
 
-  it("jalur normal memanggil stage sekali dengan rows dan summary", async () => {
+  it("balas 200 ke tamu SEBELUM menulis ke Apps Script, lalu stage terjadi di background lewat after()", async () => {
     verifyTurnstile.mockResolvedValue(true);
     callGateway.mockResolvedValue({ staged: true, submissionId: "abcdefgh" });
     const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload }));
     expect(res.status).toBe(200);
+    // Belum ditulis sama sekali -- ini intinya optimistic: tamu tidak menunggu Apps Script.
+    expect(callGateway).not.toHaveBeenCalled();
+
+    await flushBackgroundStage();
     expect(callGateway).toHaveBeenCalledTimes(1);
     const [action, body] = callGateway.mock.calls[0];
     expect(action).toBe("stage");
@@ -125,6 +145,7 @@ describe("POST /api/submit", () => {
     const newFormatPayload = { ...withoutGuestCategory, phoneNumber: "+62 812-345-678", organization: "CarbonEthics" };
     const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload: newFormatPayload }));
     expect(res.status).toBe(200);
+    await flushBackgroundStage();
     const [, body] = callGateway.mock.calls[0];
     expect(body.summary).toHaveLength(14);
     expect(body.summary.slice(0, 8)).toEqual(["abcdefgh", body.summary[1], "", "Guest", "guest@example.com", "", "+62 812-345-678", "CarbonEthics"]);
@@ -134,13 +155,21 @@ describe("POST /api/submit", () => {
     }
   });
 
-  it("gateway terus gagal -> dicoba 3 kali lalu 502 Not saved yet", async () => {
+  // Optimistic: tamu TIDAK disuruh isi ulang apa pun kalau Apps Script gagal -- retry jadi
+  // urusan background sepenuhnya. Tamu selalu dapat 200 begitu input & verifikasi lolos;
+  // kegagalan tulis (bahkan setelah 3x retry) tidak pernah sampai ke tamu, cuma dicatat di log.
+  it("gateway terus gagal di background -> tamu tetap 200, retry 3x sendiri lalu menyerah dengan log (bukan 502 ke tamu)", async () => {
     verifyTurnstile.mockResolvedValue(true);
     callGateway.mockRejectedValue(new Error("down"));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload }));
-    expect(res.status).toBe(502);
-    expect(await res.json()).toMatchObject({ ok: false, error: "Not saved yet" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, submissionId: "abcdefgh" });
+
+    await flushBackgroundStage();
     expect(callGateway).toHaveBeenCalledTimes(3);
+    expect(consoleError).toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 
   it("total kiriman browser diabaikan, hasil dihitung ulang di server", async () => {
@@ -168,6 +197,7 @@ describe("POST /api/submit", () => {
     const json = await res.json();
     const { groundKg, flightKg, hotelKg, totalKg } = json.result;
     expect(totalKg).toBe(groundKg + flightKg + hotelKg);
+    await flushBackgroundStage();
     const summary = callGateway.mock.calls[0][1].summary as number[];
     expect([groundKg, flightKg, hotelKg, totalKg]).toEqual([summary[8], summary[9], summary[10], summary[11]]);
   });
@@ -234,6 +264,7 @@ describe("POST /api/submit — tiket pre-verifikasi", () => {
       expect(res.status).toBe(200);
       expect(await res.json()).toMatchObject({ ok: true });
       expect(verifyTurnstile).not.toHaveBeenCalled();
+      await flushBackgroundStage();
       expect(callGateway).toHaveBeenCalledTimes(1);
     });
 
@@ -275,6 +306,7 @@ describe("POST /api/submit — tiket pre-verifikasi", () => {
       expect(res.status).toBe(200);
       expect(verifyTurnstile).toHaveBeenCalledTimes(1);
       expect(verifyTurnstile).toHaveBeenCalledWith("ok", IP);
+      await flushBackgroundStage();
       expect(callGateway).toHaveBeenCalledTimes(1);
     });
 
