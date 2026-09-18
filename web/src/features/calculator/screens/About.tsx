@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { PhoneInput } from "react-international-phone";
+import "react-international-phone/style.css";
 import { organizationSchema, phoneNumberSchema } from "@/src/lib/schema";
 import { ArrowButton } from "../components/ArrowButton";
 import { Field } from "../components/Field";
@@ -50,7 +52,18 @@ export function About({ value, onChange, onNext, onBack }: Props) {
         {(a) => <input {...a} type="email" inputMode="email" className={input} autoComplete="email" value={value.email} onChange={(e) => onChange({ email: e.target.value })} />}
       </Field>
       <Field label="Phone number" error={errors.phoneNumber}>
-        {(a) => <input {...a} type="tel" inputMode="tel" className={input} autoComplete="tel" value={value.phoneNumber} onChange={(e) => onChange({ phoneNumber: e.target.value })} />}
+        {(a) => (
+          <PhoneInput
+            defaultCountry="id"
+            value={value.phoneNumber}
+            onChange={(phone) => onChange({ phoneNumber: phone })}
+            inputProps={{ id: a.id, "aria-invalid": a["aria-invalid"], "aria-describedby": a["aria-describedby"], autoComplete: "tel" }}
+            className={`flex h-[46px] w-full items-stretch rounded-xl border bg-white focus-within:ring-2 focus-within:ring-navy/30 ${errors.phoneNumber ? "border-coral-500" : "border-line focus-within:border-navy"}`}
+            style={{ "--react-international-phone-border-radius": "0.75rem", "--react-international-phone-border-color": "transparent" } as React.CSSProperties}
+            inputClassName="!h-full !w-full !border-none !bg-transparent !px-3.5 !text-base !outline-none"
+            countrySelectorStyleProps={{ buttonClassName: "!h-full !border-none !bg-transparent !px-2.5" }}
+          />
+        )}
       </Field>
       <Field label="Organization" error={errors.organization}>
         {(a) => <input {...a} className={input} autoComplete="organization" value={value.organization} onChange={(e) => onChange({ organization: e.target.value })} />}

@@ -77,12 +77,19 @@ describe("About — field diganti dari Guest category jadi Phone number + Organi
     expect(onNext).toHaveBeenCalled();
   });
 
-  it("mengetik di Phone number dan Organization memanggil onChange dengan field yang benar", () => {
+  it("mengetik di Organization memanggil onChange dengan field yang benar", () => {
     const onChange = vi.fn();
     render(<About value={value} onChange={onChange} onNext={() => {}} onBack={() => {}} />);
-    fireEvent.change(screen.getByLabelText("Phone number"), { target: { value: "+62 812 345 678" } });
-    expect(onChange).toHaveBeenCalledWith({ phoneNumber: "+62 812 345 678" });
     fireEvent.change(screen.getByLabelText("Organization"), { target: { value: "CarbonEthics" } });
     expect(onChange).toHaveBeenCalledWith({ organization: "CarbonEthics" });
+  });
+
+  it("Phone number pakai PhoneInput (flag negara + kode dial), default Indonesia, mengetik digit memanggil onChange dengan nomor E.164 bersih", () => {
+    const onChange = vi.fn();
+    render(<About value={value} onChange={onChange} onNext={() => {}} onBack={() => {}} />);
+    const phoneField = screen.getByLabelText("Phone number") as HTMLInputElement;
+    expect(phoneField.value.trim()).toBe("+62");
+    fireEvent.change(phoneField, { target: { value: "+62 812 345 678" } });
+    expect(onChange).toHaveBeenCalledWith({ phoneNumber: "+62812345678" });
   });
 });
