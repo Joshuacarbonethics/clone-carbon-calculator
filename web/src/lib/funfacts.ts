@@ -27,17 +27,24 @@ export function equivalences(totalKg: number): Equivalences {
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
+const mangroveSentence = (e: Equivalences) =>
+  `It would take approximately ${fmt(e.mangroveTrees)} mangrove trees growing for 20 years to potentially sequester an amount comparable to your footprint.`;
+
+const otherSentences = (e: Equivalences) => [
+  `Battery check! Your footprint is comparable to fully charging a smartphone approximately ${fmt(e.phoneCharges)} times.`,
+  `That's illuminating! Your footprint could keep a 10-watt LED light glowing continuously for approximately ${fmt(e.ledDays)} days.`,
+  `In everyday terms, your footprint is similar to using a laptop for approximately ${fmt(e.laptopDays)} working days.`,
+  `Here's a cool comparison: your footprint is similar to running an air conditioner for approximately ${fmt(e.acNights)} nights.`,
+];
+
 /** `pick` 0..3 memilih kalimat kedua. Tanpa `pick`, dipilih acak. */
 export function funFactSentences(e: Equivalences, pick?: number): { mangrove: string; random: string } {
-  const others = [
-    `Battery check! Your footprint is comparable to fully charging a smartphone approximately ${fmt(e.phoneCharges)} times.`,
-    `That's illuminating! Your footprint could keep a 10-watt LED light glowing continuously for approximately ${fmt(e.ledDays)} days.`,
-    `In everyday terms, your footprint is similar to using a laptop for approximately ${fmt(e.laptopDays)} working days.`,
-    `Here's a cool comparison: your footprint is similar to running an air conditioner for approximately ${fmt(e.acNights)} nights.`,
-  ];
+  const others = otherSentences(e);
   const i = pick ?? Math.floor(Math.random() * others.length);
-  return {
-    mangrove: `It would take approximately ${fmt(e.mangroveTrees)} mangrove trees growing for 20 years to potentially sequester an amount comparable to your footprint.`,
-    random: others[i],
-  };
+  return { mangrove: mangroveSentence(e), random: others[i] };
+}
+
+/** Semua 5 kalimat perbandingan sekaligus, urutan tetap -- dipakai carousel di layar Result. */
+export function allFunFactSentences(e: Equivalences): string[] {
+  return [mangroveSentence(e), ...otherSentences(e)];
 }
