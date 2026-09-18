@@ -19,7 +19,8 @@ export async function POST(req: Request) {
   try {
     return NextResponse.json({ km: await getDistanceKm(body.from, body.to) });
   } catch (err) {
-    // 503 memberi tahu browser untuk menawarkan isian km manual.
+    // getDistanceKm sudah mencoba ORS -> OSRM -> Apps Script; 503 di sini berarti KETIGANYA
+    // gagal. Ground.tsx lalu otomatis pakai estimasi garis lurus (haversine) di sisi klien.
     console.error("[distance]", err);
     return NextResponse.json({ error: "Distance unavailable" }, { status: 503 });
   }
