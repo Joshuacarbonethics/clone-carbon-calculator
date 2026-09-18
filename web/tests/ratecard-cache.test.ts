@@ -14,20 +14,11 @@ beforeEach(() => {
 });
 
 describe("getRateCard", () => {
-  it("jatuh ke snapshot build ketika gateway gagal, dan menandai source 'snapshot'", async () => {
-    callGateway.mockRejectedValue(new Error("Apps Script mati"));
-    vi.doMock("@/src/lib/ratecard-snapshot", () => ({ SNAPSHOT_ROWS: RATE_CARD_ROWS }));
+  it("dibekukan saat build -- tidak pernah memanggil gateway, dan source tetap 'live'", async () => {
     const { getRateCard } = await import("@/src/lib/ratecard-cache");
     const rc = await getRateCard();
+    expect(callGateway).not.toHaveBeenCalled();
     expect(rc.groundModes).toHaveLength(4);
-    // Penanda inilah yang membuat computeSubmission menandai SEMUA barisnya perlu ditinjau.
-    expect(rc.source).toBe("snapshot");
-  });
-
-  it("menandai source 'live' ketika gateway sehat", async () => {
-    callGateway.mockResolvedValue({ rowCount: RATE_CARD_ROWS.length, rows: RATE_CARD_ROWS });
-    const { getRateCard } = await import("@/src/lib/ratecard-cache");
-    const rc = await getRateCard();
     expect(rc.source).toBe("live");
   });
 });
