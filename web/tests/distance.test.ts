@@ -6,16 +6,20 @@ vi.mock("@/src/lib/gateway", () => ({ callGateway, GatewayError: class extends E
 import { geocode, getDistanceKm } from "@/src/lib/distance";
 
 const ORIGINAL_ORS_KEY = process.env.ORS_API_KEY;
+const ORIGINAL_FALLBACK_FLAG = process.env.ENABLE_DISTANCE_FALLBACK;
 
 beforeEach(() => {
   callGateway.mockReset();
   delete process.env.ORS_API_KEY;
+  delete process.env.ENABLE_DISTANCE_FALLBACK;
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
   if (ORIGINAL_ORS_KEY === undefined) delete process.env.ORS_API_KEY;
   else process.env.ORS_API_KEY = ORIGINAL_ORS_KEY;
+  if (ORIGINAL_FALLBACK_FLAG === undefined) delete process.env.ENABLE_DISTANCE_FALLBACK;
+  else process.env.ENABLE_DISTANCE_FALLBACK = ORIGINAL_FALLBACK_FLAG;
 });
 
 function orsResponse(meters: number) {
@@ -26,7 +30,46 @@ function osrmResponse(meters: number) {
   return Promise.resolve(new Response(JSON.stringify({ code: "Ok", routes: [{ distance: meters }] }), { status: 200 }));
 }
 
-describe("getDistanceKm — rantai penyedia: OpenRouteService -> OSRM -> Apps Script", () => {
+describe("getDistanceKm — default (ENABLE_DISTANCE_FALLBACK belum di-set): Apps Script saja, seperti sebelum ada ORS/OSRM", () => {
+  it("cuma Apps Script yang dipanggil -- ORS/OSRM sama sekali tidak disentuh walau ORS_API_KEY ada isinya", async () => {
+    process.env.ORS_API_KEY = "test-key";
+    const fetchMock = vi.fn((_input: RequestInfo | URL) => orsResponse(12_345));
+    vi.stubGlobal("fetch", fetchMock);
+    callGateway.mockResolvedValueOnce({ found: true, meters: 17_100, km: 17.1 });
+
+    expect(await getDistanceKm({ lat: 1, lng: 1 }, { lat: 2, lng: 2 })).toBe(17.1);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(callGateway).toHaveBeenCalledWith("route", { from: { lat: 1, lng: 1 }, to: { lat: 2, lng: 2 } });
+  });
+
+  it("Apps Script bilang rute tidak ditemukan -> tetap dianggap gagal (bukan 0 km)", async () => {
+    callGateway.mockResolvedValueOnce({ found: false, meters: null, km: null });
+
+    await expect(getDistanceKm({ lat: 1, lng: 1 }, { lat: 2, lng: 2 })).rejects.toThrow();
+  });
+
+  it("Apps Script gagal -> melempar, supaya Ground.tsx bisa pakai estimasi haversine-nya sendiri", async () => {
+    callGateway.mockRejectedValueOnce(new Error("Apps Script mati"));
+
+    await expect(getDistanceKm({ lat: 1, lng: 1 }, { lat: 2, lng: 2 })).rejects.toThrow();
+  });
+
+  it("membulatkan koordinat ke 4 desimal (~11m) sebelum manggil Apps Script, supaya titik yang praktis sama jadi cache-hit yang sama", async () => {
+    callGateway.mockResolvedValueOnce({ found: true, meters: 1000, km: 1 });
+
+    await getDistanceKm({ lat: 1.000_04, lng: 2.000_049 }, { lat: -6.123_456_7, lng: 106.999_95 });
+    expect(callGateway).toHaveBeenCalledWith("route", {
+      from: { lat: 1.0, lng: 2.0 },
+      to: { lat: -6.1235, lng: 107.0 },
+    });
+  });
+});
+
+describe("getDistanceKm — ENABLE_DISTANCE_FALLBACK=true: rantai OpenRouteService -> OSRM -> Apps Script", () => {
+  beforeEach(() => {
+    process.env.ENABLE_DISTANCE_FALLBACK = "true";
+  });
+
   it("ORS berhasil (dan ORS_API_KEY terisi) -> dipakai duluan, OSRM dan Apps Script tidak ditanya", async () => {
     process.env.ORS_API_KEY = "test-key";
     const fetchMock = vi.fn((_input: RequestInfo | URL) => orsResponse(12_345));
@@ -61,19 +104,12 @@ describe("getDistanceKm — rantai penyedia: OpenRouteService -> OSRM -> Apps Sc
     expect(callGateway).not.toHaveBeenCalled();
   });
 
-  it("ORS dan OSRM keduanya gagal -> jatuh ke Apps Script (gateway) seperti sebelum ada fallback ini", async () => {
+  it("ORS dan OSRM keduanya gagal -> jatuh ke Apps Script (gateway)", async () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("boom", { status: 500 }))));
     callGateway.mockResolvedValueOnce({ found: true, meters: 12_345, km: 12.3 });
 
     expect(await getDistanceKm({ lat: 1, lng: 1 }, { lat: 2, lng: 2 })).toBe(12.3);
     expect(callGateway).toHaveBeenCalledWith("route", { from: { lat: 1, lng: 1 }, to: { lat: 2, lng: 2 } });
-  });
-
-  it("Apps Script bilang rute tidak ditemukan -> tetap dianggap gagal (bukan 0 km)", async () => {
-    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("boom", { status: 500 }))));
-    callGateway.mockResolvedValueOnce({ found: false, meters: null, km: null });
-
-    await expect(getDistanceKm({ lat: 1, lng: 1 }, { lat: 2, lng: 2 })).rejects.toThrow();
   });
 
   it("ketiga-tiganya gagal -> melempar, supaya Ground.tsx bisa pakai estimasi haversine-nya sendiri", async () => {

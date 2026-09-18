@@ -75,12 +75,25 @@ async function fetchAppsScriptMeters(from: LatLng, to: LatLng): Promise<number> 
 }
 
 /**
- * Rantai fallback: OpenRouteService -> OSRM -> Apps Script/Google Maps. Kalau KETIGANYA
- * gagal, lempar -- Ground.tsx sudah punya fallback-nya sendiri di sisi klien (estimasi
- * garis lurus/haversine) begitu /api/distance akhirnya mengembalikan error.
+ * ENABLE_DISTANCE_FALLBACK belum di-set/kosong (default) -> Apps Script saja, PERSIS seperti
+ * sebelum ORS/OSRM ditambahkan -- dipakai supaya perilaku produksi bisa tetap stabil (mis.
+ * pas demo langsung ke klien) sementara rantai baru masih dites, tinggal di-set "true" kalau
+ * sudah siap pindah, tanpa perlu deploy ulang kode.
+ */
+function providerChain(): Array<(from: LatLng, to: LatLng) => Promise<number>> {
+  return process.env.ENABLE_DISTANCE_FALLBACK === "true"
+    ? [fetchOrsMeters, fetchOsrmMeters, fetchAppsScriptMeters]
+    : [fetchAppsScriptMeters];
+}
+
+/**
+ * Rantai fallback (kalau ENABLE_DISTANCE_FALLBACK=true): OpenRouteService -> OSRM -> Apps
+ * Script/Google Maps. Kalau semua penyedia yang aktif gagal, lempar -- Ground.tsx sudah punya
+ * fallback-nya sendiri di sisi klien (estimasi garis lurus/haversine) begitu /api/distance
+ * akhirnya mengembalikan error.
  */
 async function getDistanceKmUncached(from: LatLng, to: LatLng): Promise<number> {
-  const providers = [fetchOrsMeters, fetchOsrmMeters, fetchAppsScriptMeters];
+  const providers = providerChain();
   let lastError: unknown;
   for (const provider of providers) {
     try {
