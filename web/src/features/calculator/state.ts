@@ -1,3 +1,4 @@
+import type { Airport } from "@/src/lib/airports";
 import type { Submission } from "@/src/lib/schema";
 
 export type Step = "intro" | "about" | "modes" | "ground" | "flight" | "hotel" | "review" | "result";
@@ -16,6 +17,10 @@ export interface WizardState {
   returnToReview: boolean;
   draft: Draft;
   result: Result | null;
+  // Bandara yang sudah pernah dipilih tamu, untuk live preview total di lib/preview.ts.
+  // Ephemeral -- TIDAK ikut disimpan lewat saveDraft/loadDraft, cukup diresolve ulang dari
+  // /api/airports begitu tamu pilih lagi kalau draft dipulihkan di sesi lain.
+  airportCache: Record<string, Airport>;
 }
 
 export type WizardAction =
@@ -24,6 +29,7 @@ export type WizardAction =
   | { type: "goto"; step: Step }
   | { type: "setModes"; modes: Modes }
   | { type: "setData"; data: Partial<Submission> }
+  | { type: "cacheAirport"; airport: Airport }
   | { type: "done"; result: Result }
   | { type: "restore"; draft: Draft }
   | { type: "restart" };
@@ -47,6 +53,7 @@ export function initialState(event: string): WizardState {
     step: "intro",
     returnToReview: false,
     result: null,
+    airportCache: {},
     draft: {
       submissionId: newId(),
       modes: { ground: false, flight: false, hotel: false },
@@ -86,6 +93,8 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
       };
     case "setData":
       return { ...state, draft: { ...state.draft, data: { ...state.draft.data, ...action.data } } };
+    case "cacheAirport":
+      return { ...state, airportCache: { ...state.airportCache, [action.airport.iata]: action.airport } };
     case "done":
       return { ...state, step: "result", result: action.result };
     case "restore":

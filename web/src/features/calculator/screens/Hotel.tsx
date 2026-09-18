@@ -6,6 +6,7 @@ import { LIMITS, type Submission } from "@/src/lib/schema";
 import { ArrowButton } from "../components/ArrowButton";
 import { ChipGroup } from "../components/ChipGroup";
 import { Field } from "../components/Field";
+import { LiveTotal } from "../components/LiveTotal";
 import { StickyNav } from "../components/StickyNav";
 
 type H = Submission["hotels"][number];
@@ -16,9 +17,24 @@ const makeId = () => `hotel-${++idSeq}`;
 const empty = (): Local => ({ id: makeId(), city: "", star: "", rooms: "1", nights: "1" });
 const toLocal = (h: H): Local => ({ id: makeId(), city: h.city, star: String(h.star), rooms: String(h.rooms), nights: String(h.nights) });
 
-interface Props { rateCard: RateCard; value: H[]; onChange: (v: H[]) => void; onNext: () => void; onBack: () => void }
+// Cuma valid kalau LOLOS batas rooms/nights yang sama dengan next() -- draft yang belum
+// lengkap/di luar batas tidak ikut masuk preview, sama seperti tidak akan lolos Continue.
+function toHotel(h: Local): H | null {
+  const rooms = Number(h.rooms);
+  const nights = Number(h.nights);
+  if (!h.city.trim() || !h.star) return null;
+  if (!Number.isInteger(rooms) || rooms < LIMITS.rooms.min || rooms > LIMITS.rooms.max) return null;
+  if (!Number.isInteger(nights) || nights < LIMITS.nights.min || nights > LIMITS.nights.max) return null;
+  return { city: h.city.trim(), star: Number(h.star) as 2 | 3 | 4 | 5, rooms, nights };
+}
 
-export function Hotel({ rateCard, value, onChange, onNext, onBack }: Props) {
+interface Props {
+  rateCard: RateCard; value: H[]; onChange: (v: H[]) => void; onNext: () => void; onBack: () => void;
+  // Preview instan pakai stay yang SEDANG diisi di layar ini, sebelum Continue ditekan.
+  previewTotal?: (patch: { hotels: H[] }) => number;
+}
+
+export function Hotel({ rateCard, value, onChange, onNext, onBack, previewTotal = () => 0 }: Props) {
   const [items, setItems] = useState<Local[]>(() => (value.length ? value.map(toLocal) : [empty()]));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const update = (id: string, p: Partial<Local>) => setItems((x) => x.map((it) => (it.id === id ? { ...it, ...p } : it)));
@@ -47,11 +63,11 @@ export function Hotel({ rateCard, value, onChange, onNext, onBack }: Props) {
     });
     setErrors(e);
     if (Object.keys(e).length) return;
-    onChange(items.map((h) => ({
-      city: h.city.trim(), star: Number(h.star) as 2 | 3 | 4 | 5, rooms: Number(h.rooms), nights: Number(h.nights),
-    })));
+    onChange(validHotels);
     onNext();
   }
+
+  const validHotels = items.map(toHotel).filter((x): x is H => x !== null);
 
   return (
     <>
@@ -91,7 +107,9 @@ export function Hotel({ rateCard, value, onChange, onNext, onBack }: Props) {
         className="mb-1 min-h-12 w-full rounded-2xl border-[1.5px] border-dashed border-frost-400 bg-frost-25 font-semibold text-navy">
         + Add another stay
       </button>
-      <StickyNav onBack={onBack}><ArrowButton type="button" onClick={next}>Continue</ArrowButton></StickyNav>
+      <StickyNav onBack={onBack} after={<LiveTotal totalKg={previewTotal({ hotels: validHotels })} />}>
+        <ArrowButton type="button" onClick={next}>Continue</ArrowButton>
+      </StickyNav>
     </>
   );
 }

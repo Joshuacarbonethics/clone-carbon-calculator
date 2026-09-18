@@ -138,16 +138,20 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
         ),
       });
       const json = (await res.json()) as { ok: boolean; result?: Result; error?: string };
-      // Layar hasil HANYA muncul kalau server benar-benar mengonfirmasi tersimpan.
+      // /api/submit membalas ok:true SEGERA setelah hitungan selesai (optimistic) -- penulisan
+      // sungguhan ke Apps Script berjalan di background SETELAH respons ini, jadi layar hasil
+      // di sini TIDAK berarti baris itu sudah benar-benar mendarat di sheet, cuma bahwa input +
+      // verifikasi lolos dan angkanya sudah dihitung server. Ini konsekuensi yang disengaja
+      // (lihat komentar after() di app/api/submit/route.ts), bukan bug.
       if (res.ok && json.ok && json.result) {
         onDone(json.result);
         return;
       }
       // Retry senyap HANYA untuk kegagalan verifikasi Turnstile yang memakai tiket (400,
-      // pesan persis dari /api/submit) -- bukan untuk kegagalan lain seperti gateway/Apps
-      // Script yang sedang down (502 "Not saved yet"). Solve Turnstile baru tidak akan
-      // memperbaiki gateway yang mati, jadi kegagalan semacam itu tetap harus langsung
-      // tampil seperti sebelum ada fitur ini, bukan menunda error demi retry yang sia-sia.
+      // pesan persis dari /api/submit) -- bukan untuk kegagalan lain seperti rate limit atau
+      // input tidak valid. Solve Turnstile baru tidak akan memperbaiki hal-hal itu, jadi
+      // kegagalan semacam itu tetap harus langsung tampil, bukan menunda error demi retry
+      // yang sia-sia.
       if (usedTicket && res.status === 400 && json.error === "Verification failed" && !retryPending.current) {
         retryPending.current = true;
         resetTurnstile();

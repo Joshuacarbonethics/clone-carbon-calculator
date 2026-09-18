@@ -26,6 +26,16 @@ describe("wizardReducer", () => {
     expect(s.step).toBe("modes");
   });
 
+  it("cacheAirport menambah bandara ke airportCache tanpa membuang yang sudah ada", () => {
+    const cgk = { iata: "CGK", name: "Soekarno-Hatta", city: "Jakarta", country: "Indonesia", lat: -6.1, lng: 106.6, type: "large_airport" };
+    const sin = { iata: "SIN", name: "Changi", city: "Singapore", country: "Singapore", lat: 1.3, lng: 103.9, type: "large_airport" };
+    let s = initialState("");
+    expect(s.airportCache).toEqual({});
+    s = wizardReducer(s, { type: "cacheAirport", airport: cgk });
+    s = wizardReducer(s, { type: "cacheAirport", airport: sin });
+    expect(s.airportCache).toEqual({ CGK: cgk, SIN: sin });
+  });
+
   it("goto dari review kembali ke review setelah next", () => {
     // Anotasi tipe eksplisit: tanpa ini, TS menyempitkan `step` jadi literal "review"
     // dari object literal (bahkan dengan `as const` dihapus), sehingga reassignment

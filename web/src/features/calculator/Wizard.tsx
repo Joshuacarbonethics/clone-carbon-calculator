@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useReducer, useRef } from "react";
+import { previewSubmissionKg } from "@/src/lib/preview";
 import type { RateCard } from "@/src/lib/ratecard";
+import { LiveTotal } from "./components/LiveTotal";
 import { Progress } from "./components/Progress";
 import { About } from "./screens/About";
 import { Flight } from "./screens/Flight";
@@ -32,6 +34,13 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
   const next = () => dispatch({ type: "next" });
   const back = () => dispatch({ type: "back" });
   const scrollRef = useRef<HTMLElement>(null);
+  // Preview instan, bukan apa yang dikirim ke server -- reuse computeSubmission yang sama
+  // lewat lib/preview.ts, jadi tidak bisa menyimpang dari angka resmi /api/submit. `patch`
+  // dioper APA ADANYA dari layar yang sedang dibuka (trip/flight/hotel yang lagi diisi, BELUM
+  // di-commit lewat onChange) supaya totalnya kelihatan berubah tiap ketikan/pilihan, bukan
+  // cuma setelah Continue ditekan.
+  const previewTotal = (patch: Partial<Pick<typeof draft.data, "ground" | "flights" | "hotels">>) =>
+    previewSubmissionKg({ ...draft.data, ...patch }, rateCard, state.airportCache).totalKg;
 
   useEffect(() => {
     if (step !== "result") saveDraft(draft);
@@ -59,6 +68,9 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
     <main className="mx-auto flex h-dvh w-full max-w-[480px] flex-col px-4 py-4 sm:py-8">
       <div className="flex flex-1 flex-col overflow-hidden rounded-3xl border border-frost-300 bg-[var(--white)] shadow-[0_2px_4px_rgba(15,57,89,.12)]">
         <Progress steps={stepsFor(draft.modes)} step={step} />
+        {step === "review" && (
+          <div className="px-5 pt-2"><LiveTotal totalKg={previewTotal({})} /></div>
+        )}
         <section ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pt-5">
           {step === "intro" && <Intro event={event} onStart={next} />}
           {step === "about" && (
@@ -69,15 +81,19 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
           )}
           {step === "ground" && (
             <Ground rateCard={rateCard} value={draft.data.ground}
-              onChange={(v) => dispatch({ type: "setData", data: { ground: v } })} onNext={next} onBack={back} />
+              onChange={(v) => dispatch({ type: "setData", data: { ground: v } })} onNext={next} onBack={back}
+              previewTotal={(patch) => previewTotal(patch)} />
           )}
           {step === "flight" && (
             <Flight value={draft.data.flights}
-              onChange={(v) => dispatch({ type: "setData", data: { flights: v } })} onNext={next} onBack={back} />
+              onChange={(v) => dispatch({ type: "setData", data: { flights: v } })} onNext={next} onBack={back}
+              onPickAirport={(a) => dispatch({ type: "cacheAirport", airport: a })}
+              previewTotal={(patch) => previewTotal(patch)} />
           )}
           {step === "hotel" && (
             <Hotel rateCard={rateCard} value={draft.data.hotels}
-              onChange={(v) => dispatch({ type: "setData", data: { hotels: v } })} onNext={next} onBack={back} />
+              onChange={(v) => dispatch({ type: "setData", data: { hotels: v } })} onNext={next} onBack={back}
+              previewTotal={(patch) => previewTotal(patch)} />
           )}
           {step === "review" && (
             <Review draft={draft} onBack={back}

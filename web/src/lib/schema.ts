@@ -31,7 +31,10 @@ export const groundTripSchema = z.object({
   destinationLabel: z.string().min(1),
   destinationLatLng: latLngSchema,
   oneWayKm: z.number().positive().max(LIMITS.oneWayKm.max),
-  distanceSource: z.enum(["maps", "manual"]).default("maps"),
+  // "manual" dipertahankan buat kiriman lama (guest dulu ketik sendiri) -- UI sekarang tidak
+  // pernah menghasilkannya lagi. "haversine" = fallback garis lurus otomatis saat routing
+  // Apps Script gagal; guest tidak diminta isi apa pun. Lihat Ground.tsx.
+  distanceSource: z.enum(["maps", "manual", "haversine"]).default("maps"),
 });
 
 export const flightSchema = z

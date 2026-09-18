@@ -75,6 +75,18 @@ describe("computeSubmission", () => {
     expect(rows[0][41]).toBe(true);
   });
 
+  // Fallback otomatis (garis lurus) saat /api/distance gagal -- guest TIDAK diminta isi
+  // apa pun, jadi ini beda dari "manual" (dulu guest yang ketik sendiri angkanya).
+  it("jarak haversine (fallback otomatis saat routing gagal) ditandai perlu ditinjau, dengan alasan yang beda dari manual", () => {
+    const haversine: Submission = { ...input, ground: [{ ...input.ground[0], distanceSource: "haversine" }] };
+    const c = computeSubmission(haversine, rc, airports);
+    const rows = buildDetailRows("id-2b", AT, haversine, c, "1.0.0", V);
+    expect(rows[0][29]).toBe("haversine");
+    expect(rows[0][41]).toBe(true);
+    expect(c.items[0].reviewReason).not.toBe("distance entered manually");
+    expect(c.items[0].reviewReason).toMatch(/straight-line|haversine/i);
+  });
+
   it("pilihan Unknown tercatat bersama baris rate card yang dipakai", () => {
     const unk: Submission = { ...input, ground: [{ ...input.ground[0], choice: "unknown" }] };
     const rows = buildDetailRows("id-3", AT, unk, computeSubmission(unk, rc, airports), "1.0.0", V);

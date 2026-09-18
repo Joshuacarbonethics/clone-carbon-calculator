@@ -111,45 +111,34 @@ describe("Hotel batas kamar/malam sama dengan schema", () => {
   });
 });
 
-describe("Ground batas jarak manual sama dengan schema", () => {
-  // Trip tersimpan dengan distanceSource "manual" -> layar langsung memunculkan isian km
-  // manual tanpa perlu memancing kegagalan /api/distance lebih dulu.
-  const savedManualTrip = {
+describe("Ground memulihkan trip lama (distanceSource legacy), tanpa isian km manual", () => {
+  // Draft lama (sebelum manual-entry dihapus) atau hasil fallback haversine -- keduanya
+  // sudah PUNYA angka km, jadi langsung ditampilkan seperti hasil Maps, tanpa kotak isian.
+  const savedLegacyManualTrip = {
     mode: "car", choice: "petrol",
     originTyped: "a", originLabel: "A", originLatLng: { lat: -6.2, lng: 106.8 },
     destinationTyped: "b", destinationLabel: "B", destinationLatLng: { lat: -6.3, lng: 106.8 },
     oneWayKm: 12, distanceSource: "manual" as const,
   };
+  const savedHaversineTrip = { ...savedLegacyManualTrip, oneWayKm: 15, distanceSource: "haversine" as const };
 
-  function renderManual() {
+  it.each([
+    ["manual (draft lama)", savedLegacyManualTrip],
+    ["haversine (fallback otomatis)", savedHaversineTrip],
+  ])("trip tersimpan dengan distanceSource %s tampil langsung sebagai estimasi, tidak ada kotak isian", (_label, trip) => {
+    render(<Ground rateCard={rc} value={[trip]} onChange={noop} onNext={noop} onBack={noop} />);
+    expect(screen.getByText(`≈ ${trip.oneWayKm} km each way (estimated)`)).toBeDefined();
+    expect(screen.queryByLabelText("Estimated distance (km, one way)")).toBeNull();
+  });
+
+  it("trip tersimpan lolos Continue apa adanya, tetap dikirim sebagai haversine (bukan manual lagi)", () => {
     const onNext = vi.fn();
     const onChange = vi.fn();
-    render(<Ground rateCard={rc} value={[savedManualTrip]} onChange={onChange} onNext={onNext} onBack={noop} />);
-    const km = screen.getByLabelText("Estimated distance (km, one way)");
-    return { onNext, onChange, km, submit: () => fireEvent.click(screen.getByText("Continue")) };
-  }
-
-  it("jarak di atas batas schema (5000 km) ditolak di layar", () => {
-    const { km, submit, onNext } = renderManual();
-    fireEvent.change(km, { target: { value: "99999" } });
-    submit();
-    expect(screen.getByText("At most 5000 km")).toBeDefined();
-    expect(onNext).not.toHaveBeenCalled();
-  });
-
-  it("jarak kosong tetap memakai pesan lama", () => {
-    const { km, submit, onNext } = renderManual();
-    fireEvent.change(km, { target: { value: "" } });
-    submit();
-    expect(screen.getByText("Enter an estimated distance")).toBeDefined();
-    expect(onNext).not.toHaveBeenCalled();
-  });
-
-  it("jarak di dalam batas lolos", () => {
-    const { km, submit, onNext, onChange } = renderManual();
-    fireEvent.change(km, { target: { value: "5000" } });
-    submit();
+    render(<Ground rateCard={rc} value={[savedLegacyManualTrip]} onChange={onChange} onNext={onNext} onBack={noop} />);
+    fireEvent.click(screen.getByText("Continue"));
     expect(onNext).toHaveBeenCalled();
-    expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ oneWayKm: 5000, distanceSource: "manual" })]);
+    expect(onChange).toHaveBeenCalledWith([
+      expect.objectContaining({ oneWayKm: 12, distanceSource: "haversine" }),
+    ]);
   });
 });

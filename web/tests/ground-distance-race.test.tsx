@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Ground } from "@/src/features/calculator/screens/Ground";
+import { haversineKm } from "@/src/lib/calc";
 import { buildRateCard } from "@/src/lib/ratecard";
 import { RATE_CARD_ROWS } from "./fixtures/ratecard";
 
@@ -178,19 +179,24 @@ describe("Ground menekan Continue selagi jarak belum selesai dihitung", () => {
     ]);
   });
 
-  it("trip yang jarak otomatisnya gagal tetap bisa lanjut lewat isian km manual", async () => {
+  // Sebelumnya tamu diminta mengetik sendiri perkiraan km saat routing gagal -- diganti,
+  // karena tamu biasa tidak akan tahu jaraknya. Sekarang trip otomatis dapat estimasi garis
+  // lurus (haversine, metode yang sama dipakai perhitungan penerbangan) tanpa tamu berbuat apa-apa.
+  it("trip yang jarak otomatisnya gagal langsung dapat estimasi garis lurus otomatis, tanpa minta tamu isi apa pun", async () => {
     const { calls, onNext, onChange, submit } = await fillTripWithPendingDistance();
 
     calls[0].resolve(new Response("{}", { status: 502 }));
-    const km = await screen.findByLabelText("Estimated distance (km, one way)");
-    fireEvent.change(km, { target: { value: "17" } });
+    const expectedKm = Math.round(haversineKm({ lat: 1, lng: 1 }, { lat: 2, lng: 2 }) * 10) / 10;
+    await screen.findByText(`≈ ${expectedKm} km each way (estimated)`);
+
+    expect(screen.queryByLabelText("Estimated distance (km, one way)")).toBeNull();
+    expect(screen.queryByText("Still working out the distance — try again in a moment")).toBeNull();
 
     submit();
 
-    expect(screen.queryByText("Still working out the distance — try again in a moment")).toBeNull();
     expect(onNext).toHaveBeenCalled();
     expect(onChange).toHaveBeenCalledWith([
-      expect.objectContaining({ oneWayKm: 17, distanceSource: "manual" }),
+      expect.objectContaining({ oneWayKm: expectedKm, distanceSource: "haversine" }),
     ]);
   });
 });
