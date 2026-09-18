@@ -1,5 +1,4 @@
-import { unstable_cache } from "next/cache";
-import { callGateway } from "@/src/lib/gateway";
+import snapshot from "@/src/lib/airports-snapshot.json";
 
 export interface Airport {
   iata: string; name: string; city: string; country: string;
@@ -38,6 +37,19 @@ export function parseAirports(headers: string[], rows: unknown[][]): Airport[] {
   return out;
 }
 
+/**
+ * Daftar begitu field bandara diklik, SEBELUM tamu ketik apa pun -- bukan "populer" (tidak
+ * ada data traffic yang bisa disitasi buat itu), cuma large_airport supaya dropdown-nya
+ * relevan dan tetap masuk akal untuk di-scroll, bukan menumpahkan ribuan baris sekaligus.
+ * Indonesia duluan karena event yang pakai kalkulator ini berbasis Indonesia.
+ */
+export function defaultAirports(list: Airport[], limit = 50): Airport[] {
+  const large = list.filter((a) => a.type === "large_airport");
+  const indonesia = large.filter((a) => a.country === "Indonesia").sort((a, b) => a.city.localeCompare(b.city));
+  const rest = large.filter((a) => a.country !== "Indonesia").sort((a, b) => a.city.localeCompare(b.city));
+  return [...indonesia, ...rest].slice(0, limit);
+}
+
 export function searchAirports(list: Airport[], q: string, limit = 8): Airport[] {
   const s = q.trim().toLowerCase();
   if (s.length < 2) return [];
@@ -56,11 +68,13 @@ export function searchAirports(list: Airport[], q: string, limit = 8): Airport[]
     .map((x) => x.a);
 }
 
-export const getAirports = unstable_cache(
-  async (): Promise<Airport[]> => {
-    const d = await callGateway<{ headers: string[]; rows: unknown[][] }>("airports");
-    return parseAirports(d.headers, d.rows);
-  },
-  ["airports"],
-  { tags: ["airports"], revalidate: 86_400 },
-);
+/**
+ * Dibekukan saat build dari tab Airport Data, 2026-09-17. Tabel bandara dianggap final
+ * untuk waktu yang lama -- perubahan lewat developer (regenerate file ini), bukan ESG
+ * edit sheet langsung. Karena itu tidak ada lagi panggilan gateway di jalur baca ini.
+ */
+const AIRPORTS: Airport[] = parseAirports(snapshot.headers, snapshot.rows);
+
+export async function getAirports(): Promise<Airport[]> {
+  return AIRPORTS;
+}
