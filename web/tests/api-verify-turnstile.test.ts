@@ -26,7 +26,7 @@ const req = (body: unknown) =>
 beforeEach(() => {
   process.env.SUBMIT_TICKET_SECRET = SECRET;
   verifyTurnstile.mockReset();
-  verifyTurnstile.mockResolvedValue(true);
+  verifyTurnstile.mockResolvedValue("pass");
   allow.mockReset();
   allow.mockReturnValue(true);
   clientIp.mockReset();
@@ -66,9 +66,11 @@ describe("POST /api/verify-turnstile", () => {
     expect(verifyTurnstile).not.toHaveBeenCalled();
   });
 
-  it("rate limit dipakai per IP dengan kuota 20/menit", async () => {
+  // Angka kuotanya sendiri diuji secara perilaku di tests/event-capacity.test.ts (pakai limiter
+  // asli, bukan mock) -- di sini yang penting cuma key-nya per IP dan jendelanya satu menit.
+  it("rate limit dipakai per IP dengan jendela satu menit", async () => {
     await POST(req({ token: "token-widget" }));
-    expect(allow).toHaveBeenCalledWith(`verify-turnstile:${IP}`, 20, 60_000);
+    expect(allow).toHaveBeenCalledWith(`verify-turnstile:${IP}`, expect.any(Number), 60_000);
   });
 
   // Inti dari early-return: token Turnstile SEKALI PAKAI. Kalau route ini menukarnya ke
@@ -144,12 +146,26 @@ describe("POST /api/verify-turnstile", () => {
   });
 
   it("Cloudflare menolak token -> 400 Verification failed, tanpa tiket", async () => {
-    verifyTurnstile.mockResolvedValue(false);
+    verifyTurnstile.mockResolvedValue("fail");
     const res = await POST(req({ token: "token-palsu" }));
     expect(res.status).toBe(400);
 
     const json = (await res.json()) as { ok: boolean; error: string; ticket?: string };
     expect(json).toMatchObject({ ok: false, error: "Verification failed" });
+    expect(json.ticket).toBeUndefined();
+  });
+
+  // Cloudflare tidak terjangkau itu gangguan jaringan kita, bukan penilaian soal tamu. Di sini
+  // SENGAJA tidak menerbitkan tiket (tiket = bukti sudah diverifikasi, dan itu belum terjadi) --
+  // tapi juga tidak menggagalkan apa pun: tamu pulang dengan 200 tanpa tiket, lalu /api/submit
+  // yang memutuskan lewat token mentah. Satu titik keputusan fail-open, bukan dua.
+  it("Cloudflare tidak terjangkau -> 200 tanpa tiket (bukan 400), keputusan diserahkan ke /api/submit", async () => {
+    verifyTurnstile.mockResolvedValue("unreachable");
+    const res = await POST(req({ token: "token-widget" }));
+    expect(res.status).toBe(200);
+
+    const json = (await res.json()) as { ok: boolean; ticket?: string };
+    expect(json.ok).toBe(true);
     expect(json.ticket).toBeUndefined();
   });
 });

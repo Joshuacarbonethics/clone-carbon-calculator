@@ -10,17 +10,24 @@ import { verifyTicket } from "@/src/lib/submitTicket";
 import { verifyTurnstile } from "@/src/lib/turnstile";
 
 const APP_VERSION = process.env.npm_package_version ?? "1.0.0";
-// 1 percobaan + 2 retry. Retry bisa menyisakan dua baris Staging dengan submissionId sama
+// 1 percobaan + 4 retry. Retry bisa menyisakan dua baris Staging dengan submissionId sama
 // (mis. baris sudah mendarat tapi responsnya hilang), dan itu aman: saat diproses, dedup
 // append_ di Apps Script membuat baris kedua jadi no-op.
-const ATTEMPTS = 3;
+//
+// 5, bukan 3: kegagalan yang benar-benar terukur di stress test itu rebutan lock Apps Script
+// yang sesaat, bukan gangguan panjang. Karena semua ini jalan di background (tamu sudah dibalas),
+// memperpanjang jendela retry sampai ~4 detik itu gratis dari sisi tamu dan menurunkan peluang
+// kiriman hilang diam-diam -- satu-satunya mode gagal yang tidak pernah dilihat siapa pun.
+const ATTEMPTS = 5;
 
 function jakartaNow(): string {
   return new Date().toLocaleString("sv-SE", { timeZone: "Asia/Jakarta" }).replace(" ", "T") + "+07:00";
 }
 
 export async function POST(req: Request) {
-  if (!allow(`submit:${clientIp(req)}`, 20, 60_000)) {
+  // 60/menit per IP: di event fisik satu IP = seluruh ruangan (NAT WiFi venue), dan submit
+  // paling sering menumpuk bersamaan begitu sesi selesai. Lihat tests/event-capacity.test.ts.
+  if (!allow(`submit:${clientIp(req)}`, 60, 60_000)) {
     return NextResponse.json({ ok: false, error: "Too many requests" }, { status: 429 });
   }
 
@@ -32,20 +39,42 @@ export async function POST(req: Request) {
   // Honeypot terisi berarti bot. Balas seolah berhasil, tanpa menyimpan apa pun.
   if (raw.honeypot) return NextResponse.json({ ok: true, ignored: true });
 
-  // Tiket lokal DULU: kalau sah, Cloudflare tidak perlu ditanya lagi karena pertanyaannya sudah
-  // dijawab di /api/verify-turnstile selagi tamu membaca ringkasan (|| memang short-circuit --
-  // itu inti percepatannya). Tamu yang mengklik lebih cepat dari pre-verifikasi datang tanpa
-  // tiket dan jatuh ke jalur lama persis seperti sebelumnya: token mentah, diperiksa sekarang.
-  //
-  // Trade-off yang disengaja: tiket ini TIDAK sekali pakai (tidak ada penyimpanan yang mencatat
-  // tiket sudah ditukar), berbeda dari token Turnstile mentah yang ditolak Cloudflare pada
-  // pemakaian kedua -- dalam 10 menit, dari IP yang sama, satu tiket bisa mengesahkan lebih dari
-  // satu kiriman. Dibendung rate limit per-IP di atas, bukan proteksi sekali pakai penuh.
-  const verified =
-    verifyTicket(raw.ticket ?? "", clientIp(req)) ||
-    (await verifyTurnstile(raw.turnstileToken ?? "", clientIp(req)));
-  if (!verified) {
-    return NextResponse.json({ ok: false, error: "Verification failed" }, { status: 400 });
+  // Kill-switch darurat. Verifikasi bot tidak boleh jadi satu-satunya hal yang bisa menjatuhkan
+  // seluruh acara: kalau di lokasi ternyata challenges.cloudflare.com diblok firewall venue,
+  // SEMUA tamu mentok di layar terakhir setelah mengisi semuanya. Dibalik lewat env var di
+  // dashboard Vercel (TURNSTILE_REQUIRED=false) tanpa perlu deploy ulang. Default tetap wajib --
+  // hanya string "false" yang mematikannya, jadi salah ketik tidak diam-diam membuka gerbang.
+  if (process.env.TURNSTILE_REQUIRED !== "false") {
+    const ip = clientIp(req);
+    // Tiket lokal DULU: kalau sah, Cloudflare tidak perlu ditanya lagi karena pertanyaannya sudah
+    // dijawab di /api/verify-turnstile selagi tamu membaca ringkasan. Tamu yang mengklik lebih
+    // cepat dari pre-verifikasi datang tanpa tiket dan jatuh ke jalur lama: token mentah,
+    // diperiksa sekarang.
+    //
+    // Trade-off yang disengaja: tiket ini TIDAK sekali pakai (tidak ada penyimpanan yang mencatat
+    // tiket sudah ditukar), berbeda dari token Turnstile mentah yang ditolak Cloudflare pada
+    // pemakaian kedua -- dalam 10 menit, dari IP yang sama, satu tiket bisa mengesahkan lebih dari
+    // satu kiriman. Dibendung rate limit per-IP di atas, bukan proteksi sekali pakai penuh.
+    let verified = verifyTicket(raw.ticket ?? "", ip);
+    if (!verified) {
+      const verdict = await verifyTurnstile(raw.turnstileToken ?? "", ip);
+      // GAGAL-TERTUTUP, termasuk untuk "unreachable". Melewatkannya otomatis akan mematikan
+      // proteksi bot selama seluruh gangguan tanpa ada manusia yang memutuskan, dan baris spam
+      // yang lolos mengotori dataset yang diaudit. Satu-satunya jalan keluar adalah kill-switch
+      // di atas, yang dibalik secara sadar. Statusnya tetap dibedakan di log karena operator
+      // butuh tahu ini gangguan jaringan -- bukan Cloudflare menilai tamunya bot -- untuk
+      // memutuskan apakah kill-switch itu perlu dibalik.
+      if (verdict === "unreachable") {
+        console.warn(
+          "[submit] Cloudflare tidak terjangkau, kiriman DITOLAK untuk IP", ip,
+          "-- kalau ini terus terjadi saat event, set TURNSTILE_REQUIRED=false di env Vercel",
+        );
+      }
+      verified = verdict === "pass";
+    }
+    if (!verified) {
+      return NextResponse.json({ ok: false, error: "Verification failed" }, { status: 400 });
+    }
   }
 
   const parsed = submissionSchema.safeParse(raw.payload);

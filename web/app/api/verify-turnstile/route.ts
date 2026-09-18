@@ -13,9 +13,10 @@ export async function POST(req: Request) {
   const ip = clientIp(req);
   // Satu panggilan Cloudflare per request, kelas biaya yang sama dengan /api/geocode dan
   // /api/distance. Normalnya satu tamu cuma butuh sekali (atau beberapa kali kalau ia
-  // menyelesaikan tantangan ulang), jadi 20/menit longgar untuk manusia dan tetap membendung
-  // pemanggilan beruntun.
-  if (!allow(`verify-turnstile:${ip}`, 20, 60_000)) {
+  // menyelesaikan tantangan ulang) -- tapi di event fisik satu IP menampung seluruh ruangan
+  // (NAT WiFi venue), jadi jatahnya disamakan dengan /api/submit. Lihat
+  // tests/event-capacity.test.ts.
+  if (!allow(`verify-turnstile:${ip}`, 60, 60_000)) {
     return NextResponse.json({ ok: false, error: "Too many requests" }, { status: 429 });
   }
 
@@ -38,9 +39,15 @@ export async function POST(req: Request) {
   const token = parsed && typeof parsed.token === "string" ? parsed.token : "";
   if (!token) return NextResponse.json({ ok: false, error: "Bad request" }, { status: 400 });
 
-  if (!(await verifyTurnstile(token, ip))) {
+  const verdict = await verifyTurnstile(token, ip);
+  if (verdict === "fail") {
     return NextResponse.json({ ok: false, error: "Verification failed" }, { status: 400 });
   }
+  // "unreachable": jaringan kita tidak sampai ke Cloudflare. Tidak menerbitkan tiket (tiket =
+  // bukti sudah diverifikasi, dan itu belum terjadi), tapi juga tidak menggagalkan apa pun --
+  // tamu lanjut tanpa tiket dan /api/submit yang memutuskan lewat token mentah. Satu titik
+  // keputusan fail-open, bukan dua.
+  if (verdict === "unreachable") return NextResponse.json({ ok: true });
 
   // IP dikunci ke dalam tiket memakai clientIp yang SAMA dengan yang dipakai /api/submit,
   // jadi tiket ini tidak berguna dari alamat lain.

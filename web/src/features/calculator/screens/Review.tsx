@@ -52,6 +52,10 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
   const [honeypot, setHoneypot] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // Skrip Turnstile tidak pernah termuat (diblok jaringan venue/korporat, atau Cloudflare
+  // bermasalah). Tanpa penanda ini tamu cuma melihat kotak kosong lalu mentok di Submit dengan
+  // pesan "try again" yang tidak akan pernah berhasil.
+  const [verificationBlocked, setVerificationBlocked] = useState(false);
   // Bertambah setiap submit gagal -> dipakai sebagai `key` TurnstileWidget di bawah, supaya
   // widget di-unmount lalu mount ulang alih-alih dipertahankan.
   const [turnstileKey, setTurnstileKey] = useState(0);
@@ -178,7 +182,14 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
     <>
       {error && (
         <div role="alert" className="mb-4 rounded-lg border-l-4 border-coral-700 bg-coral-100 px-3.5 py-3 text-sm text-coral-700">
-          <b>{error}</b><br />We couldn’t save your answers. Nothing was lost. Please try again.
+          <b>{error}</b><br />
+          {/* Widget yang gagal dimuat itu GEJALA, bukan vonis: kalau verifikasi sedang tidak
+              diwajibkan di server, submit tetap berhasil walau widget tidak pernah muncul. Jadi
+              penjelasan ini baru dipakai setelah submit BENAR-BENAR gagal -- kalau ditampilkan
+              lebih awal, tamu disuruh ganti jaringan padahal formnya baik-baik saja. */}
+          {verificationBlocked
+            ? "The security check couldn’t load — it’s usually blocked by the Wi-Fi network you’re on. Try switching to mobile data or another network, then reload this page."
+            : "We couldn’t save your answers. Nothing was lost. Please try again."}
         </div>
       )}
       <h1 className="mb-2.5 text-[26px] font-semibold tracking-tight text-navy" tabIndex={-1}>Check your answers</h1>
@@ -191,7 +202,11 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
         <label htmlFor="form_context">Additional context</label>
         <input id="form_context" name="form_context" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
       </div>
-      <TurnstileWidget key={turnstileKey} onVerify={handleVerify} />
+      <TurnstileWidget
+        key={turnstileKey}
+        onVerify={handleVerify}
+        onUnavailable={() => setVerificationBlocked(true)}
+      />
       <StickyNav onBack={onBack} backDisabled={saving}>
         <ArrowButton type="button" onClick={submit} disabled={saving}>{saving ? "Calculating…" : "Submit"}</ArrowButton>
       </StickyNav>

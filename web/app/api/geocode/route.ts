@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   // ketikan yang banyak bisa menghabiskan jatah sebelum klik peta sempat jalan, dan reverse-
   // geocode jatuh ke fallback koordinat padahal Photon punya hasilnya.
   if (body && isCoord(body.lat) && isCoord(body.lng)) {
-    if (!allow(`geocode-reverse:${clientIp(req)}`, 30)) {
+    if (!allow(`geocode-reverse:${clientIp(req)}`, 150)) {
       return NextResponse.json({ candidate: null, error: "Too many requests" }, { status: 429 });
     }
     try {
@@ -29,7 +29,10 @@ export async function POST(req: Request) {
 
   const useGoogle = body?.provider === "google";
   const rateKey = useGoogle ? `geocode-google:${clientIp(req)}` : `geocode:${clientIp(req)}`;
-  if (!allow(rateKey, useGoogle ? 10 : 30)) {
+  // Angka dipatok untuk beban satu IP bersama (WiFi venue), bukan satu orang -- lihat
+  // tests/event-capacity.test.ts. Jalur google tetap jauh lebih ketat karena numpang kuota
+  // harian Apps Script yang dibagi dengan submit.
+  if (!allow(rateKey, useGoogle ? 40 : 150)) {
     return NextResponse.json({ candidates: [], error: "Too many requests" }, { status: 429 });
   }
 
