@@ -75,6 +75,12 @@ risikonya konflik.
 - [ ] **`app/api/airports/route.ts`** — query pendek balas `defaultAirports()`, bukan array kosong.
 - [ ] **`app/api/verify-turnstile/route.ts`** — tri-state: `"fail"` → 400, `"unreachable"` → 200
       tanpa tiket (keputusan fail-open diserahkan ke `/api/submit` saja, satu titik).
+- [ ] **`export const maxDuration` di tiga route** (`submit` 120, `distance` 60, `geocode` 45).
+      **Jangan dilewat** — ini bukan sekadar tuning. Pekerjaan `after()` ikut dihitung ke jatah
+      umur function, dan jamnya tidak berhenti walau tamu sudah dibalas. Dengan default Vercel
+      (10 detik saat Fluid compute mati), penulisan ke Apps Script yang butuh 6-25 detik akan
+      dipotong di tengah: tamu melihat layar berhasil, barisnya tidak pernah mendarat.
+      Plan Hobby mengizinkan sampai 300 detik **asal Fluid compute aktif** di project-nya.
 - [ ] **Rate limit semua route** dinaikkan untuk satu IP bersama (WiFi venue / NAT):
 
   | Route | Lama | Baru |

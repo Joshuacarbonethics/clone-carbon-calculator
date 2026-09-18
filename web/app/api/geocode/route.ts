@@ -3,6 +3,11 @@ import { geocode } from "@/src/lib/distance";
 import { reversePlace, searchPlaces } from "@/src/lib/places";
 import { allow, clientIp } from "@/src/lib/ratelimit";
 
+/** Jalur "Search more" menembak Apps Script, yang timeout gateway-nya 30 detik. Default Vercel
+ * 10 detik akan memotongnya, dan justru alamat informal yang cuma bisa ditemukan Google itulah
+ * yang paling butuh jalur ini. */
+export const maxDuration = 45;
+
 interface Body { query?: unknown; lat?: unknown; lng?: unknown; provider?: unknown }
 
 const isCoord = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);

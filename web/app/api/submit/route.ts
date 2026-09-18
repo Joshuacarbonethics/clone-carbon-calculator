@@ -9,6 +9,19 @@ import { submissionSchema } from "@/src/lib/schema";
 import { verifyTicket } from "@/src/lib/submitTicket";
 import { verifyTurnstile } from "@/src/lib/turnstile";
 
+/**
+ * Batas umur function di Vercel, dan ini LOAD-BEARING: pekerjaan after() di bawah ikut dihitung
+ * ke jatah yang sama, jamnya TIDAK berhenti walau tamu sudah dibalas. Dengan default (10 detik
+ * saat Fluid compute mati), penulisan ke Apps Script -- terukur 6-25 detik sekali panggil --
+ * akan dipotong di tengah jalan: tamu melihat layar berhasil, barisnya tidak pernah mendarat,
+ * dan tidak ada yang tahu. Angka 120 menutup worst case ~5 percobaan lambat + jeda retry.
+ *
+ * Syaratnya Fluid compute AKTIF di project Vercel (plan Hobby mengizinkan sampai 300 detik
+ * dengan fluid; tanpa fluid plafonnya tetap 10 detik dan setelan ini tidak menolong).
+ * Di bawah fluid, tagihan dihitung dari CPU aktif -- menunggu I/O Apps Script tidak mahal.
+ */
+export const maxDuration = 120;
+
 const APP_VERSION = process.env.npm_package_version ?? "1.0.0";
 // 1 percobaan + 4 retry. Retry bisa menyisakan dua baris Staging dengan submissionId sama
 // (mis. baris sudah mendarat tapi responsnya hilang), dan itu aman: saat diproses, dedup

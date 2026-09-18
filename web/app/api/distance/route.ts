@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { getDistanceKm } from "@/src/lib/distance";
 import { allow, clientIp } from "@/src/lib/ratelimit";
 
+/** Worst case merantai tiga penyedia: ORS 5 detik + OSRM 5 detik + Apps Script (timeout gateway
+ * 30 detik) = ~40 detik. Default Vercel 10 detik akan memotongnya sebelum lapis terakhir sempat
+ * dicoba, sehingga tamu jatuh ke estimasi garis lurus padahal Apps Script sebenarnya sanggup. */
+export const maxDuration = 60;
+
 interface Body { from?: { lat?: number; lng?: number }; to?: { lat?: number; lng?: number } }
 
 const valid = (p?: { lat?: number; lng?: number }): p is { lat: number; lng: number } =>
