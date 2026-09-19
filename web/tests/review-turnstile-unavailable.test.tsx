@@ -1,18 +1,30 @@
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Review } from "@/src/features/calculator/screens/Review";
 import { initialState } from "@/src/features/calculator/state";
 
-// Widget melaporkan dirinya tidak tersedia (skrip Cloudflare diblok/tidak termuat).
+const widgetState = vi.hoisted(() => ({
+  onVerify: undefined as undefined | ((token: string) => void),
+  unavailableOnMount: true,
+}));
+
+// Widget bisa dibuat melaporkan unavailable saat mount dan mengekspos solve untuk alur retry.
 vi.mock("@/src/features/calculator/components/TurnstileWidget", () => ({
-  TurnstileWidget: ({ onUnavailable }: { onUnavailable?: () => void }) => {
-    useEffect(() => onUnavailable?.(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  TurnstileWidget: ({ onVerify, onUnavailable }: { onVerify: (token: string) => void; onUnavailable?: () => void }) => {
+    useEffect(() => {
+      widgetState.onVerify = onVerify;
+      if (widgetState.unavailableOnMount) onUnavailable?.();
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
     return null;
   },
 }));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  widgetState.onVerify = undefined;
+  widgetState.unavailableOnMount = true;
+});
 
 function renderReview(onDone = () => {}) {
   render(<Review draft={initialState("").draft} onEdit={() => {}} onBack={() => {}} onDone={onDone} />);
@@ -47,5 +59,25 @@ describe("Review ketika verifikasi keamanan tidak bisa dimuat", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/security check/i);
     expect(alert.textContent).toMatch(/network/i);
+  });
+
+  it("retry tiket berhenti dan tombol aktif lagi jika widget pengganti juga tidak bisa dimuat", async () => {
+    widgetState.unavailableOnMount = false;
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, ticket: "ticket-baru" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, error: "Verification failed" }), { status: 400 }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderReview();
+
+    await act(async () => widgetState.onVerify?.("token-awal"));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    widgetState.unavailableOnMount = true;
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/security check/i);
+    const submit = screen.getByRole("button", { name: "Submit" }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(false);
+    expect(screen.queryByRole("button", { name: "Calculating…" })).toBeNull();
   });
 });

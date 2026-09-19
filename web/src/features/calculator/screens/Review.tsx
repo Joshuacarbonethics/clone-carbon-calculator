@@ -122,6 +122,17 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
       .catch((err) => console.warn("Pre-verifikasi Turnstile gagal, submit memakai jalur lama", err));
   }
 
+  function handleUnavailable() {
+    setVerificationBlocked(true);
+    // Saat retry tiket sedang menunggu solve baru, widget yang tidak pernah termuat berarti
+    // solve itu tidak akan datang. Lepaskan state loading dan tampilkan panduan jaringan;
+    // tanpa ini tamu terkunci selamanya pada tombol "Calculating…" yang disabled.
+    if (!retryPending.current) return;
+    retryPending.current = false;
+    setSaving(false);
+    setError("Verification failed");
+  }
+
   async function submit() {
     setSaving(true);
     setError("");
@@ -192,7 +203,7 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
       <TurnstileWidget
         key={turnstileKey}
         onVerify={handleVerify}
-        onUnavailable={() => setVerificationBlocked(true)}
+        onUnavailable={handleUnavailable}
       />
       <StickyNav onBack={onBack} backDisabled={saving}>
         <ArrowButton type="button" onClick={submit} disabled={saving}>{saving ? "Calculating…" : "Submit"}</ArrowButton>
