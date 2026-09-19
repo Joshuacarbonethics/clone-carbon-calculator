@@ -47,7 +47,7 @@ export function Hotel({ rateCard, value, onChange, onNext, previewTotal = () => 
       return nextErrors;
     });
   };
-  const input = "h-[46px] w-full rounded-xl border border-line px-3.5 text-base aria-[invalid=true]:border-coral-500";
+  const input = "h-9 w-full rounded-md border border-line px-3 text-[11px] aria-[invalid=true]:border-coral-500";
 
   // Batasnya diambil dari schema.ts, bukan disalin: batas klien yang lebih longgar
   // (mis. menerima 2,5 kamar atau 9999 malam) baru ketahuan di langkah Submit sebagai
@@ -87,17 +87,31 @@ export function Hotel({ rateCard, value, onChange, onNext, previewTotal = () => 
 
   return (
     <>
-      <h1 className="mb-2.5 text-[26px] font-semibold tracking-tight text-navy" tabIndex={-1}>Hotel stays</h1>
-      <p className="mb-4 text-[15px] text-label">Add each hotel where you stayed for this event.</p>
+      <div className="mb-4 flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[20px] font-medium tracking-tight text-label" tabIndex={-1}>Hotel Stays</h1>
+          <p className="mt-1 text-[10px] text-muted">Add each hotel where you stayed for this event.</p>
+        </div>
+        <button
+          type="button"
+          disabled={!canAddItem(items.length, LIMITS.itemsPerScope.max)}
+          onClick={() => setItems((current) => appendItemWithinLimit(current, empty, LIMITS.itemsPerScope.max))}
+          className="shrink-0 pb-0.5 text-[10px] font-medium text-navy disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <span aria-hidden>+</span> Add another stay
+        </button>
+      </div>
       {items.map((h, i) => (
-        <div key={h.id} className="mb-3.5 rounded-2xl border border-frost-300 bg-white p-4">
-          <div className="mb-2.5 flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-frost-700">Stay {i + 1}</h2>
-            {items.length > 1 && (
-              <button type="button" className="text-sm font-semibold text-navy underline" onClick={() => setItems((x) => x.filter((y) => y.id !== h.id))}>
-                Remove
-              </button>
-            )}
+        <div key={h.id} className="mb-3 rounded-[10px] border border-line bg-white p-3">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-[10px] font-medium uppercase tracking-[0.04em] text-frost-700">Stay {i + 1}</h2>
+            <button
+              type="button"
+              className="text-[10px] font-medium text-navy underline underline-offset-2"
+              onClick={() => setItems((current) => current.length === 1 ? [empty()] : current.filter((item) => item.id !== h.id))}
+            >
+              Remove
+            </button>
           </div>
           <Field label="City" error={errors[`${h.id}.city`]}>
             {(a) => <input {...a} className={input} value={h.city} onChange={(e) => update(h.id, { city: e.target.value })} />}
@@ -119,11 +133,6 @@ export function Hotel({ rateCard, value, onChange, onNext, previewTotal = () => 
           </div>
         </div>
       ))}
-      <button type="button" disabled={!canAddItem(items.length, LIMITS.itemsPerScope.max)}
-        onClick={() => setItems((current) => appendItemWithinLimit(current, empty, LIMITS.itemsPerScope.max))}
-        className="mb-1 min-h-12 w-full rounded-2xl border-[1.5px] border-dashed border-frost-400 bg-frost-25 font-semibold text-navy disabled:cursor-not-allowed disabled:opacity-50">
-        + Add another stay
-      </button>
       {errors.scope && items.length > LIMITS.itemsPerScope.max && (
         <p className="mb-2 text-[13px] font-semibold text-coral-700">{errors.scope}</p>
       )}

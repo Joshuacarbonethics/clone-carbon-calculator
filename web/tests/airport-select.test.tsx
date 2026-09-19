@@ -117,14 +117,24 @@ describe("AirportSelect lookup failure messaging (Fix 3)", () => {
     resolveSearch(new Response(JSON.stringify({ results: [] }), { status: 200 }));
   });
 
-  it("moves focus to the search field after Change", async () => {
+  it("shows the airport city and IATA, then focuses search when the selected field is clicked", async () => {
+    const cgk = {
+      iata: "CGK",
+      name: "Soekarno-Hatta International Airport",
+      city: "Jakarta",
+      country: "Indonesia",
+      lat: -6.125567,
+      lng: 106.655897,
+      type: "large_airport",
+    };
     function ControlledAirportSelect() {
       const [value, setValue] = useState("CGK");
-      return <AirportSelect label="To" value={value} pinCgk onChange={(nextValue) => setValue(nextValue)} />;
+      return <AirportSelect label="To" value={value} selectedAirport={cgk} pinCgk onChange={(nextValue) => setValue(nextValue)} />;
     }
     render(<ControlledAirportSelect />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    expect(screen.getByText("Jakarta (CGK)")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Change To airport" }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "To" })));
   });
 

@@ -89,6 +89,17 @@ describe("Ground", () => {
 });
 
 describe("Hotel", () => {
+  it("uses the compact Ground-style header with the add action before the first card", () => {
+    render(<Hotel rateCard={rc} value={[]} onChange={noop} onNext={noop} onBack={noop} />);
+
+    const heading = screen.getByRole("heading", { name: "Hotel Stays" });
+    const add = screen.getByRole("button", { name: /Add another stay/ });
+    const cardTitle = screen.getByRole("heading", { name: "Stay 1" });
+    expect(heading.className).toContain("text-[20px]");
+    expect(add.compareDocumentPosition(cardTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(add.className).not.toContain("border-dashed");
+  });
+
   it("tidak ada field nama hotel", () => {
     render(<Hotel rateCard={rc} value={[]} onChange={noop} onNext={noop} onBack={noop} />);
     expect(screen.queryByLabelText(/hotel name/i)).toBeNull();
@@ -104,6 +115,31 @@ describe("Hotel", () => {
 });
 
 describe("Flight", () => {
+  it("uses compact Air Travel UI and shows cached airport names with route distance", () => {
+    const upg = { iata: "UPG", name: "Sultan Hasanuddin International Airport", city: "Makassar", country: "Indonesia", lat: -5.0616, lng: 119.554, type: "large_airport" };
+    const cgk = { iata: "CGK", name: "Soekarno-Hatta International Airport", city: "Jakarta", country: "Indonesia", lat: -6.125567, lng: 106.655897, type: "large_airport" };
+    const expectedDistance = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+      .format(haversineKm(upg, cgk));
+
+    render(<Flight
+      value={[{ from: "UPG", to: "CGK", cabinClass: "Economy" }]}
+      airportCache={{ UPG: upg, CGK: cgk }}
+      onChange={noop}
+      onNext={noop}
+      onBack={noop}
+    />);
+
+    const heading = screen.getByRole("heading", { name: "Air Travel" });
+    const add = screen.getByRole("button", { name: /Add another flight/ });
+    const cardTitle = screen.getByRole("heading", { name: "Flight 1" });
+    expect(heading.className).toContain("text-[20px]");
+    expect(add.compareDocumentPosition(cardTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(add.className).not.toContain("border-dashed");
+    expect(screen.getByText("Makassar (UPG)")).toBeDefined();
+    expect(screen.getByText("Jakarta (CGK)")).toBeDefined();
+    expect(screen.getByText(`${expectedDistance} km each way`)).toBeDefined();
+  });
+
   it("menggunakan footer footprint tanpa tombol Back", () => {
     const onAirportSelected = vi.fn();
     render(<Flight value={[]} onChange={noop} onNext={noop} onBack={noop} onAirportSelected={onAirportSelected} />);

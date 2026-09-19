@@ -139,6 +139,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
         onBack={back}
         previewTotal={previewTotal}
         onAirportSelected={cacheAirport}
+        airportCache={draft.airportCache}
       />
     ),
     hotel: (
