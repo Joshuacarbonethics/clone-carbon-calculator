@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { haversineKm } from "@/src/lib/calc";
 import type { RateCard } from "@/src/lib/ratecard";
 import { LIMITS, type Submission } from "@/src/lib/schema";
 import { CarbonFooter } from "../components/CarbonFooter";
@@ -15,27 +16,25 @@ interface Local {
   id: string;
   mode: string; choice: string;
   from: Place | null; to: Place | null;
-  km: number | null; manualKm: string; distanceFailed: boolean;
+  km: number | null; estimated: boolean;
 }
 
 let idSeq = 0;
 const makeId = () => `trip-${++idSeq}`;
 
-const empty = (): Local => ({ id: makeId(), mode: "", choice: "", from: null, to: null, km: null, manualKm: "", distanceFailed: false });
+const empty = (): Local => ({ id: makeId(), mode: "", choice: "", from: null, to: null, km: null, estimated: false });
 const DISTANCE_PENDING_ERROR = "Still working out the distance — try again in a moment";
 
 // Dipakai untuk memulihkan trip yang sudah tersimpan (mis. kembali dari Review) supaya
 // isiannya tidak hilang -- lihat catatan di bawah komponen.
 function toLocal(t: Trip): Local {
-  const manual = t.distanceSource === "manual";
   return {
     id: makeId(),
     mode: t.mode, choice: t.choice,
     from: { typed: t.originTyped, label: t.originLabel, lat: t.originLatLng.lat, lng: t.originLatLng.lng },
     to: { typed: t.destinationTyped, label: t.destinationLabel, lat: t.destinationLatLng.lat, lng: t.destinationLatLng.lng },
-    km: manual ? null : t.oneWayKm,
-    manualKm: manual ? String(t.oneWayKm) : "",
-    distanceFailed: manual,
+    km: t.oneWayKm,
+    estimated: t.distanceSource !== "maps",
   };
 }
 
@@ -49,13 +48,12 @@ function samePlace(a: Place | null, b: Place | null): boolean {
 }
 
 function toTrip(l: Local): Trip | null {
-  const km = l.distanceFailed ? Number(l.manualKm) : l.km;
-  if (!l.mode || !l.choice || !l.from || !l.to || !km || km <= 0 || km > LIMITS.oneWayKm.max) return null;
+  if (!l.mode || !l.choice || !l.from || !l.to || !l.km || l.km <= 0 || l.km > LIMITS.oneWayKm.max) return null;
   return {
     mode: l.mode, choice: l.choice,
     originTyped: l.from.typed, originLabel: l.from.label, originLatLng: { lat: l.from.lat, lng: l.from.lng },
     destinationTyped: l.to.typed, destinationLabel: l.to.label, destinationLatLng: { lat: l.to.lat, lng: l.to.lng },
-    oneWayKm: km, distanceSource: l.distanceFailed ? "manual" : "maps",
+    oneWayKm: l.km, distanceSource: l.estimated ? "haversine" : "maps",
   };
 }
 
@@ -86,19 +84,20 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
     setErrors((current) => {
       const nextErrors = { ...current };
       Object.keys(patch).forEach((field) => {
-        delete nextErrors[`${id}.${field === "manualKm" ? "km" : field}`];
+        delete nextErrors[`${id}.${field}`];
       });
       if ("from" in patch || "to" in patch) delete nextErrors[`${id}.km`];
       return nextErrors;
     });
   };
 
-  // Hitung jarak begitu From dan To terpilih. Kalau gagal, tawarkan isian km manual.
+  // Hitung jarak begitu From dan To terpilih. Kalau routing gagal, gunakan estimasi
+  // garis lurus otomatis karena tamu biasa tidak mengetahui jarak kilometernya.
   // Dikunci per id (bukan index array) supaya penghapusan trip lain tidak membuat hasil
   // jarak nyasar ke trip yang salah setelah index bergeser.
   useEffect(() => {
     trips.forEach((t) => {
-      if (!t.from || !t.to || t.km !== null || t.distanceFailed) return;
+      if (!t.from || !t.to || t.km !== null) return;
       const from = t.from;
       const to = t.to;
       const inFlight = pending.current.get(t.id);
@@ -106,6 +105,7 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
       if (inFlight && samePlace(inFlight.from, from) && samePlace(inFlight.to, to)) return;
       const requested = { from, to };
       pending.current.set(t.id, requested);
+      const fallbackKm = Math.round(haversineKm(from, to) * 10) / 10;
       fetch("/api/distance", { method: "POST", body: JSON.stringify({ from, to }) })
         .then(async (res) => {
           const data = (await res.json().catch(() => ({}))) as { km?: number };
@@ -116,14 +116,26 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
           // mengganti from/to) sudah menembakkan request baru yang benar untuk pasangan saat ini.
           setTrips((ts) => ts.map((x) => {
             if (x.id !== t.id || !samePlace(x.from, requested.from) || !samePlace(x.to, requested.to)) return x;
-            return ok ? { ...x, km: data.km! } : { ...x, distanceFailed: true };
+            return ok
+              ? { ...x, km: data.km!, estimated: false }
+              : { ...x, km: fallbackKm, estimated: true };
           }));
+          setErrors((current) => {
+            if (!(`${t.id}.km` in current)) return current;
+            const { [`${t.id}.km`]: _stale, ...rest } = current;
+            return rest;
+          });
         })
         .catch(() => {
           setTrips((ts) => ts.map((x) =>
             x.id === t.id && samePlace(x.from, requested.from) && samePlace(x.to, requested.to)
-              ? { ...x, distanceFailed: true }
+              ? { ...x, km: fallbackKm, estimated: true }
               : x));
+          setErrors((current) => {
+            if (!(`${t.id}.km` in current)) return current;
+            const { [`${t.id}.km`]: _stale, ...rest } = current;
+            return rest;
+          });
         })
         .finally(() => {
           // Hanya bersihkan entry kalau masih menunjuk ke request INI -- kalau sudah ditimpa
@@ -155,11 +167,7 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
       // Batas atas diambil dari schema.ts (bukan disalin) supaya sama persis dengan yang
       // ditegakkan server: tanpa ini, 99999 km lolos di layar dan baru ditolak di Submit
       // sebagai "Invalid input" generik, setelah tamu mengisi seluruh form.
-      if (t.distanceFailed) {
-        const km = Number(t.manualKm);
-        if (!(km > 0)) e[`${t.id}.km`] = "Enter an estimated distance";
-        else if (km > LIMITS.oneWayKm.max) e[`${t.id}.km`] = `At most ${LIMITS.oneWayKm.max} km`;
-      } else if (t.km !== null && t.km > LIMITS.oneWayKm.max) {
+      if (t.km !== null && t.km > LIMITS.oneWayKm.max) {
         // Jarak dari Maps pun bisa melebihi batas server (rute lintas benua). Ditangkap di
         // sini supaya tamu melihat penyebabnya di trip yang bersangkutan.
         e[`${t.id}.km`] = `That is over ${LIMITS.oneWayKm.max} km — too far for a ground trip`;
@@ -220,24 +228,11 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
                 options={mode.choices.map((c) => ({ value: c.id, label: c.label }))}
                 onChange={(v) => update(t.id, { choice: v })} />
             )}
-            <PlaceField label="From" value={t.from} error={errors[`${t.id}.from`]} onChange={(p) => update(t.id, { from: p, km: null, distanceFailed: false })} />
-            <PlaceField label="To" value={t.to} error={errors[`${t.id}.to`]} onChange={(p) => update(t.id, { to: p, km: null, distanceFailed: false })} />
-            {t.km !== null && <p className="-mt-1 mb-3 text-[10px] text-frost-700">≈ {t.km} km each way</p>}
-            {!t.distanceFailed && errors[`${t.id}.km`] && (t.km === null || t.km > LIMITS.oneWayKm.max) && (
+            <PlaceField label="From" value={t.from} error={errors[`${t.id}.from`]} onChange={(p) => update(t.id, { from: p, km: null, estimated: false })} />
+            <PlaceField label="To" value={t.to} error={errors[`${t.id}.to`]} onChange={(p) => update(t.id, { to: p, km: null, estimated: false })} />
+            {t.km !== null && <p className="-mt-1 mb-3 text-[10px] text-frost-700">≈ {t.km} km each way{t.estimated ? " (estimated)" : ""}</p>}
+            {errors[`${t.id}.km`] && (t.km === null || t.km > LIMITS.oneWayKm.max) && (
               <p className="-mt-2 mb-3.5 text-[13px] font-semibold text-coral-700">{errors[`${t.id}.km`]}</p>
-            )}
-            {t.distanceFailed && (
-              <div className="mb-4">
-                <label htmlFor={`km-${t.id}`} className="mb-1.5 block text-xs font-medium text-label">Estimated distance (km, one way)</label>
-                <p className="mb-2 text-[13px] text-muted">We couldn’t calculate it automatically. Our team will review this trip.</p>
-                <input id={`km-${t.id}`} type="number" inputMode="decimal" min="0.1" max={LIMITS.oneWayKm.max} value={t.manualKm}
-                  onChange={(e) => update(t.id, { manualKm: e.target.value })}
-                  aria-invalid={errors[`${t.id}.km`] && errors[`${t.id}.km`] !== DISTANCE_PENDING_ERROR ? true : undefined}
-                  className="h-10 w-32 rounded-lg border border-line px-3 aria-[invalid=true]:border-coral-500" />
-                {errors[`${t.id}.km`] && errors[`${t.id}.km`] !== DISTANCE_PENDING_ERROR && (
-                  <p className="mt-1.5 text-[13px] font-semibold text-coral-700">{errors[`${t.id}.km`]}</p>
-                )}
-              </div>
             )}
           </div>
         );

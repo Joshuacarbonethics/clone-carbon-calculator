@@ -42,11 +42,17 @@ export function computeSubmission(input: Submission, rc: RateCard, airports: Air
     // Unit = km -> pengali jarak adalah jumlah leg (satu kendaraan per tamu).
     const quantity = travelQuantity(g.oneWayKm);
     const manual = g.distanceSource === "manual";
+    const haversineFallback = g.distanceSource === "haversine";
+    const reviewReason = manual
+      ? "distance entered manually"
+      : haversineFallback
+        ? "distance estimated via straight-line (haversine) fallback -- route lookup failed"
+        : "";
     items.push({
       scope: "ground", itemNo: i + 1, segmentNo: "", row: choice.row,
       oneWayKm: g.oneWayKm, haulBand: "", quantity,
       tco2e: emissionTco2e(quantity, choice.row.ef),
-      needsReview: manual, reviewReason: manual ? "distance entered manually" : "",
+      needsReview: manual || haversineFallback, reviewReason,
     });
   });
 

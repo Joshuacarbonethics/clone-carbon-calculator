@@ -81,3 +81,13 @@ describe("submissionSchema — guestCategory tidak pernah otomatis jadi organiza
     expect(parsed.guestCategory).toBe("Undangan / VIP");
   });
 });
+
+describe("submissionSchema - automatic distance fallback", () => {
+  it("accepts haversine as an explicit distance source", () => {
+    const parsed = submissionSchema.parse({
+      ...base,
+      ground: [{ ...groundTrip, distanceSource: "haversine" }],
+    });
+    expect(parsed.ground[0].distanceSource).toBe("haversine");
+  });
+});

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Ground } from "@/src/features/calculator/screens/Ground";
+import { haversineKm } from "@/src/lib/calc";
 import { buildRateCard } from "@/src/lib/ratecard";
 import { RATE_CARD_ROWS } from "./fixtures/ratecard";
 
@@ -147,6 +148,16 @@ describe("Ground menekan Continue selagi jarak belum selesai dihitung", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("removes the stale pending message as soon as distance resolves", async () => {
+    const { calls, submit } = await fillTripWithPendingDistance();
+    submit();
+    expect(screen.getByText(/Still working out the distance/)).toBeDefined();
+
+    calls[0].resolve(new Response(JSON.stringify({ km: 17.1 }), { status: 200 }));
+    await screen.findByText(/17\.1 km each way/, {}, WAIT);
+    expect(screen.queryByText(/Still working out the distance/)).toBeNull();
+  });
+
   it("begitu jarak selesai, Continue jalan normal dan trip ikut terkirim", async () => {
     const { calls, onNext, onChange, submit } = await fillTripWithPendingDistance();
 
@@ -161,19 +172,20 @@ describe("Ground menekan Continue selagi jarak belum selesai dihitung", () => {
     ]);
   });
 
-  it("trip yang jarak otomatisnya gagal tetap bisa lanjut lewat isian km manual", async () => {
+  it("uses a haversine estimate automatically when route lookup fails", async () => {
     const { calls, onNext, onChange, submit } = await fillTripWithPendingDistance();
 
     calls[0].resolve(new Response("{}", { status: 502 }));
-    const km = await screen.findByLabelText("Estimated distance (km, one way)");
-    fireEvent.change(km, { target: { value: "17" } });
+    const expectedKm = Math.round(haversineKm({ lat: 1, lng: 1 }, { lat: 2, lng: 2 }) * 10) / 10;
+    await screen.findByText(new RegExp(`${expectedKm} km each way.*estimated`), {}, WAIT);
+    expect(screen.queryByLabelText("Estimated distance (km, one way)")).toBeNull();
 
     submit();
 
     expect(screen.queryByText("Still working out the distance — try again in a moment")).toBeNull();
     expect(onNext).toHaveBeenCalled();
     expect(onChange).toHaveBeenCalledWith([
-      expect.objectContaining({ oneWayKm: 17, distanceSource: "manual" }),
+      expect.objectContaining({ oneWayKm: expectedKm, distanceSource: "haversine" }),
     ]);
   });
 });
