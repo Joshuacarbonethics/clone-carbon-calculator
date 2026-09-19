@@ -12,8 +12,12 @@ declare global {
 }
 
 const SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+const UNAVAILABLE_AFTER_MS = 8_000;
 
-export function TurnstileWidget({ onVerify }: { onVerify: (token: string) => void }) {
+export function TurnstileWidget({ onVerify, onUnavailable }: {
+  onVerify: (token: string) => void;
+  onUnavailable?: () => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   // Ref "callback terbaru": widget Turnstile hanya di-render sekali (effect di bawah, deps []),
   // tapi callback-nya bisa terpanggil jauh setelah itu — jadi ia membaca cb.current, bukan
@@ -22,10 +26,15 @@ export function TurnstileWidget({ onVerify }: { onVerify: (token: string) => voi
   // dideklarasikan LEBIH DULU sehingga sudah berjalan sebelum effect render widget di bawah.
   const cb = useRef(onVerify);
   useEffect(() => { cb.current = onVerify; });
+  const unavailableCb = useRef(onUnavailable);
+  useEffect(() => { unavailableCb.current = onUnavailable; });
 
   useEffect(() => {
     const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
     let widgetId: string | undefined;
+    const timer = setTimeout(() => {
+      if (!widgetId) unavailableCb.current?.();
+    }, UNAVAILABLE_AFTER_MS);
     const render = () => {
       if (!ref.current || !window.turnstile || widgetId) return;
       try {
@@ -34,21 +43,26 @@ export function TurnstileWidget({ onVerify }: { onVerify: (token: string) => voi
           callback: (t) => cb.current(t),
           "expired-callback": () => cb.current(""), // token kedaluwarsa -> kosongkan
         });
+        clearTimeout(timer);
       } catch (err) {
         console.warn("Turnstile failed to render", err);
       }
     };
-    if (window.turnstile) render();
-    else {
-      let s = document.querySelector<HTMLScriptElement>(`script[src="${SRC}"]`);
-      if (!s) {
-        s = document.createElement("script");
-        s.src = SRC; s.async = true; s.defer = true;
-        document.body.appendChild(s);
-      }
-      s.addEventListener("load", render);
-      return () => s?.removeEventListener("load", render);
+    if (window.turnstile) {
+      render();
+      return () => clearTimeout(timer);
     }
+    let s = document.querySelector<HTMLScriptElement>(`script[src="${SRC}"]`);
+    if (!s) {
+      s = document.createElement("script");
+      s.src = SRC; s.async = true; s.defer = true;
+      document.body.appendChild(s);
+    }
+    s.addEventListener("load", render);
+    return () => {
+      clearTimeout(timer);
+      s?.removeEventListener("load", render);
+    };
   }, []);
 
   return <div ref={ref} className="mt-2" />;

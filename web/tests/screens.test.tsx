@@ -3,11 +3,24 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { Flight } from "@/src/features/calculator/screens/Flight";
 import { Ground } from "@/src/features/calculator/screens/Ground";
 import { Hotel } from "@/src/features/calculator/screens/Hotel";
+import { Result } from "@/src/features/calculator/screens/Result";
 import { buildRateCard } from "@/src/lib/ratecard";
 import { RATE_CARD_ROWS } from "./fixtures/ratecard";
 
 const rc = buildRateCard(RATE_CARD_ROWS);
 const noop = () => {};
+
+describe("Result facts carousel", () => {
+  it("lets the guest browse all five footprint comparisons", () => {
+    render(<Result result={{ groundKg: 10, flightKg: 0, hotelKg: 0, totalKg: 10 }} showFlight={false} onRestart={noop} />);
+    expect(screen.getByText(/mangrove trees/i)).toBeDefined();
+    for (let index = 0; index < 4; index += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Next fact" }));
+    }
+    expect(screen.getByText(/air conditioner/i)).toBeDefined();
+    expect(screen.getAllByRole("button", { name: /Go to fact/ })).toHaveLength(5);
+  });
+});
 
 function renderGround() {
   let value: unknown[] = [];
@@ -161,55 +174,32 @@ describe("Hotel batas kamar/malam sama dengan schema", () => {
   });
 });
 
-describe("Ground batas jarak manual sama dengan schema", () => {
-  // Trip tersimpan dengan distanceSource "manual" -> layar langsung memunculkan isian km
-  // manual tanpa perlu memancing kegagalan /api/distance lebih dulu.
-  const savedManualTrip = {
+describe("Ground memulihkan trip lama (distanceSource legacy), tanpa isian km manual", () => {
+  const savedLegacyManualTrip = {
     mode: "car", choice: "petrol",
     originTyped: "a", originLabel: "A", originLatLng: { lat: -6.2, lng: 106.8 },
     destinationTyped: "b", destinationLabel: "B", destinationLatLng: { lat: -6.3, lng: 106.8 },
     oneWayKm: 12, distanceSource: "manual" as const,
   };
+  const savedHaversineTrip = { ...savedLegacyManualTrip, oneWayKm: 15, distanceSource: "haversine" as const };
 
-  function renderManual() {
+  it.each([
+    ["manual (draft lama)", savedLegacyManualTrip],
+    ["haversine (fallback otomatis)", savedHaversineTrip],
+  ])("trip tersimpan dengan distanceSource %s tampil langsung sebagai estimasi, tidak ada kotak isian", (_label, trip) => {
+    render(<Ground rateCard={rc} value={[trip]} onChange={noop} onNext={noop} onBack={noop} />);
+    expect(screen.getByText(`≈ ${trip.oneWayKm} km each way (estimated)`)).toBeDefined();
+    expect(screen.queryByLabelText("Estimated distance (km, one way)")).toBeNull();
+  });
+
+  it("trip tersimpan lolos Continue apa adanya, tetap dikirim sebagai haversine (bukan manual lagi)", () => {
     const onNext = vi.fn();
     const onChange = vi.fn();
-    render(<Ground rateCard={rc} value={[savedManualTrip]} onChange={onChange} onNext={onNext} onBack={noop} />);
-    const km = screen.getByLabelText("Estimated distance (km, one way)");
-    return { onNext, onChange, km, submit: () => fireEvent.click(screen.getByRole("button", { name: "Continue" })) };
-  }
-
-  it("jarak di atas batas schema (5000 km) ditolak di layar", () => {
-    const { km, submit, onNext } = renderManual();
-    fireEvent.change(km, { target: { value: "99999" } });
-    submit();
-    expect(screen.getByText("At most 5000 km")).toBeDefined();
-    expect(onNext).not.toHaveBeenCalled();
-  });
-
-  it("jarak kosong tetap memakai pesan lama", () => {
-    const { km, submit, onNext } = renderManual();
-    fireEvent.change(km, { target: { value: "" } });
-    submit();
-    expect(screen.getByText("Enter an estimated distance")).toBeDefined();
-    expect(onNext).not.toHaveBeenCalled();
-  });
-
-  it("menghapus error jarak manual segera setelah nilainya dibetulkan", () => {
-    const { km, submit } = renderManual();
-    fireEvent.change(km, { target: { value: "" } });
-    submit();
-    expect(screen.getByText("Enter an estimated distance")).toBeDefined();
-
-    fireEvent.change(km, { target: { value: "12" } });
-    expect(screen.queryByText("Enter an estimated distance")).toBeNull();
-  });
-
-  it("jarak di dalam batas lolos", () => {
-    const { km, submit, onNext, onChange } = renderManual();
-    fireEvent.change(km, { target: { value: "5000" } });
-    submit();
+    render(<Ground rateCard={rc} value={[savedLegacyManualTrip]} onChange={onChange} onNext={onNext} onBack={noop} />);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onNext).toHaveBeenCalled();
-    expect(onChange).toHaveBeenCalledWith([expect.objectContaining({ oneWayKm: 5000, distanceSource: "manual" })]);
+    expect(onChange).toHaveBeenCalledWith([
+      expect.objectContaining({ oneWayKm: 12, distanceSource: "haversine" }),
+    ]);
   });
 });

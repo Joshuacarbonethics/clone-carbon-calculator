@@ -52,6 +52,7 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
   const [honeypot, setHoneypot] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [verificationBlocked, setVerificationBlocked] = useState(false);
   // Bertambah setiap submit gagal -> dipakai sebagai `key` TurnstileWidget di bawah, supaya
   // widget di-unmount lalu mount ulang alih-alih dipertahankan.
   const [turnstileKey, setTurnstileKey] = useState(0);
@@ -138,16 +139,14 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
         ),
       });
       const json = (await res.json()) as { ok: boolean; result?: Result; error?: string };
-      // Layar hasil HANYA muncul kalau server benar-benar mengonfirmasi tersimpan.
+      // /api/submit membalas sesudah input lolos dan hasil selesai dihitung. Penulisan ke
+      // Apps Script diteruskan di background oleh server.
       if (res.ok && json.ok && json.result) {
         onDone(json.result);
         return;
       }
       // Retry senyap HANYA untuk kegagalan verifikasi Turnstile yang memakai tiket (400,
-      // pesan persis dari /api/submit) -- bukan untuk kegagalan lain seperti gateway/Apps
-      // Script yang sedang down (502 "Not saved yet"). Solve Turnstile baru tidak akan
-      // memperbaiki gateway yang mati, jadi kegagalan semacam itu tetap harus langsung
-      // tampil seperti sebelum ada fitur ini, bukan menunda error demi retry yang sia-sia.
+      // pesan persis dari /api/submit) -- bukan untuk rate limit atau input tidak valid.
       if (usedTicket && res.status === 400 && json.error === "Verification failed" && !retryPending.current) {
         retryPending.current = true;
         resetTurnstile();
@@ -174,11 +173,14 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
     <>
       {error && (
         <div role="alert" className="mb-4 rounded-lg border-l-4 border-coral-700 bg-coral-100 px-3.5 py-3 text-sm text-coral-700">
-          <b>{error}</b><br />We couldn’t save your answers. Nothing was lost. Please try again.
+          <b>{error}</b><br />
+          {verificationBlocked
+            ? "The security check couldn’t load — it’s usually blocked by the Wi-Fi network you’re on. Try switching to mobile data or another network, then reload this page."
+            : "We couldn’t save your answers. Nothing was lost. Please try again."}
         </div>
       )}
       <h1 className="mb-2.5 text-[26px] font-semibold tracking-tight text-navy" tabIndex={-1}>Check your answers</h1>
-      {section("about", "About you", [d.name, d.email, d.phoneNumber, d.organization])}
+      {section("about", "About you", [d.name, d.email, d.phoneNumber, d.organization].filter(Boolean))}
       {draft.modes.ground && section("ground", "Ground trips", d.ground.map((g) => `${g.originLabel} → ${g.destinationLabel}, ${g.oneWayKm} km each way`))}
       {draft.modes.flight && section("flight", "Flights", d.flights.map((f) => `${[f.from, f.via, f.to].filter(Boolean).join(" → ")} · ${f.cabinClass}`))}
       {draft.modes.hotel && section("hotel", "Hotel stays", d.hotels.map((h) => `${h.city} · ${h.star}★ · ${h.rooms} room(s) × ${h.nights} night(s)`))}
@@ -187,7 +189,11 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
         <label htmlFor="form_context">Additional context</label>
         <input id="form_context" name="form_context" tabIndex={-1} autoComplete="off" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} />
       </div>
-      <TurnstileWidget key={turnstileKey} onVerify={handleVerify} />
+      <TurnstileWidget
+        key={turnstileKey}
+        onVerify={handleVerify}
+        onUnavailable={() => setVerificationBlocked(true)}
+      />
       <StickyNav onBack={onBack} backDisabled={saving}>
         <ArrowButton type="button" onClick={submit} disabled={saving}>{saving ? "Calculating…" : "Submit"}</ArrowButton>
       </StickyNav>

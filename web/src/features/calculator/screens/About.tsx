@@ -1,4 +1,6 @@
-import { useRef, useState, type Ref } from "react";
+import { useRef, useState, type CSSProperties, type Ref } from "react";
+import { PhoneInput } from "react-international-phone";
+import "react-international-phone/style.css";
 import { organizationSchema, phoneNumberSchema } from "@/src/lib/schema";
 import { ArrowButton } from "../components/ArrowButton";
 import { Field } from "../components/Field";
@@ -72,7 +74,27 @@ export function About({ value, onChange, onNext, continueRef }: Props) {
         {(a) => <input {...a} ref={emailRef} type="email" inputMode="email" className={input} autoComplete="email" value={value.email} onChange={(e) => onChange({ email: e.target.value })} />}
       </Field>
       <Field label="Phone number" error={errors.phoneNumber}>
-        {(a) => <input {...a} ref={phoneRef} type="tel" inputMode="numeric" pattern="[0-9]*" className={input} autoComplete="tel" value={value.phoneNumber} onChange={(e) => onChange({ phoneNumber: e.target.value.replace(/\D/g, "") })} />}
+        {(a) => (
+          <PhoneInput
+            defaultCountry="id"
+            value={value.phoneNumber}
+            onChange={(phone) => onChange({ phoneNumber: phone })}
+            inputRef={phoneRef}
+            inputProps={{
+              id: a.id,
+              "aria-invalid": a["aria-invalid"],
+              "aria-describedby": a["aria-describedby"],
+              autoComplete: "tel",
+            }}
+            className={`flex h-10 w-full items-stretch rounded-lg border bg-white focus-within:ring-2 focus-within:ring-navy/20 ${errors.phoneNumber ? "border-coral-500" : "border-line focus-within:border-navy"}`}
+            style={{
+              "--react-international-phone-border-radius": "0.5rem",
+              "--react-international-phone-border-color": "transparent",
+            } as CSSProperties}
+            inputClassName="!h-full !w-full !border-none !bg-transparent !px-3 !text-sm !outline-none"
+            countrySelectorStyleProps={{ buttonClassName: "!h-full !border-none !bg-transparent !px-2.5" }}
+          />
+        )}
       </Field>
       <Field label="Organization" error={errors.organization}>
         {(a) => <input {...a} ref={organizationRef} className={input} autoComplete="organization" value={value.organization} onChange={(e) => onChange({ organization: e.target.value })} />}

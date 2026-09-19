@@ -45,6 +45,7 @@ describe("AirportSelect lookup failure messaging (Fix 3)", () => {
 
     fireEvent.focus(input);
     const browseList = await screen.findByRole("listbox");
+    expect(browseList.className).toContain("overflow-y-auto");
     expect(within(browseList).getByRole("option", { name: /Denpasar \(DPS\)/ })).toBeDefined();
     expect(fetchMock).toHaveBeenCalledWith("/api/airports?q=");
 

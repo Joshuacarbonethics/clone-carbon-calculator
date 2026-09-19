@@ -169,7 +169,7 @@ export function AirportSelect({ label, value, onChange, pinCgk, error }: Props) 
             className="h-[46px] w-full rounded-xl border border-line px-3.5 text-base aria-[invalid=true]:border-coral-500"
           />
           {results.length > 0 && (
-            <ul id={listboxId} role="listbox" aria-label={`${label} airport options`} className="mt-2 overflow-hidden rounded-xl border border-frost-300">
+            <ul id={listboxId} role="listbox" aria-label={`${label} airport options`} className="mt-2 max-h-64 overflow-y-auto rounded-xl border border-frost-300">
               {results.map((airport, index) => (
                 <li
                   id={optionId(index)}

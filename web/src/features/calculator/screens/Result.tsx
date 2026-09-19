@@ -1,14 +1,15 @@
 "use client";
 
-import { useMemo } from "react";
-import { equivalences, funFactSentences } from "@/src/lib/funfacts";
+import { useMemo, useState } from "react";
+import { allFunFactSentences, equivalences } from "@/src/lib/funfacts";
 import { ArrowButton } from "../components/ArrowButton";
 import type { Result as R } from "../state";
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
 
 export function Result({ result, showFlight, onRestart }: { result: R; showFlight: boolean; onRestart: () => void }) {
-  const facts = useMemo(() => funFactSentences(equivalences(result.totalKg)), [result.totalKg]);
+  const facts = useMemo(() => allFunFactSentences(equivalences(result.totalKg)), [result.totalKg]);
+  const [slide, setSlide] = useState(0);
   const parts = [
     { key: "ground", label: "Ground", kg: result.groundKg, color: "bg-turquoise-500" },
     { key: "flight", label: "Flights", kg: result.flightKg, color: "bg-navy" },
@@ -38,9 +39,29 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
         ))}
       </div>
       <div className="mb-3.5 rounded-2xl border border-sand-400 bg-sand-100 p-4 text-sand-800">
-        <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em]">Did you know?</p>
-        <p className="mb-2 text-sm leading-relaxed">{facts.mangrove}</p>
-        <p className="text-sm leading-relaxed">{facts.random}</p>
+        <div className="mb-2 flex items-center justify-between">
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em]">Did you know?</p>
+          <div className="flex items-center gap-2">
+            <button type="button" aria-label="Previous fact"
+              onClick={() => setSlide((i) => (i - 1 + facts.length) % facts.length)}
+              className="flex h-6 w-6 items-center justify-center rounded-full border border-sand-400">
+              ‹
+            </button>
+            <button type="button" aria-label="Next fact"
+              onClick={() => setSlide((i) => (i + 1) % facts.length)}
+              className="flex h-6 w-6 items-center justify-center rounded-full border border-sand-400">
+              ›
+            </button>
+          </div>
+        </div>
+        <p className="text-sm leading-relaxed">{facts[slide]}</p>
+        <div className="mt-2.5 flex justify-center gap-1.5">
+          {facts.map((fact, i) => (
+            <button key={fact} type="button" aria-label={`Go to fact ${i + 1}`}
+              onClick={() => setSlide(i)}
+              className={`h-1.5 w-1.5 rounded-full ${i === slide ? "bg-sand-800" : "bg-sand-400"}`} />
+          ))}
+        </div>
       </div>
       <div className="mb-3.5 rounded-2xl border border-frost-300 bg-frost-25 p-4">
         <h2 className="mb-1.5 text-lg font-semibold text-navy">Want to do something about it?</h2>

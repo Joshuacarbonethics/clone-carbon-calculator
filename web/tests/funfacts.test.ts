@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { equivalences, funFactSentences } from "@/src/lib/funfacts";
+import { allFunFactSentences, equivalences, funFactSentences } from "@/src/lib/funfacts";
 
 describe("equivalences", () => {
   const e = equivalences(250);
@@ -15,5 +15,15 @@ describe("funFactSentences", () => {
     const s = funFactSentences(equivalences(250), 3);
     expect(s.mangrove).toContain("3 mangrove trees");
     expect(s.random).toContain("49 nights");
+  });
+
+  it("returns all five comparisons in deterministic order for the result carousel", () => {
+    const facts = allFunFactSentences(equivalences(250));
+    expect(facts).toHaveLength(5);
+    expect(facts[0]).toContain("mangrove trees");
+    expect(facts[1]).toContain("smartphone");
+    expect(facts[2]).toContain("LED light");
+    expect(facts[3]).toContain("laptop");
+    expect(facts[4]).toContain("air conditioner");
   });
 });

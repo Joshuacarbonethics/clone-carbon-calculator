@@ -45,18 +45,17 @@ describe("About redesigned profile form", () => {
     expect(onNext).not.toHaveBeenCalled();
   });
 
-  it("keeps phone entry numeric without using a number input", () => {
+  it("uses the Indonesian phone selector and emits a clean E.164 value", () => {
     const onChange = vi.fn();
     render(<About value={EMPTY} onChange={onChange} onNext={() => {}} />);
 
     const phone = screen.getByLabelText("Phone number") as HTMLInputElement;
     expect(phone.type).toBe("tel");
-    expect(phone.inputMode).toBe("numeric");
-    expect(phone.pattern).toBe("[0-9]*");
+    expect(phone.value.trim()).toBe("+62");
 
-    fireEvent.change(phone, { target: { value: "08a5 43-75" } });
+    fireEvent.change(phone, { target: { value: "+62 812 345 678" } });
 
-    expect(onChange).toHaveBeenCalledWith({ phoneNumber: "0854375" });
+    expect(onChange).toHaveBeenCalledWith({ phoneNumber: "+62812345678" });
   });
 
   it("rejects an organization longer than the shared 120 character limit", () => {
