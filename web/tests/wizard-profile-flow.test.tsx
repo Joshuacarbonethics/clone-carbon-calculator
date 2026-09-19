@@ -23,6 +23,26 @@ function completeProfile() {
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 }
 
+function openReviewWithCompletedFlight() {
+  const draft = initialState("Test Event").draft;
+  draft.modes = { ground: false, flight: true, hotel: false };
+  draft.data = {
+    ...draft.data,
+    name: "Budi",
+    email: "budi@example.com",
+    phoneNumber: "+62 812 3456",
+    organization: "CarbonEthics",
+    flights: [{ from: "UPG", to: "CGK", cabinClass: "Economy" }],
+  };
+  localStorage.setItem("ecc-draft-v1", JSON.stringify(draft));
+
+  openAbout();
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(screen.getByRole("heading", { name: "Review" })).toBeDefined();
+}
+
 describe("Wizard redesigned profile flow", () => {
   it("opens categories as a modal and renders only saved categories", () => {
     openAbout();
@@ -32,7 +52,7 @@ describe("Wizard redesigned profile flow", () => {
     fireEvent.click(screen.getByLabelText("Air Travel"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(screen.getByRole("heading", { name: "Flights" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Air Travel" })).toBeDefined();
     expect(screen.queryByText("About You")).toBeNull();
     expect(screen.getByText("Flight")).toBeDefined();
     expect(screen.queryByText("Ground Trips")).toBeNull();
@@ -61,7 +81,7 @@ describe("Wizard redesigned profile flow", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: "Car" }));
     fireEvent.click(screen.getByRole("button", { name: "Flight" }));
-    expect(screen.getByRole("heading", { name: "Flights" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Air Travel" })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Ground Trips" }));
     expect((screen.getByRole("radio", { name: "Car" }) as HTMLInputElement).checked).toBe(true);
@@ -129,10 +149,31 @@ describe("Wizard redesigned profile flow", () => {
     fireEvent.click(screen.getByLabelText("Land Travel"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(screen.getByRole("heading", { name: "Flights" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Air Travel" })).toBeDefined();
     await waitFor(() => {
       const stored = JSON.parse(localStorage.getItem("ecc-draft-v1") ?? "{}") as typeof draft;
       expect(stored.data.ground).toEqual([]);
     });
+  });
+
+  it("opens Add new from Review and routes a newly selected category to its form", () => {
+    openReviewWithCompletedFlight();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add new" }));
+    expect(screen.getByRole("dialog", { name: "Add category" })).toBeDefined();
+    fireEvent.click(screen.getByLabelText("Hotel Stays"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByRole("heading", { name: "Hotel Stays" })).toBeDefined();
+  });
+
+  it("returns directly to Review after editing About you", () => {
+    openReviewWithCompletedFlight();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit About you" }));
+    expect(screen.getByRole("heading", { name: "About You" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByRole("heading", { name: "Review" })).toBeDefined();
   });
 });

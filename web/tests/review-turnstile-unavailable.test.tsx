@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 function renderReview(onDone = () => {}) {
-  render(<Review draft={initialState("").draft} onEdit={() => {}} onBack={() => {}} onDone={onDone} />);
+  render(<Review draft={initialState("").draft} onEdit={() => {}} onAddCategory={() => {}} onBack={() => {}} onDone={onDone} />);
 }
 
 /**

@@ -45,6 +45,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
   });
   const { draft, step } = state;
   const continueRef = useRef<HTMLButtonElement>(null);
+  const addCategoryRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const updateGround = useCallback((ground: Submission["ground"]) => dispatch({ type: "setData", data: { ground } }), []);
@@ -79,13 +80,17 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
   }, [step]);
 
   function saveModes(modes: ModesValue) {
+    const nextCategory = state.returnToReview
+      ? selectedTravelSteps(modes).find((candidate) => !draft.modes[candidate] || !hasCompletedData(draft.data, candidate))
+      : undefined;
     dispatch({ type: "setModes", modes });
-    dispatch({ type: "next" });
+    dispatch(nextCategory ? { type: "goto", step: nextCategory } : { type: "next" });
   }
 
   function closeModes() {
+    const focusTarget = state.returnToReview ? addCategoryRef : continueRef;
     dispatch({ type: "back" });
-    window.setTimeout(() => continueRef.current?.focus(), 0);
+    window.setTimeout(() => focusTarget.current?.focus(), 0);
   }
 
   function navigateJourney(destination: JourneyNavStep) {
@@ -160,6 +165,8 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
       <Review
         draft={draft}
         onBack={back}
+        onAddCategory={() => dispatch({ type: "goto", step: "modes" })}
+        addCategoryRef={addCategoryRef}
         onEdit={(destination) => {
           dispatch({ type: "goto", step: destination });
         }}

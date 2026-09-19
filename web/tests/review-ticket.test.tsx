@@ -52,7 +52,7 @@ function seq(...responses: Response[]) {
 }
 
 const renderReview = (onDone = vi.fn()) => {
-  render(<Review draft={initialState("").draft} onEdit={() => {}} onBack={() => {}} onDone={onDone} />);
+  render(<Review draft={initialState("").draft} onEdit={() => {}} onAddCategory={() => {}} onBack={() => {}} onDone={onDone} />);
   return onDone;
 };
 

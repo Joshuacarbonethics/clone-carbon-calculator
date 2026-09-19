@@ -75,14 +75,19 @@ describe("wizardReducer", () => {
     expect(s.step).toBe("review");
   });
 
-  it("edit About dari review tetap melewati modal kategori sebelum kembali ke review", () => {
+  it("edit About dari review kembali langsung ke review setelah Continue", () => {
     let s: WizardState = { ...initialState(""), step: "review" };
     s = wizardReducer(s, { type: "setModes", modes: { ground: true, flight: false, hotel: false } });
     s = wizardReducer(s, { type: "goto", step: "about" });
     s = wizardReducer(s, { type: "next" });
-    expect(s.step).toBe("modes");
-    expect(s.returnToReview).toBe(true);
-    s = wizardReducer(s, { type: "next" });
+    expect(s.step).toBe("review");
+    expect(s.returnToReview).toBe(false);
+  });
+
+  it("menutup modal kategori dari review kembali ke review", () => {
+    let s: WizardState = { ...initialState(""), step: "review" };
+    s = wizardReducer(s, { type: "goto", step: "modes" });
+    s = wizardReducer(s, { type: "back" });
     expect(s.step).toBe("review");
     expect(s.returnToReview).toBe(false);
   });
