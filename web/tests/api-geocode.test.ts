@@ -59,7 +59,7 @@ describe("POST /api/geocode forward search", () => {
     expect(response.status).toBe(200);
     expect(geocode).toHaveBeenCalledWith("Monas Jakarta");
     expect(searchPlaces).not.toHaveBeenCalled();
-    expect(allow).toHaveBeenCalledWith(expect.stringContaining("geocode-google:"), 10);
+    expect(allow).toHaveBeenCalledWith(expect.stringContaining("geocode-google:"), 40);
   });
 });
 
@@ -71,7 +71,7 @@ describe("POST /api/geocode reverse search", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ candidate: { label: "Near Monas", lat: -6.2, lng: 106.8 } });
     expect(reversePlace).toHaveBeenCalledWith(-6.2, 106.8);
-    expect(allow).toHaveBeenCalledWith(expect.stringContaining("geocode-reverse:"), 30);
+    expect(allow).toHaveBeenCalledWith(expect.stringContaining("geocode-reverse:"), 150);
   });
 
   it("keeps reverse search on a separate rate-limit bucket", async () => {
