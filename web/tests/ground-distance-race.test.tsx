@@ -188,4 +188,35 @@ describe("Ground menekan Continue selagi jarak belum selesai dihitung", () => {
       expect.objectContaining({ oneWayKm: expectedKm, distanceSource: "haversine" }),
     ]);
   });
+
+  it("keeps a very short haversine fallback positive instead of dropping the trip", async () => {
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = JSON.parse(String(init?.body ?? "{}")) as { query?: string };
+      if (url.startsWith("/api/geocode")) {
+        if (body.query === "Origin") return geocodeResponse("Origin HQ", 0, 0);
+        return geocodeResponse("Nearby destination", 0, 0.0002);
+      }
+      if (url.startsWith("/api/distance")) {
+        return Promise.resolve(new Response("{}", { status: 502 }));
+      }
+      throw new Error(`fetch tidak terduga di tes: ${url}`);
+    }));
+
+    const onNext = vi.fn();
+    const onChange = vi.fn();
+    render(<Ground rateCard={rc} value={[]} onChange={onChange} onNext={onNext} onBack={noop} />);
+    fireEvent.click(screen.getByLabelText("Car"));
+    fireEvent.click(screen.getByLabelText("Petrol"));
+    await pickPlace("From", "Origin", "Origin HQ");
+    await pickPlace("To", "Nearby", "Nearby destination");
+
+    await screen.findByText("≈ 0.1 km each way (estimated)", {}, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(onNext).toHaveBeenCalled();
+    expect(onChange).toHaveBeenCalledWith([
+      expect.objectContaining({ oneWayKm: 0.1, distanceSource: "haversine" }),
+    ]);
+  });
 });

@@ -4,6 +4,7 @@ import { Flight } from "@/src/features/calculator/screens/Flight";
 import { Ground } from "@/src/features/calculator/screens/Ground";
 import { Hotel } from "@/src/features/calculator/screens/Hotel";
 import { Result } from "@/src/features/calculator/screens/Result";
+import { haversineKm } from "@/src/lib/calc";
 import { buildRateCard } from "@/src/lib/ratecard";
 import { RATE_CARD_ROWS } from "./fixtures/ratecard";
 
@@ -182,14 +183,21 @@ describe("Ground memulihkan trip lama (distanceSource legacy), tanpa isian km ma
     oneWayKm: 12, distanceSource: "manual" as const,
   };
   const savedHaversineTrip = { ...savedLegacyManualTrip, oneWayKm: 15, distanceSource: "haversine" as const };
+  const recalculatedLegacyKm = Math.round(haversineKm(
+    savedLegacyManualTrip.originLatLng,
+    savedLegacyManualTrip.destinationLatLng,
+  ) * 10) / 10;
 
-  it.each([
-    ["manual (draft lama)", savedLegacyManualTrip],
-    ["haversine (fallback otomatis)", savedHaversineTrip],
-  ])("trip tersimpan dengan distanceSource %s tampil langsung sebagai estimasi, tidak ada kotak isian", (_label, trip) => {
-    render(<Ground rateCard={rc} value={[trip]} onChange={noop} onNext={noop} onBack={noop} />);
-    expect(screen.getByText(`≈ ${trip.oneWayKm} km each way (estimated)`)).toBeDefined();
+  it("menghitung ulang draft manual lama dari koordinat sebelum melabelinya haversine", () => {
+    render(<Ground rateCard={rc} value={[savedLegacyManualTrip]} onChange={noop} onNext={noop} onBack={noop} />);
+    expect(screen.getByText(`≈ ${recalculatedLegacyKm} km each way (estimated)`)).toBeDefined();
+    expect(screen.queryByText(`≈ ${savedLegacyManualTrip.oneWayKm} km each way (estimated)`)).toBeNull();
     expect(screen.queryByLabelText("Estimated distance (km, one way)")).toBeNull();
+  });
+
+  it("mempertahankan angka haversine yang memang sudah dihitung sebelumnya", () => {
+    render(<Ground rateCard={rc} value={[savedHaversineTrip]} onChange={noop} onNext={noop} onBack={noop} />);
+    expect(screen.getByText("≈ 15 km each way (estimated)")).toBeDefined();
   });
 
   it("trip tersimpan lolos Continue apa adanya, tetap dikirim sebagai haversine (bukan manual lagi)", () => {
@@ -199,7 +207,7 @@ describe("Ground memulihkan trip lama (distanceSource legacy), tanpa isian km ma
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onNext).toHaveBeenCalled();
     expect(onChange).toHaveBeenCalledWith([
-      expect.objectContaining({ oneWayKm: 12, distanceSource: "haversine" }),
+      expect.objectContaining({ oneWayKm: recalculatedLegacyKm, distanceSource: "haversine" }),
     ]);
   });
 });

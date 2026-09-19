@@ -25,15 +25,25 @@ const makeId = () => `trip-${++idSeq}`;
 const empty = (): Local => ({ id: makeId(), mode: "", choice: "", from: null, to: null, km: null, estimated: false });
 const DISTANCE_PENDING_ERROR = "Still working out the distance — try again in a moment";
 
+function roundedHaversineKm(from: { lat: number; lng: number }, to: { lat: number; lng: number }): number {
+  // Jarak sangat dekat (< 50 m) akan menjadi 0 bila dibulatkan satu desimal. Schema menuntut
+  // angka positif dan toTrip() membuang nol, jadi pertahankan resolusi UI minimum 0,1 km.
+  return Math.max(0.1, Math.round(haversineKm(from, to) * 10) / 10);
+}
+
 // Dipakai untuk memulihkan trip yang sudah tersimpan (mis. kembali dari Review) supaya
 // isiannya tidak hilang -- lihat catatan di bawah komponen.
 function toLocal(t: Trip): Local {
+  const from = { typed: t.originTyped, label: t.originLabel, lat: t.originLatLng.lat, lng: t.originLatLng.lng };
+  const to = { typed: t.destinationTyped, label: t.destinationLabel, lat: t.destinationLatLng.lat, lng: t.destinationLatLng.lng };
   return {
     id: makeId(),
     mode: t.mode, choice: t.choice,
-    from: { typed: t.originTyped, label: t.originLabel, lat: t.originLatLng.lat, lng: t.originLatLng.lng },
-    to: { typed: t.destinationTyped, label: t.destinationLabel, lat: t.destinationLatLng.lat, lng: t.destinationLatLng.lng },
-    km: t.oneWayKm,
+    from,
+    to,
+    // Draft manual lama tidak boleh sekadar diganti label menjadi haversine: hitung ulang dari
+    // koordinat supaya provenance baru sesuai dengan angka yang benar-benar disimpan.
+    km: t.distanceSource === "manual" ? roundedHaversineKm(from, to) : t.oneWayKm,
     estimated: t.distanceSource !== "maps",
   };
 }
@@ -105,7 +115,7 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
       if (inFlight && samePlace(inFlight.from, from) && samePlace(inFlight.to, to)) return;
       const requested = { from, to };
       pending.current.set(t.id, requested);
-      const fallbackKm = Math.round(haversineKm(from, to) * 10) / 10;
+      const fallbackKm = roundedHaversineKm(from, to);
       fetch("/api/distance", { method: "POST", body: JSON.stringify({ from, to }) })
         .then(async (res) => {
           const data = (await res.json().catch(() => ({}))) as { km?: number };
