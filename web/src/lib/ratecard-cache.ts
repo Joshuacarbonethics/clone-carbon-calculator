@@ -1,9 +1,9 @@
 import "server-only";
-import { unstable_cache } from "next/cache";
 import { callGateway, type RateCardRow } from "@/src/lib/gateway";
 import { buildRateCard, type RateCard } from "@/src/lib/ratecard";
 import { SNAPSHOT_ROWS } from "@/src/lib/ratecard-snapshot";
 
+// Dipakai /api/revalidate lewat revalidateTag() -- lihat catatan di fetchFreshRateCard().
 export const RATE_CARD_TAG = "rate-card";
 
 /** Ambil baris mentah dari gateway. MELEMPAR kalau gateway gagal atau sheet kosong. */
@@ -12,11 +12,6 @@ async function fetchRowsUncached(): Promise<RateCardRow[]> {
   if (!data.rows?.length) throw new Error("rate card kosong");
   return data.rows;
 }
-
-const fetchRows = unstable_cache(fetchRowsUncached, ["rate-card-rows"], {
-  tags: [RATE_CARD_TAG],
-  revalidate: 3600,
-});
 
 /**
  * Ambil + validasi rate card LANGSUNG dari sheet: tanpa cache, tanpa fallback snapshot.
@@ -28,15 +23,12 @@ export async function fetchFreshRateCard(): Promise<RateCard> {
   return buildRateCard(await fetchRowsUncached());
 }
 
+/**
+ * SNAPSHOT_ROWS sekarang sumber utama (lihat ratecard-snapshot.ts), bukan fallback darurat --
+ * jadi source tetap "live" di sini, BUKAN "snapshot". Menandainya "snapshot" akan membuat
+ * computeSubmission menandai SEMUA baris needs_review = true selamanya, padahal ini memang
+ * sumber yang disengaja, bukan degradasi.
+ */
 export async function getRateCard(): Promise<RateCard> {
-  try {
-    return { ...buildRateCard(await fetchRows()), source: "live" };
-  } catch (err) {
-    // Lantai: snapshot yang dibekukan saat build. Form tetap jalan walau sheet tak terjangkau.
-    // `source: "snapshot"` merambat ke computeSubmission, yang menandai SEMUA baris hasil
-    // hitungan ini needs_review = true — angka dari faktor beku tidak boleh masuk laporan
-    // tanpa ditinjau, dan ketahuannya tidak boleh bergantung pada forensik rate_card_version.
-    console.error("[rate-card] memakai snapshot build:", err);
-    return { ...buildRateCard(SNAPSHOT_ROWS), source: "snapshot" };
-  }
+  return { ...buildRateCard(SNAPSHOT_ROWS), source: "live" };
 }

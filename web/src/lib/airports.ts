@@ -1,5 +1,4 @@
-import { unstable_cache } from "next/cache";
-import { callGateway } from "@/src/lib/gateway";
+import snapshot from "@/src/lib/airports-snapshot.json";
 
 export interface Airport {
   iata: string; name: string; city: string; country: string;
@@ -15,6 +14,17 @@ export function browseAirports(list: Airport[], limit = 8): Airport[] {
       || a.city.localeCompare(b.city)
       || a.iata.localeCompare(b.iata))
     .slice(0, limit);
+}
+
+export function defaultAirports(list: Airport[], limit = 50): Airport[] {
+  const large = list.filter((airport) => airport.type === "large_airport");
+  const indonesia = large
+    .filter((airport) => airport.country === "Indonesia")
+    .sort((a, b) => a.city.localeCompare(b.city));
+  const rest = large
+    .filter((airport) => airport.country !== "Indonesia")
+    .sort((a, b) => a.city.localeCompare(b.city));
+  return [...indonesia, ...rest].slice(0, limit);
 }
 
 export function parseAirports(headers: string[], rows: unknown[][]): Airport[] {
@@ -65,11 +75,8 @@ export function searchAirports(list: Airport[], q: string, limit = 8): Airport[]
     .map((x) => x.a);
 }
 
-export const getAirports = unstable_cache(
-  async (): Promise<Airport[]> => {
-    const d = await callGateway<{ headers: string[]; rows: unknown[][] }>("airports");
-    return parseAirports(d.headers, d.rows);
-  },
-  ["airports"],
-  { tags: ["airports"], revalidate: 86_400 },
-);
+const AIRPORTS: Airport[] = parseAirports(snapshot.headers, snapshot.rows);
+
+export async function getAirports(): Promise<Airport[]> {
+  return AIRPORTS;
+}

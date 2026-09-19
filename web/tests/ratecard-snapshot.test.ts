@@ -3,13 +3,16 @@ import { buildRateCard } from "@/src/lib/ratecard";
 import { SNAPSHOT_ROWS } from "@/src/lib/ratecard-snapshot";
 
 /**
- * Snapshot fallback menulis geography/source/dataset_year LANGSUNG ke kolom provenance
- * (34-36) sheet Details, yang dipakai untuk pelaporan yang diaudit. Sebelumnya seluruh
- * 20 baris memakai nilai placeholder fixture tes ("United Kingdom" / "DESNZ") — sekitar
- * 14 di antaranya salah. Tes ini mengunci nilai yang benar per baris, dan mengunci pula
- * dua baris yang provenance-nya memang belum pernah dikonfirmasi tetap KOSONG.
+ * SNAPSHOT_ROWS sekarang SUMBER UTAMA (getRateCard() tidak lagi memanggil gateway), jadi
+ * provenance di sini langsung menentukan kolom 34-36 tab Details yang dipakai pelaporan
+ * yang diaudit. Nilai di bawah dikunci PERSIS seperti hasil tarik live dari sheet
+ * 2026-09-17 -- termasuk dua hal yang gampang salah tebak: (1) baris Car TIDAK semuanya
+ * pakai satu string source yang sama walau sama-sama United Kingdom, dan (2) Mini
+ * Bus/LRT-MRT-KRL SEKARANG punya provenance asli (dulu sengaja dikosongkan karena belum
+ * terkonfirmasi -- sudah terkonfirmasi di tarikan ini).
  */
-const UK_SOURCE = "UK Government (BEIS, DEFRA, DESNZ)";
+const UK_BEIS = "UK Government (BEIS, DEFRA, DESNZ)";
+const UK_GHG_COMPANY = "UK Government GHG Conversion Factors for Company Reporting";
 const NZ_SOURCE = "New Zealand Ministry for the Environment";
 
 const pick = (activity: string, factorCategory?: string) =>
@@ -20,13 +23,10 @@ describe("SNAPSHOT_ROWS provenance", () => {
     expect(SNAPSHOT_ROWS.filter((r) => r.source === "DESNZ")).toHaveLength(0);
   });
 
-  it("Car: United Kingdom / UK Government", () => {
-    const rows = pick("Car");
-    expect(rows).toHaveLength(4);
-    for (const r of rows) {
-      expect(r.geography).toBe("United Kingdom");
-      expect(r.source).toBe(UK_SOURCE);
-      expect(r.datasetYear).toBe("2026");
+  it("Car/Petrol: sumbernya beda dari Car/Diesel-Electricity-Unknown, walau sama-sama UK", () => {
+    expect(pick("Car", "Petrol")[0]).toMatchObject({ geography: "United Kingdom", source: UK_BEIS, datasetYear: "2026" });
+    for (const cat of ["Diesel", "Electricity", "Unknown"]) {
+      expect(pick("Car", cat)[0]).toMatchObject({ geography: "United Kingdom", source: UK_GHG_COMPANY, datasetYear: "2026" });
     }
   });
 
@@ -39,12 +39,12 @@ describe("SNAPSHOT_ROWS provenance", () => {
     }
   });
 
-  it("Flight (4 baris): United Kingdom / UK Government", () => {
+  it("Flight (4 baris): United Kingdom / UK Government BEIS-DEFRA-DESNZ", () => {
     const rows = SNAPSHOT_ROWS.filter((r) => r.activity.startsWith("Flight"));
     expect(rows).toHaveLength(4);
     for (const r of rows) {
       expect(r.geography).toBe("United Kingdom");
-      expect(r.source).toBe(UK_SOURCE);
+      expect(r.source).toBe(UK_BEIS);
     }
   });
 
@@ -59,19 +59,21 @@ describe("SNAPSHOT_ROWS provenance", () => {
     for (const r of pick("Hotel")) expect(r.source).toBe("Greenview");
   });
 
-  it("Mini Bus dan LRT/MRT/KRL: provenance KOSONG, bukan tebakan", () => {
-    const rows = [...pick("Mini Bus (Angkot/Jaklingko)"), ...pick("LRT / MRT / KRL")];
-    expect(rows).toHaveLength(2);
-    for (const r of rows) {
-      expect(r.geography).toBe("");
-      expect(r.source).toBe("");
-      expect(r.datasetYear).toBe("");
-    }
+  it("Mini Bus: Netherlands / CO2emissiefactoren.nl (sudah terkonfirmasi, bukan lagi kosong)", () => {
+    expect(pick("Mini Bus (Angkot/Jaklingko)")[0]).toMatchObject({
+      geography: "Netherlands", source: "CO2emissiefactoren.nl", datasetYear: "2026",
+    });
   });
 
-  it("faktor emisi tidak ikut berubah saat provenance diperbaiki", () => {
-    expect(pick("Car", "Petrol")[0].ef).toBe(1.62e-4);
-    expect(pick("Hotel", "5-star")[0].ef).toBe(7.04e-2);
+  it("LRT/MRT/KRL: New Zealand / NZ Ministry (sudah terkonfirmasi, bukan lagi kosong)", () => {
+    expect(pick("LRT / MRT / KRL")[0]).toMatchObject({
+      geography: "New Zealand", source: NZ_SOURCE, datasetYear: "2026",
+    });
+  });
+
+  it("faktor emisi persis presisi penuh dari sheet, bukan dibulatkan 3 angka penting", () => {
+    expect(pick("Car", "Petrol")[0].ef).toBe(0.00016151999999999998);
+    expect(pick("Hotel", "5-star")[0].ef).toBe(0.07044041618037514);
     expect(SNAPSHOT_ROWS).toHaveLength(20);
   });
 

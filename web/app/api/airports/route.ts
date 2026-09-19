@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { browseAirports, getAirports, searchAirports } from "@/src/lib/airports";
+import { defaultAirports, getAirports, searchAirports } from "@/src/lib/airports";
 import { allow, clientIp } from "@/src/lib/ratelimit";
 
 export async function GET(req: Request) {
@@ -10,7 +10,7 @@ export async function GET(req: Request) {
   try {
     const airports = await getAirports();
     const results = q.trim().length < 2
-      ? browseAirports(airports)
+      ? defaultAirports(airports)
       : searchAirports(airports, q);
     return NextResponse.json({ results });
   } catch (err) {

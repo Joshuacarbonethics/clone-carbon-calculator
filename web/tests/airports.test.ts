@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { browseAirports, parseAirports, searchAirports } from "@/src/lib/airports";
+import { browseAirports, defaultAirports, parseAirports, searchAirports } from "@/src/lib/airports";
 
 const headers = ["IATA", "Airport", "City / Municipality", "Country", "Latitude", "Longitude", "Airport Type", "Data Updated"];
 const rows = [
@@ -26,6 +26,26 @@ describe("parseAirports", () => {
     const list = parseAirports(headers, rowsBlankCoord);
     expect(list).toHaveLength(3);
     expect(list.find((a) => a.iata === "ABC")).toBeUndefined();
+  });
+});
+
+describe("defaultAirports", () => {
+  const defaultRows = [
+    ["ZZZ", "Zurich-ish Intl", "Zurich-ish", "Switzerland", 1, 1, "large_airport", ""],
+    ["CGK", "Soekarno-Hatta International Airport", "Jakarta", "Indonesia", -6.1, 106.7, "large_airport", ""],
+    ["DPS", "Ngurah Rai International Airport", "Denpasar", "Indonesia", -8.7, 115.2, "large_airport", ""],
+    ["ABC", "Small Field", "Nowhere", "Indonesia", 0, 0, "small_airport", ""],
+    ["AAA", "Aaa Intl", "Aaaville", "Wonderland", 2, 2, "large_airport", ""],
+  ];
+
+  it("lists only large airports with Indonesia first and cities alphabetical", () => {
+    const list = parseAirports(headers, defaultRows);
+    expect(defaultAirports(list).map((airport) => airport.iata)).toEqual(["DPS", "CGK", "AAA", "ZZZ"]);
+  });
+
+  it("honours the browse limit", () => {
+    const list = parseAirports(headers, defaultRows);
+    expect(defaultAirports(list, 2).map((airport) => airport.iata)).toEqual(["DPS", "CGK"]);
   });
 });
 
