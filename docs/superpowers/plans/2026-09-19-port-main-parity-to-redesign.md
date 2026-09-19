@@ -311,7 +311,8 @@ Expected: FAIL because the redesign waits for the gateway and retries only three
 
 ```ts
 import { after, NextResponse } from "next/server";
-export const maxDuration = 120;
+// Five 30-second gateway timeouts plus retry backoff require more than 120 seconds.
+export const maxDuration = 300;
 const ATTEMPTS = 5;
 
 after(async () => {

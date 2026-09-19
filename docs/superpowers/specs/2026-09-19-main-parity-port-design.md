@@ -23,7 +23,7 @@ Server/data modules may be transplanted from `main` when their interfaces match.
 - Road distance uses Apps Script only unless `ENABLE_DISTANCE_FALLBACK="true"`; when enabled, the order is ORS, OSRM, then Apps Script. Results are cached for 30 days using coordinates rounded to four decimals.
 - If every server distance provider fails, the browser computes haversine automatically, labels it as estimated, and submits `distanceSource: "haversine"`. No manual-kilometres field is shown.
 - Submission responds after local verification/calculation and schedules the Apps Script `stage` write through `after()`. The background write makes five attempts.
-- Vercel duration exports are submit 120 seconds, distance 60 seconds, and geocode 45 seconds. Fluid Compute must be enabled.
+- Vercel duration exports are submit 300 seconds, distance 60 seconds, and geocode 45 seconds. Submit needs room for five 30-second gateway timeouts plus retry backoff, so Fluid Compute must be enabled.
 
 ## Security and Capacity
 
