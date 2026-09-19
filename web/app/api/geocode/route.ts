@@ -3,6 +3,8 @@ import { geocode } from "@/src/lib/distance";
 import { reversePlace, searchPlaces } from "@/src/lib/places";
 import { allow, clientIp } from "@/src/lib/ratelimit";
 
+export const maxDuration = 45;
+
 interface Body { query?: unknown; lat?: unknown; lng?: unknown; provider?: unknown }
 
 function isLatitude(value: unknown): value is number {
@@ -22,7 +24,7 @@ export async function POST(req: Request) {
   }
 
   if (body && isLatitude(body.lat) && isLongitude(body.lng)) {
-    if (!allow(`geocode-reverse:${clientIp(req)}`, 30)) {
+    if (!allow(`geocode-reverse:${clientIp(req)}`, 150)) {
       return NextResponse.json({ candidate: null, error: "Too many requests" }, { status: 429 });
     }
     try {
@@ -35,7 +37,7 @@ export async function POST(req: Request) {
 
   const useGoogle = body?.provider === "google";
   const rateKey = useGoogle ? `geocode-google:${clientIp(req)}` : `geocode:${clientIp(req)}`;
-  if (!allow(rateKey, useGoogle ? 10 : 30)) {
+  if (!allow(rateKey, useGoogle ? 40 : 150)) {
     return NextResponse.json({ candidates: [], error: "Too many requests" }, { status: 429 });
   }
 
