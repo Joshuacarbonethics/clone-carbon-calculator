@@ -261,9 +261,14 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
                       </section>
                     </>
                   ) : (
-                    <section ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pt-5">
-                      {activeScreen}
-                    </section>
+                  <section
+                    ref={scrollRef}
+                    className={`flex min-h-0 flex-1 flex-col ${
+                      step === "result" ? "overflow-hidden" : "overflow-y-auto px-5 pt-5"
+                    }`}
+                  >
+                    {activeScreen}
+                  </section>
                   )}
                 </div>
               </div>

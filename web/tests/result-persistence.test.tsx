@@ -27,8 +27,8 @@ describe("hasil bertahan setelah halaman dimuat ulang", () => {
 
     render(<Wizard rateCard={rateCard} event="event-a" />);
 
-    expect(screen.getByRole("heading", { name: "Your travel footprint" })).toBeDefined();
-    expect(screen.getByText(/422\.8/)).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Your total carbon emissions" })).toBeDefined();
+    expect(screen.getAllByText(/422\.8/)).toHaveLength(2);
   });
 
   it("tetap membuka onboarding ketika tidak ada hasil tersimpan", () => {

@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "result-page": {
+      "targetKind": "existing-ui",
+      "projectId": "ea13023f-6ce9-4123-b767-062485d2077e",
+      "baselineDraftId": "0aa12368-4f13-4bd5-842c-b6ca8ac568df",
+      "activeDraftId": "4da6db38-f8df-4f1d-bf2c-2105cc6a5c35",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "web-public-Logo_Horizontal_White.png"
+      ],
+      "brandAssets": {
+        "logo": {
+          "assetKey": "web-public-Logo_Horizontal_White.png",
+          "url": "https://vgbujcuwptvheqijyjbe.supabase.co/storage/v1/object/public/hmac-uploads/projects/ea13023f-6ce9-4123-b767-062485d2077e/brand-assets/web-public-Logo_Horizontal_White.png/Logo_Horizontal_White.png",
+          "sourcePath": "web/public/Logo_Horizontal_White.png"
+        }
+      },
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "web/app/globals.css",
+        "web/src/features/calculator/Wizard.tsx",
+        "web/src/features/calculator/screens/Result.tsx",
+        "web/src/features/calculator/components/AppHeader.tsx",
+        "web/src/features/calculator/components/ArrowButton.tsx",
+        "web/src/lib/funfacts.ts"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "e43a00b2d7ecc6b4a49b039490e46dfa95dc08afd31574b22bdc169192494886",
+        "web/app/globals.css": "ff1a8214789f3fecd45739a4f6898faefb3198b94b50aca13140052e6a46e143",
+        "web/src/features/calculator/Wizard.tsx": "c817f9c3c7d2192d9f914e0c5ff9d1c8c45a188847195609f6f072ece633e648",
+        "web/src/features/calculator/screens/Result.tsx": "38d1a1ca43ba6e77ff824326e5dcbe93cdd85138a404b726f5ff3a73fc68f1da",
+        "web/src/features/calculator/components/AppHeader.tsx": "1261ad97bdb8cf8d8fc34ba392784e1a344fc735966c516060bc66bd7ae24721",
+        "web/src/features/calculator/components/ArrowButton.tsx": "22860823f90d4880d124b4edbd47632b4c93f5d72197dc18e6f517518a294e8b",
+        "web/src/lib/funfacts.ts": "e1627cc4eef99888be25ce9d7eba8d7bb10d871d6182a20d249e1b1295c8ac53"
+      },
+      "components": [
+        {
+          "name": "AppHeader",
+          "id": "ab5f52d1-eeb2-4342-82d4-d33130dc19f7",
+          "sourcePath": "web/src/features/calculator/components/AppHeader.tsx",
+          "logoAssetKey": "web-public-Logo_Horizontal_White.png"
+        }
+      ],
+      "drafts": {
+        "0aa12368-4f13-4bd5-842c-b6ca8ac568df": {
+          "title": "Current Result Page",
+          "visualDirection": "faithful reproduction of the current result screen",
+          "currentVersion": 1
+        },
+        "4da6db38-f8df-4f1d-bf2c-2105cc6a5c35": {
+          "title": "Result Page Redesign",
+          "visualDirection": "Figma-matched result summary with sticky absorb CTA and Blue Carbon package",
+          "parentDraftId": "0aa12368-4f13-4bd5-842c-b6ca8ac568df",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-09-20T19:19:05.2331655+07:00"
+    }
+  }
+}

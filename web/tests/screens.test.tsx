@@ -12,14 +12,16 @@ const rc = buildRateCard(RATE_CARD_ROWS);
 const noop = () => {};
 
 describe("Result facts carousel", () => {
-  it("lets the guest browse all five footprint comparisons", () => {
+  it("keeps mangrove context separate and lets the guest browse four daily comparisons", () => {
     render(<Result result={{ groundKg: 10, flightKg: 0, hotelKg: 0, totalKg: 10 }} showFlight={false} onRestart={noop} />);
-    expect(screen.getByText(/mangrove trees/i)).toBeDefined();
-    for (let index = 0; index < 4; index += 1) {
-      fireEvent.click(screen.getByRole("button", { name: "Next fact" }));
+    expect(screen.getByText((_, element) =>
+      element?.tagName === "P" && /1 mangrove growing for\s+20 years/i.test(element.textContent ?? ""),
+    )).toBeDefined();
+    for (let index = 0; index < 3; index += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Next comparison" }));
     }
-    expect(screen.getByText(/air conditioner/i)).toBeDefined();
-    expect(screen.getAllByRole("button", { name: /Go to fact/ })).toHaveLength(5);
+    expect(screen.getAllByText(/air conditioner/i)).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /Go to comparison/ })).toHaveLength(4);
   });
 });
 
