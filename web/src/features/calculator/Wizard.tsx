@@ -13,7 +13,7 @@ import { Intro } from "./screens/Intro";
 import { Modes } from "./screens/Modes";
 import { Result } from "./screens/Result";
 import { Review } from "./screens/Review";
-import { clearDraft, initialState, loadDraft, saveDraft, stepsFor, wizardReducer } from "./state";
+import { clearDraft, clearResult, initialState, loadDraft, loadResult, saveDraft, saveResult, stepsFor, wizardReducer } from "./state";
 
 export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string }) {
   // Draft tersimpan dipulihkan secara sinkron di initializer (bukan di useEffect terpisah).
@@ -41,6 +41,16 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
   // cuma setelah Continue ditekan.
   const previewTotal = (patch: Partial<Pick<typeof draft.data, "ground" | "flights" | "hotels">>) =>
     previewSubmissionKg({ ...draft.data, ...patch }, rateCard, state.airportCache).totalKg;
+
+  // Hasil dipulihkan di effect, bukan di initializer useReducer: initializer ikut berjalan saat
+  // SSR, dan di server localStorage tidak ada -- server akan merender layar pembuka sementara
+  // klien merender layar hasil, dan React menolak hydration-nya (diverifikasi di browser: error
+  // "Hydration failed"). Hasil yang sudah jadi menang atas draft: kalau tamu sudah selesai
+  // mengirim, yang relevan angkanya, bukan form yang sudah beres.
+  useEffect(() => {
+    const saved = loadResult();
+    if (saved) dispatch({ type: "restoreResult", saved });
+  }, []);
 
   useEffect(() => {
     if (step !== "result") saveDraft(draft);
@@ -98,10 +108,15 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
           {step === "review" && (
             <Review draft={draft} onBack={back}
               onEdit={(s) => dispatch({ type: "goto", step: s })}
-              onDone={(r) => { clearDraft(); dispatch({ type: "done", result: r }); }} />
+              onDone={(r) => {
+                clearDraft();
+                saveResult({ result: r, showFlight: draft.modes.flight });
+                dispatch({ type: "done", result: r });
+              }} />
           )}
           {step === "result" && state.result && (
-            <Result result={state.result} showFlight={draft.modes.flight} onRestart={() => dispatch({ type: "restart" })} />
+            <Result result={state.result} showFlight={draft.modes.flight}
+              onRestart={() => { clearResult(); dispatch({ type: "restart" }); }} />
           )}
         </section>
       </div>

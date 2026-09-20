@@ -32,6 +32,7 @@ export type WizardAction =
   | { type: "cacheAirport"; airport: Airport }
   | { type: "done"; result: Result }
   | { type: "restore"; draft: Draft }
+  | { type: "restoreResult"; saved: SavedResult }
   | { type: "restart" };
 
 export function stepsFor(m: Modes): Step[] {
@@ -99,6 +100,17 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
       return { ...state, step: "result", result: action.result };
     case "restore":
       return { ...state, draft: action.draft };
+    // Dipicu dari effect (klien saja), BUKAN dari initializer useReducer: initializer ikut jalan
+    // saat SSR, dan di sana localStorage tidak ada -- server akan merender layar pembuka sementara
+    // klien merender layar hasil, dan React menolak hydration-nya. `modes.flight` ikut dipulihkan
+    // karena layar hasil memakainya untuk catatan radiative forcing.
+    case "restoreResult":
+      return {
+        ...state,
+        step: "result",
+        result: action.saved.result,
+        draft: { ...state.draft, modes: { ...state.draft.modes, flight: action.saved.showFlight } },
+      };
     case "restart":
       // ID kiriman baru, bukan cuma layar kembali ke awal -- ini submission yang berbeda,
       // bukan lanjutan yang satu id-nya dipakai lagi.
@@ -131,4 +143,34 @@ export function saveDraft(d: Draft): void {
 
 export function clearDraft(): void {
   try { localStorage.removeItem(KEY); } catch { /* abaikan */ }
+}
+
+/**
+ * Hasil disimpan dengan key TERPISAH dari draft, bukan digabung. Draft sengaja dibuang begitu
+ * kiriman berhasil supaya tamu tidak meneruskan form yang sudah selesai; kalau hasilnya ikut
+ * menumpang key yang sama, menyimpan hasil berarti menghidupkan kembali draft yang seharusnya
+ * mati. Umur keduanya memang beda.
+ *
+ * `showFlight` ikut disimpan karena layar hasil memakainya untuk menampilkan catatan radiative
+ * forcing -- tanpa itu, hasil yang dipulihkan kehilangan keterangan yang ada sebelum refresh.
+ */
+const RESULT_KEY = "ecc-result-v1";
+
+export interface SavedResult { result: Result; showFlight: boolean }
+
+export function loadResult(): SavedResult | null {
+  try {
+    const raw = localStorage.getItem(RESULT_KEY);
+    return raw ? (JSON.parse(raw) as SavedResult) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveResult(r: SavedResult): void {
+  try { localStorage.setItem(RESULT_KEY, JSON.stringify(r)); } catch { /* storage diblokir: abaikan */ }
+}
+
+export function clearResult(): void {
+  try { localStorage.removeItem(RESULT_KEY); } catch { /* abaikan */ }
 }
