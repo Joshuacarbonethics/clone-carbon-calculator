@@ -196,7 +196,7 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
       {section("about", "About you", [d.name, d.email, d.phoneNumber, d.organization].filter(Boolean))}
       {draft.modes.ground && section("ground", "Ground trips", d.ground.map((g) => `${g.originLabel} → ${g.destinationLabel}, ${g.oneWayKm} km each way`))}
       {draft.modes.flight && section("flight", "Flights", d.flights.map((f) => `${[f.from, f.via, f.to].filter(Boolean).join(" → ")} · ${f.cabinClass}`))}
-      {draft.modes.hotel && section("hotel", "Hotel stays", d.hotels.map((h) => `${h.city} · ${h.star}★ · ${h.rooms} room(s) × ${h.nights} night(s)`))}
+      {draft.modes.hotel && section("hotel", "Hotel stays", d.hotels.map((h) => `${h.star}★ · ${h.rooms} room(s) × ${h.nights} night(s)`))}
       {/* Honeypot: tidak terlihat, tidak bisa difokus. Bot yang mengisi akan diabaikan server. */}
       <div aria-hidden="true" style={{ position: "absolute", left: "-9999px" }}>
         <label htmlFor="form_context">Additional context</label>

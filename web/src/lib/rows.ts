@@ -159,7 +159,11 @@ export function buildDetailRows(
       // 19-23 origin_airport, transit_airport, destination_airport, haul_band, cabin_class
       seg[0], f?.via ?? "", seg[1], it.haulBand, f?.cabinClass ?? "",
       // 24-27 city, star_rating, rooms, nights
-      h?.city ?? "", h?.star ?? "", h?.rooms ?? "", h?.nights ?? "",
+      // Kolom kota SENGAJA dipertahankan sebagai slot kosong walau isiannya sudah dihapus dari
+      // form: Apps Script menolak baris yang panjangnya bukan 42 atau 44 (normalisasiBarisIdentitas_),
+      // jadi membuangnya di sini akan menggagalkan SELURUH kiriman sampai Apps Script dan header
+      // sheet ikut diubah. Riwayat baris lama yang sudah berisi kota juga tetap sejajar.
+      "", h?.star ?? "", h?.rooms ?? "", h?.nights ?? "",
       // 28    one_way_km
       it.oneWayKm,
       // 29    distance_source

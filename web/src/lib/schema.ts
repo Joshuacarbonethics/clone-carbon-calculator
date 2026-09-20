@@ -46,8 +46,12 @@ export const flightSchema = z
   })
   .refine((f) => f.from !== f.to, { message: "Departure and arrival must differ", path: ["to"] });
 
+/**
+ * Tanpa `city`: tamu tidak lagi ditanya kota (permintaan ESG), dan kota memang tidak pernah
+ * memengaruhi hitungan -- faktor emisinya dipilih murni dari bintang (lihat rows.ts). Kiriman
+ * lama yang masih menyertakan `city` tetap diterima; zod membuang key yang tidak dikenal.
+ */
 export const hotelSchema = z.object({
-  city: z.string().min(1),
   star: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
   rooms: z.number().int().min(LIMITS.rooms.min).max(LIMITS.rooms.max),
   nights: z.number().int().min(LIMITS.nights.min).max(LIMITS.nights.max),

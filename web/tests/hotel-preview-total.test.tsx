@@ -16,13 +16,12 @@ describe("Hotel memanggil previewTotal dengan stay yang SEDANG diisi, sebelum Co
 
     expect(previewTotal).toHaveBeenCalledWith({ hotels: [] });
 
-    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Jakarta" } });
     fireEvent.click(screen.getByLabelText("4 ★"));
     fireEvent.change(screen.getByLabelText("Rooms"), { target: { value: "2" } });
     fireEvent.change(screen.getByLabelText("Nights"), { target: { value: "3" } });
 
     expect(previewTotal).toHaveBeenCalledWith({
-      hotels: [{ city: "Jakarta", star: 4, rooms: 2, nights: 3 }],
+      hotels: [{ star: 4, rooms: 2, nights: 3 }],
     });
   });
 

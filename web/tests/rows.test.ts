@@ -31,7 +31,7 @@ const input: Submission = {
     oneWayKm: 35.3, distanceSource: "maps",
   }],
   flights: [{ from: "CGK", via: "SIN", to: "AMS", cabinClass: "Economy" }],
-  hotels: [{ city: "Jakarta", star: 4, rooms: 1, nights: 2 }],
+  hotels: [{ star: 4, rooms: 1, nights: 2 }],
 };
 
 describe("computeSubmission", () => {
@@ -98,6 +98,22 @@ describe("computeSubmission", () => {
     const withNew: Submission = { ...input, guestCategory: undefined, phoneNumber: "+62 812-345-678", organization: "CarbonEthics" };
     const row = buildSubmissionRow("id-4", AT, withNew, computeSubmission(withNew, rc, airports), "1.0.0");
     expect(row.slice(0, 8)).toEqual(["id-4", AT, "jakarta-summit", "Test Guest", "guest@example.com", "", "+62 812-345-678", "CarbonEthics"]);
+  });
+
+  // Field kota sudah dihapus dari form atas permintaan ESG. SLOT kolomnya sengaja dipertahankan:
+  // Apps Script menolak baris yang panjangnya bukan 42 atau 44 (lihat normalisasiBarisIdentitas_),
+  // jadi membuang kolomnya di sini akan membuat SELURUH kiriman gagal diproses sampai Apps Script
+  // dan header sheet ikut diubah. Pembersihan kolomnya jadi pekerjaan terpisah.
+  it("kolom kota hotel selalu kosong, tapi slotnya tetap ada supaya baris tetap 44 kolom", () => {
+    const hotelRows = buildDetailRows("id-hotel", AT, input, c, "1.0.0", V).filter((r) => r[8] === "accommodation");
+    expect(hotelRows.length).toBeGreaterThan(0);
+    for (const r of hotelRows) {
+      expect(r).toHaveLength(44);
+      expect(r[24]).toBe("");
+      // Dipasang bersama supaya tes ini gagal kalau slotnya bergeser, bukan diam-diam lolos
+      // karena kebetulan menunjuk kolom lain yang memang kosong.
+      expect(r[25]).toBe(4);
+    }
   });
 
   it("rateCardVersion stabil untuk isi yang sama", () => {
