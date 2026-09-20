@@ -16,6 +16,13 @@ interface Props {
   value: Place | null;
   onChange: (p: Place | null) => void;
   error?: string;
+  /**
+   * Tempat yang ditawarkan lebih dulu begitu field diklik, selagi tamu belum mengetik apa pun --
+   * dipakai untuk venue acara di field "To". Hampir semua tamu menuju tempat yang sama, jadi
+   * menyuruh mereka mengetik alamat identik itu kerja sia-sia, dan tiap orang bisa memilih titik
+   * yang sedikit berbeda sehingga jaraknya tidak konsisten antar kiriman.
+   */
+  pinnedPlace?: { label: string; lat: number; lng: number };
 }
 
 const MIN_CHARS = 3;
@@ -24,8 +31,9 @@ const DEBOUNCE_MS = 300;
 // ("Search on map"), bukan istilah teknis ("Lookup unavailable") yang bikin tamu buntu.
 const FAILED_MSG = 'Couldn\'t search automatically — try "Search on map" instead';
 
-export function PlaceField({ label, value, onChange, error }: Props) {
+export function PlaceField({ label, value, onChange, error, pinnedPlace }: Props) {
   const [q, setQ] = useState(value?.typed ?? "");
+  const [focused, setFocused] = useState(false);
   const [cands, setCands] = useState<{ label: string; lat: number; lng: number }[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState("");
@@ -131,6 +139,9 @@ export function PlaceField({ label, value, onChange, error }: Props) {
   }
 
   const shown = error || msg;
+  // Ditawarkan hanya selagi field difokus dan tamu belum mengetik apa pun. Begitu ia mengetik,
+  // hasil pencarian yang mengambil alih -- venue tidak boleh menutupi apa yang sedang dicari.
+  const pinned = pinnedPlace && focused && !q.trim() && !cands ? pinnedPlace : null;
   return (
     <div className="mb-4">
       <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -148,9 +159,22 @@ export function PlaceField({ label, value, onChange, error }: Props) {
       <input aria-label={label} value={q} placeholder="Address, building or area" autoComplete="off"
         aria-invalid={shown ? true : undefined}
         onChange={(e) => onType(e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         className="h-[46px] w-full rounded-xl border border-line px-3.5 text-base aria-[invalid=true]:border-coral-500" />
       {loading && <p className="mt-1.5 text-[13px] text-frost-700">Searching…</p>}
       {shown && <p className="mt-1.5 text-[13px] font-semibold text-coral-700">{shown}</p>}
+      {pinned && (
+        // onMouseDown di-preventDefault supaya blur input tidak menutup daftar ini SEBELUM
+        // klik tombolnya sempat terdaftar -- pola yang sama dipakai AirportSelect.
+        <div className="mt-2 overflow-hidden rounded-xl border border-frost-300" onMouseDown={(e) => e.preventDefault()}>
+          <button type="button"
+            onClick={() => onChange({ typed: "", label: pinned.label, lat: pinned.lat, lng: pinned.lng })}
+            className="block w-full px-3.5 py-3 text-left text-sm leading-snug">
+            {pinned.label}
+          </button>
+        </div>
+      )}
       {cands && (
         <div className="mt-2 overflow-hidden rounded-xl border border-frost-300">
           {cands.map((c) => (

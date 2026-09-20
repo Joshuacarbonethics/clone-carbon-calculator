@@ -241,3 +241,48 @@ describe("PlaceField — Search on map", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * Venue acara dipin di field "To": hampir semua tamu menuju tempat yang sama, jadi menyuruh
+ * mereka mengetik dan memilih alamat yang identik itu kerja sia-sia -- dan tiap tamu bisa
+ * memilih titik yang sedikit berbeda, membuat jaraknya tidak konsisten antar kiriman.
+ * Pola yang sama sudah dipakai untuk CGK di field penerbangan.
+ */
+describe("PlaceField — venue yang dipin", () => {
+  const VENUE = { label: "Hotel Indonesia Kempinski, Jalan M.H. Thamrin, Jakarta", lat: -6.1952375, lng: 106.8221687 };
+
+  it("muncul sebagai satu-satunya saran begitu field diklik dan masih kosong", () => {
+    render(<PlaceField label="To" value={null} onChange={() => {}} pinnedPlace={VENUE} />);
+
+    expect(screen.queryByText(VENUE.label)).toBeNull(); // belum diklik -- belum muncul
+    fireEvent.focus(screen.getByLabelText("To"));
+
+    expect(screen.getByText(VENUE.label)).toBeDefined();
+  });
+
+  it("dipilih -> mengirim label dan koordinat venue apa adanya", () => {
+    const onChange = vi.fn();
+    render(<PlaceField label="To" value={null} onChange={onChange} pinnedPlace={VENUE} />);
+    fireEvent.focus(screen.getByLabelText("To"));
+
+    fireEvent.click(screen.getByText(VENUE.label));
+
+    expect(onChange).toHaveBeenCalledWith({ typed: "", label: VENUE.label, lat: VENUE.lat, lng: VENUE.lng });
+  });
+
+  it("begitu tamu mulai mengetik, venue tidak lagi ditampilkan", () => {
+    vi.stubGlobal("fetch", fetchMockReturning({ candidates: [] }));
+    render(<PlaceField label="To" value={null} onChange={() => {}} pinnedPlace={VENUE} />);
+    fireEvent.focus(screen.getByLabelText("To"));
+
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "Mo" } });
+
+    expect(screen.queryByText(VENUE.label)).toBeNull();
+  });
+
+  it("field tanpa venue (mis. From) tetap kosong saat diklik", () => {
+    render(<PlaceField label="From" value={null} onChange={() => {}} />);
+    fireEvent.focus(screen.getByLabelText("From"));
+    expect(screen.queryByText(VENUE.label)).toBeNull();
+  });
+});

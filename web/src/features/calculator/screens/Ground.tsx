@@ -10,6 +10,19 @@ import { LiveTotal } from "../components/LiveTotal";
 import { PlaceField, type Place } from "../components/PlaceField";
 import { StickyNav } from "../components/StickyNav";
 
+/**
+ * Venue acara, ditawarkan lebih dulu di field "To". GANTI INI TIAP EVENT.
+ *
+ * Koordinatnya diambil dari Photon (penyedia geocoding yang sama dengan yang dipakai form ini),
+ * bukan diketik dari ingatan -- kalau venue berubah, ambil ulang lewat pencarian di form ini
+ * atau lewat /api/geocode, jangan mengarang angkanya.
+ */
+export const EVENT_VENUE = {
+  label: "Hotel Indonesia Kempinski, Jalan M.H. Thamrin, Jakarta, Java, Indonesia",
+  lat: -6.1952375,
+  lng: 106.8221687,
+};
+
 type Trip = Submission["ground"][number];
 
 interface Local {
@@ -209,7 +222,8 @@ export function Ground({ rateCard, value, onChange, onNext, onBack, previewTotal
                 onChange={(v) => update(t.id, { choice: v })} />
             )}
             <PlaceField label="From" value={t.from} error={errors[`${t.id}.from`]} onChange={(p) => update(t.id, { from: p, km: null, estimated: false })} />
-            <PlaceField label="To" value={t.to} error={errors[`${t.id}.to`]} onChange={(p) => update(t.id, { to: p, km: null, estimated: false })} />
+            <PlaceField label="To" value={t.to} error={errors[`${t.id}.to`]} pinnedPlace={EVENT_VENUE}
+              onChange={(p) => update(t.id, { to: p, km: null, estimated: false })} />
             {t.km !== null && (
               <p className="-mt-1.5 mb-3.5 text-[13px] text-frost-700">≈ {t.km} km each way{t.estimated ? " (estimated)" : ""}</p>
             )}
