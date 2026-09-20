@@ -259,7 +259,6 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
   const hotelCards: ReviewCard[] = d.hotels.map((hotel, index) => ({
     badge: `STAY ${index + 1}`,
     rows: [
-      { label: "City", value: hotel.city },
       { label: "Star rating", value: `${hotel.star} ★` },
       { label: "Rooms", value: String(hotel.rooms) },
       { label: "Nights", value: String(hotel.nights) },

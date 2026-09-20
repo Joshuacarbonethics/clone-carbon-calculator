@@ -12,14 +12,16 @@ interface Props {
   value: Place | null;
   onChange: (place: Place | null) => void;
   error?: string;
+  pinnedPlace?: { label: string; lat: number; lng: number };
 }
 
 const MIN_CHARS = 3;
 const DEBOUNCE_MS = 300;
 const FAILED_MSG = 'Couldn\'t search automatically — try "Search on map" instead';
 
-export function PlaceField({ label, value, onChange, error }: Props) {
+export function PlaceField({ label, value, onChange, error, pinnedPlace }: Props) {
   const [query, setQuery] = useState(value?.typed ?? "");
+  const [focused, setFocused] = useState(false);
   const [candidates, setCandidates] = useState<{ label: string; lat: number; lng: number }[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -151,8 +153,15 @@ export function PlaceField({ label, value, onChange, error }: Props) {
   }
 
   const shown = error || message;
+  const pinned = pinnedPlace && focused && !query.trim() && !candidates ? pinnedPlace : null;
   return (
-    <div className="mb-3">
+    <div
+      className="mb-3"
+      onBlur={(event) => {
+        const next = event.relatedTarget;
+        if (!(next instanceof Node) || !event.currentTarget.contains(next)) setFocused(false);
+      }}
+    >
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <label htmlFor={inputId} className={`text-xs font-medium ${shown ? "text-coral-700" : "text-label"}`}>{label}</label>
         <button
@@ -187,11 +196,27 @@ export function PlaceField({ label, value, onChange, error }: Props) {
         autoComplete="off"
         aria-invalid={shown ? true : undefined}
         onChange={(event) => onType(event.target.value)}
+        onFocus={() => setFocused(true)}
         className="h-10 w-full rounded-lg border border-line px-3 text-sm aria-[invalid=true]:border-coral-500"
       />
 
       {loading && <p role="status" aria-live="polite" className="mt-1.5 text-[11px] text-frost-700">Searching…</p>}
       {shown && <p role="status" aria-live="polite" className="mt-1.5 text-[11px] font-semibold text-coral-700">{shown}</p>}
+
+      {pinned && (
+        <div
+          className="mt-2 overflow-hidden rounded-lg border border-frost-300 bg-white"
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          <button
+            type="button"
+            onClick={() => onChange({ typed: "", ...pinned })}
+            className="block w-full px-3 py-2.5 text-left text-xs leading-snug"
+          >
+            {pinned.label}
+          </button>
+        </div>
+      )}
 
       {candidates && (candidates.length > 0 || !usedGoogle) && (
         <div className="mt-2 overflow-hidden rounded-lg border border-frost-300 bg-white">

@@ -142,3 +142,62 @@ describe("PlaceField live suggestions", () => {
     expect(screen.queryByText("fake-map-confirm")).toBeNull();
   });
 });
+
+describe("PlaceField pinned venue", () => {
+  const venue = {
+    label: "Hotel Indonesia Kempinski, Jalan M.H. Thamrin, Jakarta, Java, Indonesia",
+    lat: -6.1952375,
+    lng: 106.8221687,
+  };
+
+  it("menawarkan venue saat field kosong difokuskan", () => {
+    render(<PlaceField label="To" value={null} onChange={() => {}} pinnedPlace={venue} />);
+    expect(screen.queryByText(venue.label)).toBeNull();
+
+    fireEvent.focus(screen.getByLabelText("To"));
+
+    expect(screen.getByRole("button", { name: venue.label })).toBeDefined();
+  });
+
+  it("mengirim label dan koordinat venue ketika dipilih", () => {
+    const onChange = vi.fn();
+    render(<PlaceField label="To" value={null} onChange={onChange} pinnedPlace={venue} />);
+    fireEvent.focus(screen.getByLabelText("To"));
+
+    fireEvent.click(screen.getByRole("button", { name: venue.label }));
+
+    expect(onChange).toHaveBeenCalledWith({ typed: "", ...venue });
+  });
+
+  it("mempertahankan tombol venue saat fokus berpindah dari input dengan keyboard", () => {
+    const onChange = vi.fn();
+    render(<PlaceField label="To" value={null} onChange={onChange} pinnedPlace={venue} />);
+    const input = screen.getByLabelText("To");
+    fireEvent.focus(input);
+    const venueButton = screen.getByRole("button", { name: venue.label });
+
+    fireEvent.blur(input, { relatedTarget: venueButton });
+    venueButton.focus();
+
+    expect(screen.getByRole("button", { name: venue.label })).toBe(venueButton);
+    expect(document.activeElement).toBe(venueButton);
+    venueButton.click();
+    expect(onChange).toHaveBeenCalledWith({ typed: "", ...venue });
+  });
+
+  it("menyembunyikan venue ketika user mulai mengetik", () => {
+    vi.stubGlobal("fetch", mockFetch({ candidates: [] }));
+    render(<PlaceField label="To" value={null} onChange={() => {}} pinnedPlace={venue} />);
+    const input = screen.getByLabelText("To");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "Mon" } });
+
+    expect(screen.queryByText(venue.label)).toBeNull();
+  });
+
+  it("field tanpa pinned venue tetap kosong ketika difokuskan", () => {
+    render(<PlaceField label="From" value={null} onChange={() => {}} />);
+    fireEvent.focus(screen.getByLabelText("From"));
+    expect(screen.queryByText(venue.label)).toBeNull();
+  });
+});

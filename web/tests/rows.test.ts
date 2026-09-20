@@ -31,7 +31,7 @@ const input: Submission = {
     oneWayKm: 35.3, distanceSource: "maps",
   }],
   flights: [{ from: "CGK", via: "SIN", to: "AMS", cabinClass: "Economy" }],
-  hotels: [{ city: "Jakarta", star: 4, rooms: 1, nights: 2 }],
+  hotels: [{ star: 4, rooms: 1, nights: 2 }],
 };
 
 describe("computeSubmission", () => {
@@ -96,6 +96,23 @@ describe("computeSubmission", () => {
     const withNew: Submission = { ...input, guestCategory: undefined, phoneNumber: "+62 812-345-678", organization: "CarbonEthics" };
     const row = buildSubmissionRow("id-4", AT, withNew, computeSubmission(withNew, rc, airports), "1.0.0");
     expect(row.slice(0, 8)).toEqual(["id-4", AT, "jakarta-summit", "Test Guest", "guest@example.com", "", "+62 812-345-678", "CarbonEthics"]);
+  });
+
+  it("mengosongkan slot kota hotel legacy tanpa mengubah panjang 44 kolom", () => {
+    const legacy = {
+      ...input,
+      hotels: [{ city: "Jakarta", star: 4, rooms: 1, nights: 2 }],
+    } as unknown as Submission;
+    const computed = computeSubmission(legacy, rc, airports);
+    const hotelRows = buildDetailRows("id-hotel", AT, legacy, computed, "1.0.0", V)
+      .filter((row) => row[8] === "accommodation");
+
+    expect(hotelRows.length).toBeGreaterThan(0);
+    for (const row of hotelRows) {
+      expect(row).toHaveLength(44);
+      expect(row[24]).toBe("");
+      expect(row[25]).toBe(4);
+    }
   });
 
   it("rateCardVersion stabil untuk isi yang sama", () => {

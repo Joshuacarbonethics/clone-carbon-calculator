@@ -100,10 +100,11 @@ describe("Hotel", () => {
     expect(add.className).not.toContain("border-dashed");
   });
 
-  it("tidak ada field nama hotel", () => {
+  it("tidak ada field nama hotel maupun kota -- cuma bintang, kamar, dan malam", () => {
     render(<Hotel rateCard={rc} value={[]} onChange={noop} onNext={noop} onBack={noop} />);
     expect(screen.queryByLabelText(/hotel name/i)).toBeNull();
-    expect(screen.getByLabelText("City")).toBeDefined();
+    expect(screen.queryByLabelText("City")).toBeNull();
+    expect(screen.getByLabelText("Rooms")).toBeDefined();
   });
 
   it("menggunakan footer footprint tanpa tombol Back", () => {
@@ -162,7 +163,6 @@ describe("Hotel batas kamar/malam sama dengan schema", () => {
     const onNext = vi.fn();
     const onChange = vi.fn();
     render(<Hotel rateCard={rc} value={[]} onChange={onChange} onNext={onNext} onBack={noop} />);
-    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Jakarta" } });
     fireEvent.click(screen.getByLabelText("4 ★"));
     const set = (label: string, v: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: v } });
     const submit = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -207,7 +207,14 @@ describe("Hotel batas kamar/malam sama dengan schema", () => {
     set("Nights", "60");
     submit();
     expect(onNext).toHaveBeenCalled();
-    expect(onChange).toHaveBeenCalledWith([{ city: "Jakarta", star: 4, rooms: 50, nights: 60 }]);
+    expect(onChange).toHaveBeenCalledWith([{ star: 4, rooms: 50, nights: 60 }]);
+  });
+
+  it("bintang, kamar, dan malam sudah cukup untuk lanjut tanpa kota", () => {
+    const { submit, onNext } = renderHotel();
+    expect(screen.queryByLabelText("City")).toBeNull();
+    submit();
+    expect(onNext).toHaveBeenCalled();
   });
 });
 

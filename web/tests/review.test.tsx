@@ -50,6 +50,21 @@ describe("Review", () => {
     expect(screen.queryByText(/Participant|VIP/)).toBeNull();
   });
 
+  it("menampilkan hotel tanpa baris kota", () => {
+    stubFetch(() => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const draft = initialState("").draft;
+    draft.modes.hotel = true;
+    draft.data.hotels = [{ star: 4, rooms: 2, nights: 3 }];
+
+    render(<Review draft={draft} onEdit={() => {}} onAddCategory={() => {}} onBack={() => {}} onDone={() => {}} />);
+
+    const hotel = screen.getByRole("region", { name: "Hotel Stays" });
+    expect(within(hotel).queryByText("City")).toBeNull();
+    expect(within(hotel).getByText("4 ★")).toBeDefined();
+    expect(within(hotel).getByText("2")).toBeDefined();
+    expect(within(hotel).getByText("3")).toBeDefined();
+  });
+
   it("uses the approved Add new and pencil Edit actions", () => {
     stubFetch(() => new Response(JSON.stringify({ ok: true }), { status: 200 }));
     const onAddCategory = vi.fn();

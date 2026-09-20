@@ -10,21 +10,21 @@ import { appendItemWithinLimit, canAddItem } from "../components/itemLimits";
 import { useAutoSaveValidItems } from "../components/useAutoSaveValidItems";
 
 type H = Submission["hotels"][number];
-interface Local { id: string; city: string; star: string; rooms: string; nights: string }
+interface Local { id: string; star: string; rooms: string; nights: string }
 
 let idSeq = 0;
 const makeId = () => `hotel-${++idSeq}`;
-const empty = (): Local => ({ id: makeId(), city: "", star: "", rooms: "1", nights: "1" });
-const toLocal = (h: H): Local => ({ id: makeId(), city: h.city, star: String(h.star), rooms: String(h.rooms), nights: String(h.nights) });
+const empty = (): Local => ({ id: makeId(), star: "", rooms: "1", nights: "1" });
+const toLocal = (h: H): Local => ({ id: makeId(), star: String(h.star), rooms: String(h.rooms), nights: String(h.nights) });
 
 function toHotel(hotel: Local): H | null {
   const star = Number(hotel.star);
   const rooms = Number(hotel.rooms);
   const nights = Number(hotel.nights);
-  if (!hotel.city.trim() || ![2, 3, 4, 5].includes(star)) return null;
+  if (![2, 3, 4, 5].includes(star)) return null;
   if (!Number.isInteger(rooms) || rooms < LIMITS.rooms.min || rooms > LIMITS.rooms.max) return null;
   if (!Number.isInteger(nights) || nights < LIMITS.nights.min || nights > LIMITS.nights.max) return null;
-  return { city: hotel.city.trim(), star: star as H["star"], rooms, nights };
+  return { star: star as H["star"], rooms, nights };
 }
 
 interface Props {
@@ -66,7 +66,6 @@ export function Hotel({ rateCard, value, onChange, onNext, previewTotal = () => 
       e.scope = `Add at most ${LIMITS.itemsPerScope.max} hotel stays`;
     }
     items.forEach((h) => {
-      if (!h.city.trim()) e[`${h.id}.city`] = "Enter the city";
       if (!h.star) e[`${h.id}.star`] = "Choose a star rating";
       const rooms = countError(h.rooms, LIMITS.rooms);
       const nights = countError(h.nights, LIMITS.nights);
@@ -113,9 +112,6 @@ export function Hotel({ rateCard, value, onChange, onNext, previewTotal = () => 
               Remove
             </button>
           </div>
-          <Field label="City" error={errors[`${h.id}.city`]}>
-            {(a) => <input {...a} className={input} value={h.city} onChange={(e) => update(h.id, { city: e.target.value })} />}
-          </Field>
           <ChipGroup legend="Star rating" name={`star-${h.id}`} value={h.star} error={errors[`${h.id}.star`]}
             options={rateCard.hotel.map((o) => ({ value: String(o.star), label: `${o.star} ★` }))}
             onChange={(v) => update(h.id, { star: v })} />

@@ -10,6 +10,12 @@ import { appendItemWithinLimit, canAddItem } from "../components/itemLimits";
 import { PlaceField, type Place } from "../components/PlaceField";
 import { useAutoSaveValidItems } from "../components/useAutoSaveValidItems";
 
+export const EVENT_VENUE = {
+  label: "Hotel Indonesia Kempinski, Jalan M.H. Thamrin, Jakarta, Java, Indonesia",
+  lat: -6.1952375,
+  lng: 106.8221687,
+};
+
 type Trip = Submission["ground"][number];
 
 interface Local {
@@ -239,7 +245,13 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
                 onChange={(v) => update(t.id, { choice: v })} />
             )}
             <PlaceField label="From" value={t.from} error={errors[`${t.id}.from`]} onChange={(p) => update(t.id, { from: p, km: null, estimated: false })} />
-            <PlaceField label="To" value={t.to} error={errors[`${t.id}.to`]} onChange={(p) => update(t.id, { to: p, km: null, estimated: false })} />
+            <PlaceField
+              label="To"
+              value={t.to}
+              error={errors[`${t.id}.to`]}
+              pinnedPlace={EVENT_VENUE}
+              onChange={(p) => update(t.id, { to: p, km: null, estimated: false })}
+            />
             {t.km !== null && <p className="-mt-1 mb-3 text-[10px] text-frost-700">≈ {t.km} km each way{t.estimated ? " (estimated)" : ""}</p>}
             {errors[`${t.id}.km`] && (t.km === null || t.km > LIMITS.oneWayKm.max) && (
               <p className="-mt-2 mb-3.5 text-[13px] font-semibold text-coral-700">{errors[`${t.id}.km`]}</p>

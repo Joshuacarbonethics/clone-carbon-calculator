@@ -17,9 +17,12 @@ import { Result } from "./screens/Result";
 import { Review } from "./screens/Review";
 import {
   clearDraft,
+  clearResult,
   initialState,
   loadDraft,
+  loadResult,
   saveDraft,
+  saveResult,
   selectedTravelSteps,
   wizardReducer,
   type Modes as ModesValue,
@@ -62,6 +65,11 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
   function back() {
     dispatch({ type: "back" });
   }
+
+  useEffect(() => {
+    const saved = loadResult(event);
+    if (saved) dispatch({ type: "restoreResult", saved });
+  }, [event]);
 
   useEffect(() => {
     if (step !== "result") saveDraft(draft);
@@ -184,6 +192,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
         }}
         onDone={(result) => {
           clearDraft();
+          saveResult({ event: draft.data.event, result, showFlight: draft.modes.flight });
           dispatch({ type: "done", result });
         }}
       />
@@ -194,6 +203,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
         result={state.result}
         showFlight={draft.modes.flight}
         onRestart={() => {
+          clearResult();
           dispatch({ type: "restart" });
         }}
       />

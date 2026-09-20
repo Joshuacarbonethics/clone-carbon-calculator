@@ -73,7 +73,7 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
       </div>
       <ul className="mb-4 list-disc pl-4 text-[12.5px] leading-relaxed text-muted">
         {showFlight && <li>Flight emissions include non-CO₂ effects (radiative forcing).</li>}
-        <li>Factors: UK Government (DESNZ) 2026, NZ Ministry for the Environment 2026, Greenview 2026.</li>
+        <li>Factors: UK Government 2026, NZ Ministry for the Environment 2026, Greenview 2026.</li>
       </ul>
       <div className="mb-4 flex justify-center">
         <ArrowButton type="button" variant="outline" onClick={onRestart}>Start over</ArrowButton>

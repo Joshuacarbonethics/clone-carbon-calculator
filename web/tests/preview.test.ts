@@ -31,7 +31,7 @@ const input: Submission = {
     distanceSource: "maps",
   }],
   flights: [{ from: "CGK", to: "SIN", cabinClass: "Economy" }],
-  hotels: [{ city: "Jakarta", star: 4, rooms: 1, nights: 2 }],
+  hotels: [{ star: 4, rooms: 1, nights: 2 }],
 };
 
 describe("previewSubmissionKg", () => {

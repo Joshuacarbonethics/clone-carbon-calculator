@@ -32,6 +32,7 @@ export type WizardAction =
   | { type: "cacheAirport"; airport: Airport }
   | { type: "done"; result: Result }
   | { type: "restore"; draft: Draft }
+  | { type: "restoreResult"; saved: SavedResult }
   | { type: "restart" };
 
 export function stepsFor(m: Modes): Step[] {
@@ -122,6 +123,16 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
       return { ...state, step: "result", result: action.result };
     case "restore":
       return { ...state, draft: action.draft };
+    case "restoreResult":
+      return {
+        ...state,
+        step: "result",
+        result: action.saved.result,
+        draft: {
+          ...state.draft,
+          modes: { ...state.draft.modes, flight: action.saved.showFlight },
+        },
+      };
     case "restart":
       // ID kiriman baru, bukan cuma layar kembali ke awal -- ini submission yang berbeda,
       // bukan lanjutan yang satu id-nya dipakai lagi.
@@ -161,4 +172,35 @@ export function saveDraft(d: Draft): void {
 
 export function clearDraft(): void {
   try { localStorage.removeItem(KEY); } catch { /* abaikan */ }
+}
+
+const RESULT_KEY = "ecc-result-v2";
+const LEGACY_RESULT_KEY = "ecc-result-v1";
+
+export interface SavedResult {
+  event: string;
+  result: Result;
+  showFlight: boolean;
+}
+
+export function loadResult(event: string): SavedResult | null {
+  try {
+    const raw = localStorage.getItem(RESULT_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as SavedResult;
+    return saved.event === event ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveResult(saved: SavedResult): void {
+  try { localStorage.setItem(RESULT_KEY, JSON.stringify(saved)); } catch { /* storage diblokir: abaikan */ }
+}
+
+export function clearResult(): void {
+  try {
+    localStorage.removeItem(RESULT_KEY);
+    localStorage.removeItem(LEGACY_RESULT_KEY);
+  } catch { /* abaikan */ }
 }

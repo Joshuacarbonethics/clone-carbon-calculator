@@ -158,8 +158,9 @@ export function buildDetailRows(
       g?.destinationTyped ?? "", g?.destinationLabel ?? "", latlng(g?.destinationLatLng),
       // 19-23 origin_airport, transit_airport, destination_airport, haul_band, cabin_class
       seg[0], f?.via ?? "", seg[1], it.haulBand, f?.cabinClass ?? "",
-      // 24-27 city, star_rating, rooms, nights
-      h?.city ?? "", h?.star ?? "", h?.rooms ?? "", h?.nights ?? "",
+      // 24-27 city, star_rating, rooms, nights. Slot city tetap ada dan kosong agar
+      // baris tetap 44 kolom untuk Apps Script serta riwayat sheet lama tetap sejajar.
+      "", h?.star ?? "", h?.rooms ?? "", h?.nights ?? "",
       // 28    one_way_km
       it.oneWayKm,
       // 29    distance_source
