@@ -217,7 +217,7 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
     car: "Car",
     motorcycle: "Motorcycle",
     bus: "Bus",
-    minibus: "Mini Bus (Angkot/Jaklingko)",
+    "mini-bus-angkot-jaklingko": "Mini Bus (Angkot/Jaklingko)",
   };
   const choiceLabels: Record<string, string> = {
     petrol: "Petrol",
@@ -238,7 +238,9 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
     badge: `TRIP ${index + 1}`,
     rows: [
       { label: "How did you travel?", value: modeLabels[ground.mode] ?? ground.mode },
-      ...(ground.choice ? [{ label: "Fuel", value: choiceLabels[ground.choice] ?? ground.choice }] : []),
+      ...(ground.choice && ground.choice !== "no-choice"
+        ? [{ label: "Fuel", value: choiceLabels[ground.choice] ?? ground.choice }]
+        : []),
       { label: "From", value: ground.originLabel },
       { label: "To", value: ground.destinationLabel },
       { label: "Distance", value: `${ground.oneWayKm} km each way` },

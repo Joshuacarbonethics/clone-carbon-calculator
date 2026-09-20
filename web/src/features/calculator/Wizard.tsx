@@ -80,7 +80,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
   }, [step]);
 
   function saveModes(modes: ModesValue) {
-    const nextCategory = state.returnToReview
+    const nextCategory = state.completePendingTravel
       ? selectedTravelSteps(modes).find((candidate) => !draft.modes[candidate] || !hasCompletedData(draft.data, candidate))
       : undefined;
     dispatch({ type: "setModes", modes });
@@ -98,6 +98,18 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
   }
 
   function finishTravelStep(completedStep: TravelStep) {
+    if (state.completePendingTravel) {
+      const selected = selectedTravelSteps(draft.modes);
+      const completedIndex = selected.indexOf(completedStep);
+      const remaining = [
+        ...selected.slice(completedIndex + 1),
+        ...selected.slice(0, completedIndex),
+      ];
+      const nextIncomplete = remaining.find((candidate) => !hasCompletedData(draft.data, candidate));
+      dispatch(nextIncomplete ? { type: "goto", step: nextIncomplete } : { type: "next" });
+      return;
+    }
+
     if (state.returnToReview) {
       dispatch({ type: "next" });
       return;
@@ -165,7 +177,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
       <Review
         draft={draft}
         onBack={back}
-        onAddCategory={() => dispatch({ type: "goto", step: "modes" })}
+        onAddCategory={() => dispatch({ type: "addCategories" })}
         addCategoryRef={addCategoryRef}
         onEdit={(destination) => {
           dispatch({ type: "goto", step: destination });

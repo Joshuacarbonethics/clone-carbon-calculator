@@ -62,6 +62,32 @@ describe("Review", () => {
     expect(onEdit).toHaveBeenCalledWith("about");
   });
 
+  it("shows the public Mini Bus label and hides its internal no-choice value", () => {
+    stubFetch(() => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const draft = initialState("").draft;
+    draft.modes.ground = true;
+    draft.data.ground = [{
+      mode: "mini-bus-angkot-jaklingko",
+      choice: "no-choice",
+      originTyped: "Jakarta",
+      originLabel: "Jakarta",
+      originLatLng: { lat: -6.2, lng: 106.8 },
+      destinationTyped: "Bogor",
+      destinationLabel: "Bogor",
+      destinationLatLng: { lat: -6.6, lng: 106.8 },
+      oneWayKm: 50,
+      distanceSource: "maps",
+    }];
+
+    render(<Review draft={draft} onEdit={() => {}} onAddCategory={() => {}} onBack={() => {}} onDone={() => {}} />);
+
+    const ground = screen.getByRole("region", { name: "Land Travel" });
+    expect(within(ground).getByText("Mini Bus (Angkot/Jaklingko)")).toBeDefined();
+    expect(within(ground).queryByText("mini-bus-angkot-jaklingko")).toBeNull();
+    expect(within(ground).queryByText("Fuel")).toBeNull();
+    expect(within(ground).queryByText("no-choice")).toBeNull();
+  });
+
   it("gagal simpan: tampilkan Not saved yet dan JANGAN pindah ke hasil", async () => {
     stubFetch(() => new Response(JSON.stringify({ ok: false, error: "Not saved yet" }), { status: 502 }));
     const onDone = vi.fn();

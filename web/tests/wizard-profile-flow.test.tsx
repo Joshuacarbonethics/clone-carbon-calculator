@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Wizard } from "@/src/features/calculator/Wizard";
 import { initialState } from "@/src/features/calculator/state";
 import { buildRateCard } from "@/src/lib/ratecard";
@@ -8,7 +8,10 @@ import { RATE_CARD_ROWS } from "./fixtures/ratecard";
 const rateCard = buildRateCard(RATE_CARD_ROWS);
 
 beforeEach(() => localStorage.clear());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function openAbout() {
   render(<Wizard rateCard={rateCard} event="Test Event" />);
@@ -33,6 +36,37 @@ function openReviewWithCompletedFlight() {
     phoneNumber: "+62 812 3456",
     organization: "CarbonEthics",
     flights: [{ from: "UPG", to: "CGK", cabinClass: "Economy" }],
+  };
+  localStorage.setItem("ecc-draft-v1", JSON.stringify(draft));
+
+  openAbout();
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  expect(screen.getByRole("heading", { name: "Review" })).toBeDefined();
+}
+
+function openReviewWithCompletedGround() {
+  const draft = initialState("Test Event").draft;
+  draft.modes = { ground: true, flight: false, hotel: false };
+  draft.data = {
+    ...draft.data,
+    name: "Budi",
+    email: "budi@example.com",
+    phoneNumber: "+62 812 3456",
+    organization: "CarbonEthics",
+    ground: [{
+      mode: "car",
+      choice: "petrol",
+      originTyped: "Jakarta",
+      originLabel: "Jakarta",
+      originLatLng: { lat: -6.2, lng: 106.8 },
+      destinationTyped: "Bogor",
+      destinationLabel: "Bogor",
+      destinationLatLng: { lat: -6.6, lng: 106.8 },
+      oneWayKm: 50,
+      distanceSource: "maps",
+    }],
   };
   localStorage.setItem("ecc-draft-v1", JSON.stringify(draft));
 
@@ -174,6 +208,31 @@ describe("Wizard redesigned profile flow", () => {
     expect(screen.getByRole("heading", { name: "About You" })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
+    expect(screen.getByRole("heading", { name: "Review" })).toBeDefined();
+  });
+
+  it("visits every newly selected category before returning to Review", async () => {
+    const upg = { iata: "UPG", name: "Sultan Hasanuddin International Airport", city: "Makassar", country: "Indonesia", lat: -5.0616, lng: 119.554, type: "large_airport" };
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ results: [upg] }), { status: 200 }))));
+    openReviewWithCompletedGround();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add new" }));
+    fireEvent.click(screen.getByLabelText("Air Travel"));
+    fireEvent.click(screen.getByLabelText("Hotel Stays"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("heading", { name: "Air Travel" })).toBeDefined();
+
+    fireEvent.focus(screen.getByRole("combobox", { name: "From" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Makassar \(UPG\)/ }));
+    fireEvent.focus(screen.getByRole("combobox", { name: "To" }));
+    fireEvent.click(screen.getByRole("option", { name: /Jakarta \(CGK\)/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Economy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByRole("heading", { name: "Hotel Stays" })).toBeDefined();
+
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Jakarta" } });
+    fireEvent.click(screen.getByRole("radio", { name: /^3/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(screen.getByRole("heading", { name: "Review" })).toBeDefined();
   });
 });

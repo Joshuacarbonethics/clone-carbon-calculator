@@ -17,6 +17,7 @@ export interface Result { groundKg: number; flightKg: number; hotelKg: number; t
 export interface WizardState {
   step: Step;
   returnToReview: boolean;
+  completePendingTravel: boolean;
   draft: Draft;
   result: Result | null;
 }
@@ -24,6 +25,7 @@ export interface WizardState {
 export type WizardAction =
   | { type: "next" }
   | { type: "back" }
+  | { type: "addCategories" }
   | { type: "goto"; step: Step }
   | { type: "setModes"; modes: Modes }
   | { type: "setData"; data: Partial<Submission> }
@@ -54,6 +56,7 @@ export function initialState(event: string): WizardState {
   return {
     step: "intro",
     returnToReview: false,
+    completePendingTravel: false,
     result: null,
     draft: {
       submissionId: newId(),
@@ -72,16 +75,21 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
   const i = steps.indexOf(state.step);
   switch (action.type) {
     case "next":
-      if (state.returnToReview) return { ...state, step: "review", returnToReview: false };
+      if (state.returnToReview) return { ...state, step: "review", returnToReview: false, completePendingTravel: false };
       return { ...state, step: steps[Math.min(i + 1, steps.length - 1)] };
     case "back":
-      if (state.returnToReview && state.step === "modes") return { ...state, step: "review", returnToReview: false };
+      if (state.returnToReview && state.step === "modes") {
+        return { ...state, step: "review", returnToReview: false, completePendingTravel: false };
+      }
       return { ...state, step: steps[Math.max(i - 1, 0)] };
+    case "addCategories":
+      return { ...state, step: "modes", returnToReview: true, completePendingTravel: true };
     case "goto":
       return {
         ...state,
         step: action.step,
         returnToReview: state.step === "review" ? true : state.returnToReview,
+        completePendingTravel: state.step === "review" ? false : state.completePendingTravel,
       };
     case "setModes":
       return {
