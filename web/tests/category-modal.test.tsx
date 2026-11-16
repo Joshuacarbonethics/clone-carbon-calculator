@@ -10,7 +10,7 @@ describe("CategoryModal", () => {
   it("is an accessible named dialog and focuses its close button", () => {
     render(<CategoryModal value={selectedFlight} onSave={() => {}} onClose={() => {}} />);
 
-    expect(screen.getByRole("dialog", { name: "Add category" })).toBeDefined();
+    expect(screen.getByRole("dialog", { name: "Choose category" })).toBeDefined();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close category selection" }));
     expect(screen.getByLabelText("Air Travel")).toHaveProperty("checked", true);
   });
@@ -63,7 +63,7 @@ describe("CategoryModal", () => {
     const onClose = vi.fn();
     render(<CategoryModal value={selectedFlight} onSave={() => {}} onClose={onClose} />);
 
-    fireEvent.click(screen.getByRole("dialog", { name: "Add category" }));
+    fireEvent.click(screen.getByRole("dialog", { name: "Choose category" }));
     expect(onClose).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByTestId("category-modal-backdrop"));

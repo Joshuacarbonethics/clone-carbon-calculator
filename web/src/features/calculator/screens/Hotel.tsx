@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import type { RateCard } from "@/src/lib/ratecard";
 import { LIMITS, type Submission } from "@/src/lib/schema";
@@ -33,10 +34,11 @@ interface Props {
   onChange: (v: H[]) => void;
   onNext: () => void;
   onBack?: () => void;
+  onRemoveCategory?: () => void;
   previewTotal?: (patch: { hotels: H[] }) => number;
 }
 
-export function Hotel({ rateCard, value, onChange, onNext, previewTotal = () => 0 }: Props) {
+export function Hotel({ rateCard, value, onChange, onNext, onRemoveCategory, previewTotal = () => 0 }: Props) {
   const [items, setItems] = useState<Local[]>(() => (value.length ? value.map(toLocal) : [empty()]));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const update = (id: string, p: Partial<Local>) => {
@@ -47,7 +49,8 @@ export function Hotel({ rateCard, value, onChange, onNext, previewTotal = () => 
       return nextErrors;
     });
   };
-  const input = "h-9 w-full rounded-md border border-line px-3 text-[11px] aria-[invalid=true]:border-coral-500";
+  const input =
+    "h-[38px] w-full rounded-[8px] border border-[#e0e0e0] bg-[#fdfdfd] px-[12px] py-[8px] text-[14px] font-normal leading-[22px] tracking-[0.14px] text-[#403b3c] outline-none transition focus:border-[#0a3e6d] focus:shadow-[0px_0px_0px_4px_rgba(157,209,255,0.2),0px_1px_2px_0px_rgba(0,0,0,0.25)] aria-[invalid=true]:border-coral-500";
 
   // Batasnya diambil dari schema.ts, bukan disalin: batas klien yang lebih longgar
   // (mis. menerima 2,5 kamar atau 9999 malam) baru ketahuan di langkah Submit sebagai
@@ -86,51 +89,95 @@ export function Hotel({ rateCard, value, onChange, onNext, previewTotal = () => 
 
   return (
     <>
-      <div className="mb-4 flex items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[20px] font-medium tracking-tight text-label" tabIndex={-1}>Hotel Stays</h1>
-          <p className="mt-1 text-[10px] text-muted">Add each hotel where you stayed for this event.</p>
-        </div>
+      <div className="mb-[24px] flex flex-col gap-[8px] text-[#403b3c]">
+        <h1 className="text-[24px] font-normal leading-[32px] tracking-[-0.12px] text-[#403b3c]" tabIndex={-1}>
+          Hotel Stays
+        </h1>
+        <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#403b3c]">
+          Add each hotel where you stayed for this event.
+        </p>
+      </div>
+      <div className="flex flex-col gap-[16px] pb-[24px]">
+        {items.map((h, i) => (
+          <div key={h.id} className="flex flex-col gap-[16px] rounded-[10px] border border-[#e0e0e0] bg-[#fdfdfd] p-[20px]">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[12px] font-light uppercase leading-[16px] tracking-[0.36px] text-[#495f72]">
+                STAY {i + 1}
+              </h2>
+              <button
+                type="button"
+                className="cursor-pointer text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2"
+                onClick={() => {
+                  if (items.length === 1 && onRemoveCategory) {
+                    onRemoveCategory();
+                    return;
+                  }
+                  setItems((current) => current.length === 1 ? [empty()] : current.filter((item) => item.id !== h.id));
+                }}
+              >
+                Remove
+              </button>
+            </div>
+            <div className="flex flex-col gap-[16px]">
+              <ChipGroup
+                legend="Star rating"
+                name={`star-${h.id}`}
+                value={h.star}
+                error={errors[`${h.id}.star`]}
+                options={rateCard.hotel.map((o) => ({ value: String(o.star), label: `${o.star} ★` }))}
+                onChange={(v) => update(h.id, { star: v })}
+              />
+              <div className="flex gap-3">
+                <div className="flex-1">
+                  <Field label="Rooms" error={errors[`${h.id}.rooms`]}>
+                    {(a) => (
+                      <input
+                        {...a}
+                        type="number"
+                        step="1"
+                        min={LIMITS.rooms.min}
+                        max={LIMITS.rooms.max}
+                        inputMode="numeric"
+                        className={input}
+                        value={h.rooms}
+                        onChange={(e) => update(h.id, { rooms: e.target.value })}
+                      />
+                    )}
+                  </Field>
+                </div>
+                <div className="flex-1">
+                  <Field label="Nights" error={errors[`${h.id}.nights`]}>
+                    {(a) => (
+                      <input
+                        {...a}
+                        type="number"
+                        step="1"
+                        min={LIMITS.nights.min}
+                        max={LIMITS.nights.max}
+                        inputMode="numeric"
+                        className={input}
+                        value={h.nights}
+                        onChange={(e) => update(h.id, { nights: e.target.value })}
+                      />
+                    )}
+                  </Field>
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
         <button
           type="button"
           disabled={!canAddItem(items.length, LIMITS.itemsPerScope.max)}
           onClick={() => setItems((current) => appendItemWithinLimit(current, empty, LIMITS.itemsPerScope.max))}
-          className="shrink-0 pb-0.5 text-[10px] font-medium text-navy disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full cursor-pointer items-center justify-center gap-[5px] rounded-[12px] px-[16px] py-[4px] text-[12px] font-medium leading-[16px] tracking-[0.36px] text-[#0a3e6d] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <span aria-hidden>+</span> Add another stay
+          <Image src="/figma/plus-12.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
+          <span>Add another stay</span>
         </button>
       </div>
-      {items.map((h, i) => (
-        <div key={h.id} className="mb-3 rounded-[10px] border border-line bg-white p-3">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-[10px] font-medium uppercase tracking-[0.04em] text-frost-700">Stay {i + 1}</h2>
-            <button
-              type="button"
-              className="text-[10px] font-medium text-navy underline underline-offset-2"
-              onClick={() => setItems((current) => current.length === 1 ? [empty()] : current.filter((item) => item.id !== h.id))}
-            >
-              Remove
-            </button>
-          </div>
-          <ChipGroup legend="Star rating" name={`star-${h.id}`} value={h.star} error={errors[`${h.id}.star`]}
-            options={rateCard.hotel.map((o) => ({ value: String(o.star), label: `${o.star} ★` }))}
-            onChange={(v) => update(h.id, { star: v })} />
-          <div className="flex gap-3">
-            <div className="flex-1">
-              <Field label="Rooms" error={errors[`${h.id}.rooms`]}>
-                {(a) => <input {...a} type="number" step="1" min={LIMITS.rooms.min} max={LIMITS.rooms.max} inputMode="numeric" className={input} value={h.rooms} onChange={(e) => update(h.id, { rooms: e.target.value })} />}
-              </Field>
-            </div>
-            <div className="flex-1">
-              <Field label="Nights" error={errors[`${h.id}.nights`]}>
-                {(a) => <input {...a} type="number" step="1" min={LIMITS.nights.min} max={LIMITS.nights.max} inputMode="numeric" className={input} value={h.nights} onChange={(e) => update(h.id, { nights: e.target.value })} />}
-              </Field>
-            </div>
-          </div>
-        </div>
-      ))}
       {errors.scope && items.length > LIMITS.itemsPerScope.max && (
-        <p className="mb-2 text-[13px] font-semibold text-coral-700">{errors.scope}</p>
+        <p className="mb-2 text-[12px] font-semibold text-coral-700">{errors.scope}</p>
       )}
       <CarbonFooter totalKg={previewTotal({ hotels: validHotels })} onNext={next} />
     </>

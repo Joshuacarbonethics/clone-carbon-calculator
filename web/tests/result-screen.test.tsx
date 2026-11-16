@@ -29,7 +29,7 @@ describe("Result — redesigned footprint and absorption flow", () => {
   it("shows the total and category breakdown with the Figma labels", () => {
     renderResult();
 
-    expect(screen.getByRole("heading", { name: "Your total carbon emissions" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Your total carbon footprint" })).toBeDefined();
     expect(screen.getByText("422.8")).toBeDefined();
     expect(screen.getByText("Land Travel")).toBeDefined();
     expect(screen.getByText("Air Travel")).toBeDefined();
@@ -87,8 +87,8 @@ describe("Result — redesigned footprint and absorption flow", () => {
   it("derives the mangrove quantity and links View Detail to the temporary B2C site", () => {
     renderResult();
 
-    expect(screen.getAllByText("4 mangroves")).toHaveLength(2);
-    expect(screen.getByText("Rp125.000")).toBeDefined();
+    expect(screen.getByText("4 mangroves")).toBeDefined();
+    expect(screen.getByText(/Rp125\.000/)).toBeDefined();
     const link = screen.getByRole("link", { name: "View Detail" });
     expect(link.getAttribute("href")).toBe("https://web-staging.carbonethics.co/");
     expect(link.getAttribute("target")).toBe("_blank");

@@ -8,8 +8,8 @@ describe("Intro", () => {
 
     const logo = screen.getByAltText("CarbonEthics");
     expect(logo.getAttribute("src")).toContain("Logo_Horizontal_White.png");
-    expect(screen.getByRole("heading", { name: "Carbon Footprint Calculator" })).toBeDefined();
-    expect(screen.getByText(/Indonesia International Sustainability Forum/)).toBeDefined();
+    expect(screen.getByRole("heading", { name: /Carbon Footprint Calculator/ })).toBeDefined();
+    expect(screen.getAllByText(/Indonesia International Sustainability Forum/).length).toBeGreaterThan(0);
     expect(screen.getByText("Where you travelled from")).toBeDefined();
     expect(screen.getByText("Your airports, if you flew")).toBeDefined();
     expect(screen.getByText("Your hotel and number of nights")).toBeDefined();

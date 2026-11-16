@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import type { Modes } from "../state";
 
 const CATEGORY_OPTIONS = [
-  { key: "ground", label: "Land Travel", icon: "/5. Iconography/Map icon Blue.png" },
-  { key: "flight", label: "Air Travel", icon: "/5. Iconography/Business Travel – Flights_Blue.png" },
-  { key: "hotel", label: "Hotel Stays", icon: "/5. Iconography/Accomodation_Blue.png" },
+  { key: "ground", label: "Land Travel", icon: "/figma/car-16.svg" },
+  { key: "flight", label: "Air Travel", icon: "/figma/plane-16.svg" },
+  { key: "hotel", label: "Hotel Stays", icon: "/figma/bed-16.svg" },
 ] as const;
 
 interface Props {
@@ -61,7 +61,7 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
 
   return (
     <div
-      className="absolute inset-0 z-50 flex items-center justify-center bg-[#173b5d]/50 px-[18px] py-6"
+      className="absolute inset-0 z-50 flex items-center justify-center bg-[rgba(52,64,84,0.6)] px-[24px] py-6"
       data-testid="category-modal-backdrop"
       onClick={onClose}
     >
@@ -70,34 +70,41 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="category-modal-title"
-        className="w-full max-w-[370px] overflow-hidden rounded-2xl bg-white shadow-xl"
+        className="w-full max-w-[382px] rounded-[20px] bg-[#0a3e6d]"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex min-h-16 items-center justify-between bg-navy px-5 py-4 text-white">
-          <h2 id="category-modal-title" className="text-sm font-medium">Add category</h2>
+        <div className="flex items-start justify-between rounded-t-[20px] bg-[#0a3e6d] p-[24px] text-[#fdfdfd]">
+          <div className="flex max-w-[291px] flex-col gap-[4px]">
+            <h2 id="category-modal-title" className="text-[16px] font-medium leading-[24px] text-[#fdfdfd]">
+              Choose category
+            </h2>
+            <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#fdfdfd]">
+              Choose the activity categories that apply to you to calculate your carbon footprint.
+            </p>
+          </div>
           <button
             ref={closeRef}
             type="button"
             aria-label="Close category selection"
             onClick={onClose}
-            className="grid h-6 w-6 place-items-center rounded-full bg-white text-lg font-semibold leading-none text-navy outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            className="relative size-[24px] shrink-0 cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
-            <span aria-hidden>×</span>
+            <Image src="/figma/modal-close.svg" alt="" width={24} height={24} unoptimized className="size-[24px]" />
           </button>
         </div>
 
-        <div className="px-5 pb-6 pt-5">
-          <fieldset className="space-y-3 border-0 p-0">
+        <div className="flex w-full flex-col items-end gap-[30px] rounded-[20px] bg-white p-[24px]">
+          <fieldset className="flex w-full flex-col gap-[16px] border-0 p-0">
             <legend className="sr-only">Travel categories</legend>
             {CATEGORY_OPTIONS.map((option) => (
               <label
                 key={option.key}
-                className="flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border border-line bg-white px-3 py-2.5 transition focus-within:border-navy focus-within:ring-2 focus-within:ring-navy/15"
+                className="flex w-full cursor-pointer items-center gap-[12px] rounded-[10px] border border-[#e0e0e0] bg-white p-[16px] transition focus-within:border-[#0a3e6d] focus-within:ring-2 focus-within:ring-navy/15"
               >
-                <span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-frost-100">
-                  <Image src={option.icon} alt="" width={19} height={19} className="h-[19px] w-[19px] object-contain" />
+                <span className="flex size-[32px] flex-none items-center justify-center rounded-[8px] bg-[#eaf6fd] p-[8px]">
+                  <Image src={option.icon} alt="" width={16} height={16} unoptimized className="size-[16px]" />
                 </span>
-                <span className="flex-1 text-sm text-label">{option.label}</span>
+                <span className="flex-1 text-[14px] font-medium leading-[22px] text-[#403b3c]">{option.label}</span>
                 <input
                   type="checkbox"
                   aria-label={option.label}
@@ -110,31 +117,32 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
                 />
                 <span
                   aria-hidden
-                  className={`grid h-[18px] w-[18px] flex-none place-items-center rounded-[4px] border-[1.5px] transition-colors ${
-                    pending[option.key] ? "border-navy bg-frost-100 text-navy" : "border-frost-400 bg-white text-transparent"
+                  className={`flex size-[16px] flex-none items-center justify-center rounded-[4px] border transition-colors ${
+                    pending[option.key]
+                      ? "border-[#0a3e6d] bg-[#eaf6fd]"
+                      : "border-[#d0d5dd] bg-white"
                   }`}
                 >
-                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="m3.5 8 2.8 2.8 6.2-6.2" />
-                  </svg>
+                  {pending[option.key] && (
+                    <Image src="/figma/checkbox-check.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
+                  )}
                 </span>
               </label>
             ))}
           </fieldset>
 
-          {error && <p role="alert" className="mt-3 text-xs font-semibold text-coral-700">{error}</p>}
+          {error && <p role="alert" className="-mt-4 self-start text-[12px] font-semibold text-coral-700">{error}</p>}
 
-          <div className="mt-6 flex justify-end">
-            <button
-              type="button"
-              onClick={save}
-              className="rounded-lg bg-navy px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30"
-            >
-              Save
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={save}
+            className="cursor-pointer rounded-[10px] bg-[#0a3e6d] px-[15px] py-[8px] text-[12px] font-semibold leading-[16px] tracking-[0.36px] text-white transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30"
+          >
+            Save
+          </button>
         </div>
       </div>
     </div>
   );
 }
+

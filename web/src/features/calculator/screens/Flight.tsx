@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import type { Airport } from "@/src/lib/airports";
 import { haversineKm } from "@/src/lib/calc";
@@ -34,6 +35,7 @@ interface Props {
   onChange: (v: F[]) => void;
   onNext: () => void;
   onBack?: () => void;
+  onRemoveCategory?: () => void;
   previewTotal?: (patch: { flights: F[] }) => number;
   onAirportSelected?: (airport: Airport) => void;
   airportCache?: Record<string, Airport>;
@@ -48,6 +50,7 @@ export function Flight({
   value,
   onChange,
   onNext,
+  onRemoveCategory,
   previewTotal = () => 0,
   onAirportSelected = () => {},
   airportCache = {},
@@ -101,62 +104,113 @@ export function Flight({
 
   return (
     <>
-      <div className="mb-4 flex items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[20px] font-medium tracking-tight text-label" tabIndex={-1}>Air Travel</h1>
-          <p className="mt-1 text-[10px] text-muted">Add each flight. If you had a stop, we count each part separately.</p>
-        </div>
+      <div className="mb-[24px] flex flex-col gap-[8px] text-[#403b3c]">
+        <h1 className="text-[24px] font-normal leading-[32px] tracking-[-0.12px] text-[#403b3c]" tabIndex={-1}>
+          Air Travel
+        </h1>
+        <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#403b3c]">
+          Add each flights. For connecting flights, each flight segment is counted separately.
+        </p>
+      </div>
+      <div className="flex flex-col gap-[16px] pb-[24px]">
+        {items.map((f, i) => {
+          const distance = routeDistance(f);
+          return (
+            <div key={f.id} className="flex flex-col gap-[16px] rounded-[10px] border border-[#e0e0e0] bg-[#fdfdfd] p-[20px]">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[12px] font-light uppercase leading-[16px] tracking-[0.36px] text-[#495f72]">
+                  FLIGHT {i + 1}
+                </h2>
+                <button
+                  type="button"
+                  className="cursor-pointer text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2"
+                  onClick={() => {
+                    if (items.length === 1 && onRemoveCategory) {
+                      onRemoveCategory();
+                      return;
+                    }
+                    setItems((current) => current.length === 1 ? [empty()] : current.filter((item) => item.id !== f.id));
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+              <div className="flex flex-col gap-[16px]">
+                <AirportSelect
+                  label="From"
+                  value={f.from}
+                  selectedAirport={airportCache[f.from]}
+                  error={errors[`${f.id}.from`]}
+                  onChange={(v, airport) => {
+                    if (airport) onAirportSelected(airport);
+                    update(f.id, { from: v });
+                  }}
+                />
+                <AirportSelect
+                  label="To"
+                  value={f.to}
+                  selectedAirport={airportCache[f.to]}
+                  error={errors[`${f.id}.to`]}
+                  pinCgk
+                  onChange={(v, airport) => {
+                    if (airport) onAirportSelected(airport);
+                    update(f.id, { to: v });
+                  }}
+                />
+                <ChipGroup
+                  legend="Journey"
+                  name={`stop-${f.id}`}
+                  value={f.stop}
+                  options={[
+                    { value: "direct", label: "Direct" },
+                    { value: "stop", label: "With a Stop" },
+                  ]}
+                  onChange={(v) => update(f.id, { stop: v as Local["stop"], via: v === "direct" ? "" : f.via })}
+                />
+                {f.stop === "stop" && (
+                  <AirportSelect
+                    label="Connecting airport"
+                    value={f.via}
+                    selectedAirport={airportCache[f.via]}
+                    error={errors[`${f.id}.via`]}
+                    onChange={(v, airport) => {
+                      if (airport) onAirportSelected(airport);
+                      update(f.id, { via: v });
+                    }}
+                  />
+                )}
+                {distance !== null && (
+                  <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d]">
+                    {distanceFormatter.format(distance)} km each way
+                  </p>
+                )}
+                <ChipGroup
+                  legend="Cabin class"
+                  name={`cabin-${f.id}`}
+                  value={f.cabinClass}
+                  error={errors[`${f.id}.cabin`]}
+                  options={[
+                    { value: "Economy", label: "Economy" },
+                    { value: "Business", label: "Business" },
+                  ]}
+                  onChange={(v) => update(f.id, { cabinClass: v as Local["cabinClass"] })}
+                />
+              </div>
+            </div>
+          );
+        })}
         <button
           type="button"
           disabled={!canAddItem(items.length, LIMITS.itemsPerScope.max)}
           onClick={() => setItems((current) => appendItemWithinLimit(current, empty, LIMITS.itemsPerScope.max))}
-          className="shrink-0 pb-0.5 text-[10px] font-medium text-navy disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full cursor-pointer items-center justify-center gap-[5px] rounded-[12px] px-[16px] py-[4px] text-[12px] font-medium leading-[16px] tracking-[0.36px] text-[#0a3e6d] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <span aria-hidden>+</span> Add another flight
+          <Image src="/figma/plus-12.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
+          <span>Add another flight</span>
         </button>
       </div>
-      {items.map((f, i) => {
-        const distance = routeDistance(f);
-        return (
-          <div key={f.id} className="mb-3 rounded-[10px] border border-line bg-white p-3">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-[10px] font-medium uppercase tracking-[0.04em] text-frost-700">Flight {i + 1}</h2>
-              <button
-                type="button"
-                className="text-[10px] font-medium text-navy underline underline-offset-2"
-                onClick={() => setItems((current) => current.length === 1 ? [empty()] : current.filter((item) => item.id !== f.id))}
-              >
-                Remove
-              </button>
-            </div>
-            <AirportSelect label="From" value={f.from} selectedAirport={airportCache[f.from]} error={errors[`${f.id}.from`]} onChange={(v, airport) => {
-              if (airport) onAirportSelected(airport);
-              update(f.id, { from: v });
-            }} />
-            <AirportSelect label="To" value={f.to} selectedAirport={airportCache[f.to]} error={errors[`${f.id}.to`]} pinCgk onChange={(v, airport) => {
-              if (airport) onAirportSelected(airport);
-              update(f.id, { to: v });
-            }} />
-            <ChipGroup legend="Journey" name={`stop-${f.id}`} value={f.stop}
-              options={[{ value: "direct", label: "Direct" }, { value: "stop", label: "With a stop" }]}
-              onChange={(v) => update(f.id, { stop: v as Local["stop"], via: v === "direct" ? "" : f.via })} />
-            {f.stop === "stop" && (
-              <AirportSelect label="Connecting airport" value={f.via} selectedAirport={airportCache[f.via]} error={errors[`${f.id}.via`]} onChange={(v, airport) => {
-                if (airport) onAirportSelected(airport);
-                update(f.id, { via: v });
-              }} />
-            )}
-            {distance !== null && (
-              <p className="-mt-1 mb-3 text-[10px] text-frost-700">{distanceFormatter.format(distance)} km each way</p>
-            )}
-            <ChipGroup legend="Cabin class" name={`cabin-${f.id}`} value={f.cabinClass} error={errors[`${f.id}.cabin`]}
-              options={[{ value: "Economy", label: "Economy" }, { value: "Business", label: "Business" }]}
-              onChange={(v) => update(f.id, { cabinClass: v as Local["cabinClass"] })} />
-          </div>
-        );
-      })}
       {errors.scope && items.length > LIMITS.itemsPerScope.max && (
-        <p className="mb-2 text-[13px] font-semibold text-coral-700">{errors.scope}</p>
+        <p className="mb-2 text-[12px] font-semibold text-coral-700">{errors.scope}</p>
       )}
       <CarbonFooter totalKg={previewTotal({ flights: validFlights })} onNext={next} />
     </>

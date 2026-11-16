@@ -27,7 +27,7 @@ describe("hasil bertahan setelah halaman dimuat ulang", () => {
 
     render(<Wizard rateCard={rateCard} event="event-a" />);
 
-    expect(screen.getByRole("heading", { name: "Your total carbon emissions" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Your total carbon footprint" })).toBeDefined();
     expect(screen.getAllByText(/422\.8/)).toHaveLength(2);
   });
 

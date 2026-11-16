@@ -140,14 +140,18 @@ export function PlaceField({ label, value, onChange, error, pinnedPlace }: Props
 
   if (value) {
     return (
-      <div className="mb-3">
-        <span className="mb-1.5 block text-xs font-medium text-label">{label}</span>
-        <div className="flex min-h-9 items-center justify-between gap-2.5 rounded-md bg-frost-50 px-3 py-2 text-[10px]">
-          <span className="min-w-0 truncate">{value.label}</span>
+      <div className="w-full">
+        <span className="mb-[6px] block text-[12px] font-semibold leading-[16px] tracking-[0.36px] text-[#2a2728]">
+          {label}
+        </span>
+        <div className="flex min-h-[38px] items-center justify-between gap-[8px] rounded-[8px] bg-[#eaf6fd] px-[12px] py-[8px]">
+          <span className="min-w-0 flex-1 truncate text-[14px] font-normal leading-[22px] tracking-[0.14px] text-[#403b3c]">
+            {value.label}
+          </span>
           <button
             ref={changeRef}
             type="button"
-            className="shrink-0 font-medium text-navy underline underline-offset-2"
+            className="shrink-0 cursor-pointer text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2"
             onClick={() => {
               onChange(null);
               setCandidates(null);
@@ -166,14 +170,19 @@ export function PlaceField({ label, value, onChange, error, pinnedPlace }: Props
   const pinned = pinnedPlace && focused && !query.trim() && !candidates ? pinnedPlace : null;
   return (
     <div
-      className="mb-3"
+      className="w-full"
       onBlur={(event) => {
         const next = event.relatedTarget;
         if (!(next instanceof Node) || !event.currentTarget.contains(next)) setFocused(false);
       }}
     >
-      <div className="mb-1.5 flex items-center justify-between gap-2">
-        <label htmlFor={inputId} className={`text-xs font-medium ${shown ? "text-coral-700" : "text-label"}`}>{label}</label>
+      <div className="mb-[6px] flex items-center justify-between gap-2">
+        <label
+          htmlFor={inputId}
+          className={`text-[12px] font-semibold leading-[16px] tracking-[0.36px] ${shown ? "text-coral-700" : "text-[#2a2728]"}`}
+        >
+          {label}
+        </label>
         <button
           type="button"
           onClick={() => setShowMap(true)}
@@ -206,7 +215,7 @@ export function PlaceField({ label, value, onChange, error, pinnedPlace }: Props
         aria-invalid={shown ? true : undefined}
         onChange={(event) => onType(event.target.value)}
         onFocus={() => setFocused(true)}
-        className="h-10 w-full rounded-lg border border-line px-3 text-sm aria-[invalid=true]:border-coral-500"
+        className="h-[38px] w-full rounded-[8px] border border-[#e0e0e0] bg-[#fdfdfd] px-[12px] py-[8px] text-[14px] font-normal leading-[22px] tracking-[0.14px] text-[#403b3c] outline-none transition focus:border-[#0a3e6d] focus:shadow-[0px_0px_0px_4px_rgba(157,209,255,0.2),0px_1px_2px_0px_rgba(0,0,0,0.25)] aria-[invalid=true]:border-coral-500"
       />
 
       {loading && <p role="status" aria-live="polite" className="mt-1.5 text-[11px] text-frost-700">Searching…</p>}

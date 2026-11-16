@@ -1,10 +1,9 @@
+import Image from "next/image";
 import { useRef, useState, type CSSProperties, type Ref } from "react";
 import { PhoneInput } from "react-international-phone";
 import "react-international-phone/style.css";
 import { organizationSchema, phoneNumberSchema } from "@/src/lib/schema";
-import { ArrowButton } from "../components/ArrowButton";
 import { Field } from "../components/Field";
-import { StickyNav } from "../components/StickyNav";
 
 interface AboutValue {
   name: string;
@@ -17,12 +16,13 @@ interface Props {
   value: AboutValue;
   onChange: (v: Partial<AboutValue>) => void;
   onNext: () => void;
+  onBack?: () => void;
   continueRef?: Ref<HTMLButtonElement>;
 }
 
 type FieldName = keyof AboutValue;
 
-export function About({ value, onChange, onNext, continueRef }: Props) {
+export function About({ value, onChange, onNext, onBack, continueRef }: Props) {
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -62,44 +62,118 @@ export function About({ value, onChange, onNext, continueRef }: Props) {
     onNext();
   }
 
-  const input = "h-10 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none transition focus:border-navy focus:ring-2 focus:ring-navy/20 aria-[invalid=true]:border-coral-500";
+  const input =
+    "h-[38px] w-full rounded-[8px] border border-[#e0e0e0] bg-[#fdfdfd] px-[12px] py-[8px] text-[14px] font-normal leading-[22px] tracking-[0.14px] text-[#403b3c] outline-none transition focus:border-[#0a3e6d] focus:shadow-[0px_0px_0px_4px_rgba(157,209,255,0.2),0px_1px_2px_0px_rgba(0,0,0,0.25)] aria-[invalid=true]:border-coral-500";
 
   return (
     <>
-      <h1 className="mb-7 text-[22px] font-medium tracking-tight text-label" tabIndex={-1}>About You</h1>
-      <Field label="Full name" error={errors.name}>
-        {(a) => <input {...a} ref={nameRef} className={input} autoComplete="name" value={value.name} onChange={(e) => onChange({ name: e.target.value })} />}
-      </Field>
-      <Field label="Email address" error={errors.email}>
-        {(a) => <input {...a} ref={emailRef} type="email" inputMode="email" className={input} autoComplete="email" value={value.email} onChange={(e) => onChange({ email: e.target.value })} />}
-      </Field>
-      <Field label="Phone number" error={errors.phoneNumber}>
-        {(a) => (
-          <PhoneInput
-            defaultCountry="id"
-            value={value.phoneNumber}
-            onChange={(phone) => onChange({ phoneNumber: phone })}
-            inputRef={phoneRef}
-            inputProps={{
-              id: a.id,
-              "aria-invalid": a["aria-invalid"],
-              "aria-describedby": a["aria-describedby"],
-              autoComplete: "tel",
-            }}
-            className={`flex h-10 w-full items-stretch rounded-lg border bg-white focus-within:ring-2 focus-within:ring-navy/20 ${errors.phoneNumber ? "border-coral-500" : "border-line focus-within:border-navy"}`}
-            style={{
-              "--react-international-phone-border-radius": "0.5rem",
-              "--react-international-phone-border-color": "transparent",
-            } as CSSProperties}
-            inputClassName="!h-full !w-full !border-none !bg-transparent !px-3 !text-sm !outline-none"
-            countrySelectorStyleProps={{ buttonClassName: "!h-full !border-none !bg-transparent !px-2.5" }}
-          />
-        )}
-      </Field>
-      <Field label="Organization" error={errors.organization}>
-        {(a) => <input {...a} ref={organizationRef} className={input} autoComplete="organization" value={value.organization} onChange={(e) => onChange({ organization: e.target.value })} />}
-      </Field>
-      <StickyNav><ArrowButton ref={continueRef} type="button" size="compact" onClick={next}>Continue</ArrowButton></StickyNav>
+      {onBack && (
+        <div className="mb-[16px] flex h-[24px] items-center">
+          <button
+            type="button"
+            aria-label="Back"
+            onClick={onBack}
+            className="inline-flex size-[16px] cursor-pointer items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-navy/30"
+          >
+            <Image src="/figma/arrow-left.svg" alt="" width={16} height={16} unoptimized className="size-[16px]" />
+          </button>
+        </div>
+      )}
+
+      <div className="mb-[32px] flex flex-col gap-[12px] text-[#403b3c]">
+        <h1 className="text-[24px] font-normal leading-[32px] tracking-[-0.12px] text-[#403b3c]" tabIndex={-1}>
+          About You
+        </h1>
+        <p className="text-[14px] font-light leading-[20px] tracking-[0.14px] text-[#403b3c]">
+          We use your information to calculate the emissions associated with your CDC 2026 participation and share the results to you. Your data will remain private and confidential.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-[16px]">
+        <Field label="Full name" error={errors.name}>
+          {(a) => (
+            <input
+              {...a}
+              ref={nameRef}
+              placeholder="John Doe"
+              className={input}
+              autoComplete="name"
+              value={value.name}
+              onChange={(e) => onChange({ name: e.target.value })}
+            />
+          )}
+        </Field>
+        <Field label="Email address" error={errors.email}>
+          {(a) => (
+            <input
+              {...a}
+              ref={emailRef}
+              type="email"
+              inputMode="email"
+              placeholder="johndoe@carbonethics.org"
+              className={input}
+              autoComplete="email"
+              value={value.email}
+              onChange={(e) => onChange({ email: e.target.value })}
+            />
+          )}
+        </Field>
+        <Field label="Phone number" error={errors.phoneNumber}>
+          {(a) => (
+            <PhoneInput
+              defaultCountry="id"
+              value={value.phoneNumber}
+              onChange={(phone) => onChange({ phoneNumber: phone })}
+              inputRef={phoneRef}
+              inputProps={{
+                id: a.id,
+                "aria-invalid": a["aria-invalid"],
+                "aria-describedby": a["aria-describedby"],
+                autoComplete: "tel",
+              }}
+              className={`flex h-[38px] w-full items-center rounded-[8px] border bg-[#fdfdfd] px-[12px] py-[8px] transition focus-within:border-[#0a3e6d] focus-within:shadow-[0px_0px_0px_4px_rgba(157,209,255,0.2),0px_1px_2px_0px_rgba(0,0,0,0.25)] ${
+                errors.phoneNumber ? "border-coral-500" : "border-[#e0e0e0]"
+              }`}
+              style={
+                {
+                  "--react-international-phone-border-radius": "0.5rem",
+                  "--react-international-phone-border-color": "transparent",
+                } as CSSProperties
+              }
+              inputClassName="!h-[22px] !w-full !border-none !bg-transparent !pl-2.5 !pr-0 !text-[14px] !leading-[22px] !tracking-[0.14px] !text-[#403b3c] !outline-none"
+              countrySelectorStyleProps={{
+                buttonClassName: "!h-[22px] !border-0 !border-r !border-[#e0e0e0] !bg-transparent !pl-0 !pr-2.5",
+              }}
+            />
+          )}
+        </Field>
+        <Field label="Organization" error={errors.organization}>
+          {(a) => (
+            <input
+              {...a}
+              ref={organizationRef}
+              placeholder="CarbonEthics"
+              className={input}
+              autoComplete="organization"
+              value={value.organization}
+              onChange={(e) => onChange({ organization: e.target.value })}
+            />
+          )}
+        </Field>
+      </div>
+
+      <div className="sticky bottom-0 -mx-[24px] mt-auto bg-[#fdfdfd] px-[24px] pb-[23px] pt-[20px]">
+        <button
+          ref={continueRef}
+          type="button"
+          onClick={next}
+          className="flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-[5px] rounded-[12px] bg-[#0a3e6d] px-[16px] py-[8px] text-[16px] font-bold leading-[24px] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35"
+        >
+          <span>Continue</span>
+          <Image src="/figma/circle-arrow-right.svg" alt="" width={20} height={20} unoptimized className="size-[20px] shrink-0" />
+        </button>
+      </div>
     </>
   );
 }
+

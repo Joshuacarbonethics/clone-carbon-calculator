@@ -44,7 +44,11 @@ async function fetchPhoton(path: string, params: Record<string, string>): Promis
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url, { signal: controller.signal, next: { revalidate: 3_600 } });
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: { "User-Agent": "CarbonEthics-Calculator/1.0" },
+      next: { revalidate: 3_600 },
+    });
     if (!response.ok) throw new Error(`Photon ${path} returned ${response.status}`);
     return (await response.json()) as PhotonResponse;
   } finally {

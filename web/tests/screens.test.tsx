@@ -15,7 +15,7 @@ describe("Result facts carousel", () => {
   it("keeps mangrove context separate and lets the guest browse four daily comparisons", () => {
     render(<Result result={{ groundKg: 10, flightKg: 0, hotelKg: 0, totalKg: 10 }} showFlight={false} onRestart={noop} />);
     expect(screen.getByText((_, element) =>
-      element?.tagName === "P" && /1 mangrove growing for\s+20 years/i.test(element.textContent ?? ""),
+      element?.tagName === "P" && /1\s+mangrove\s+can sequester over 20 years/i.test(element.textContent ?? ""),
     )).toBeDefined();
     for (let index = 0; index < 3; index += 1) {
       fireEvent.click(screen.getByRole("button", { name: "Next comparison" }));
@@ -36,7 +36,7 @@ describe("Ground", () => {
   it("menampilkan komposisi Land Travel dan footer footprint", () => {
     renderGround();
     expect(screen.getByRole("heading", { name: "Land Travel" })).toBeDefined();
-    expect(screen.getByText("Add each trips you made by roads")).toBeDefined();
+    expect(screen.getByText("Add each trips you made by road")).toBeDefined();
     expect(screen.getByRole("button", { name: /Add another trip/ })).toBeDefined();
     expect(screen.getByText("Your Carbon Footprint")).toBeDefined();
   });
@@ -72,13 +72,13 @@ describe("Ground", () => {
   it("memilih Mini Bus tidak memunculkan pertanyaan bahan bakar", () => {
     renderGround();
     fireEvent.click(screen.getByLabelText("Mini Bus (Angkot/Jaklingko)"));
-    expect(screen.queryByText("Fuel")).toBeNull();
+    expect(screen.queryByText("Fuel?")).toBeNull();
   });
 
   it("memilih Car memunculkan empat pilihan bahan bakar", () => {
     renderGround();
     fireEvent.click(screen.getByLabelText("Car"));
-    expect(screen.getByText("Fuel")).toBeDefined();
+    expect(screen.getByText("Fuel?")).toBeDefined();
     for (const f of ["Petrol", "Diesel", "Electricity", "Unknown"]) expect(screen.getByLabelText(f)).toBeDefined();
   });
 
@@ -91,14 +91,14 @@ describe("Ground", () => {
 });
 
 describe("Hotel", () => {
-  it("uses the compact Ground-style header with the add action before the first card", () => {
+  it("uses the Figma header and places the add action below the card", () => {
     render(<Hotel rateCard={rc} value={[]} onChange={noop} onNext={noop} onBack={noop} />);
 
     const heading = screen.getByRole("heading", { name: "Hotel Stays" });
     const add = screen.getByRole("button", { name: /Add another stay/ });
-    const cardTitle = screen.getByRole("heading", { name: "Stay 1" });
-    expect(heading.className).toContain("text-[20px]");
-    expect(add.compareDocumentPosition(cardTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const cardTitle = screen.getByRole("heading", { name: "STAY 1" });
+    expect(heading.className).toContain("text-[24px]");
+    expect(cardTitle.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(add.className).not.toContain("border-dashed");
   });
 
@@ -118,7 +118,7 @@ describe("Hotel", () => {
 });
 
 describe("Flight", () => {
-  it("uses compact Air Travel UI and shows cached airport names with route distance", () => {
+  it("uses Figma Air Travel UI and shows cached airport names with route distance", () => {
     const upg = { iata: "UPG", name: "Sultan Hasanuddin International Airport", city: "Makassar", country: "Indonesia", lat: -5.0616, lng: 119.554, type: "large_airport" };
     const cgk = { iata: "CGK", name: "Soekarno-Hatta International Airport", city: "Jakarta", country: "Indonesia", lat: -6.125567, lng: 106.655897, type: "large_airport" };
     const expectedDistance = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -134,9 +134,9 @@ describe("Flight", () => {
 
     const heading = screen.getByRole("heading", { name: "Air Travel" });
     const add = screen.getByRole("button", { name: /Add another flight/ });
-    const cardTitle = screen.getByRole("heading", { name: "Flight 1" });
-    expect(heading.className).toContain("text-[20px]");
-    expect(add.compareDocumentPosition(cardTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const cardTitle = screen.getByRole("heading", { name: "FLIGHT 1" });
+    expect(heading.className).toContain("text-[24px]");
+    expect(cardTitle.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(add.className).not.toContain("border-dashed");
     expect(screen.getByText("Makassar (UPG)")).toBeDefined();
     expect(screen.getByText("Jakarta (CGK)")).toBeDefined();

@@ -43,7 +43,7 @@ function openReviewWithCompletedFlight() {
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  expect(screen.getByRole("heading", { name: "Review" })).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Submission Review" })).toBeDefined();
 }
 
 function openReviewWithCompletedGround() {
@@ -74,23 +74,21 @@ function openReviewWithCompletedGround() {
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-  expect(screen.getByRole("heading", { name: "Review" })).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Submission Review" })).toBeDefined();
 }
 
 describe("Wizard redesigned profile flow", () => {
-  it("opens categories as a modal and renders only saved categories", () => {
+  it("opens categories as a modal and renders saved categories", () => {
     openAbout();
     completeProfile();
 
-    expect(screen.getByRole("dialog", { name: "Add category" })).toBeDefined();
+    expect(screen.getByRole("dialog", { name: "Choose category" })).toBeDefined();
     fireEvent.click(screen.getByLabelText("Air Travel"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(screen.getByRole("heading", { name: "Air Travel" })).toBeDefined();
     expect(screen.queryByText("About You")).toBeNull();
-    expect(screen.getByText("Flight")).toBeDefined();
-    expect(screen.queryByText("Ground Trips")).toBeNull();
-    expect(screen.queryByText("Hotel Stays")).toBeNull();
+    expect(screen.getByRole("button", { name: "Air Travel" })).toBeDefined();
   });
 
   it("closes the modal without saving and returns focus to Continue", async () => {
@@ -99,7 +97,7 @@ describe("Wizard redesigned profile flow", () => {
     fireEvent.click(screen.getByLabelText("Land Travel"));
     fireEvent.click(screen.getByRole("button", { name: "Close category selection" }));
 
-    expect(screen.queryByRole("dialog", { name: "Add category" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Choose category" })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Continue" })));
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
@@ -114,10 +112,10 @@ describe("Wizard redesigned profile flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     fireEvent.click(screen.getByRole("radio", { name: "Car" }));
-    fireEvent.click(screen.getByRole("button", { name: "Flight" }));
+    fireEvent.click(screen.getByRole("button", { name: "Air Travel" }));
     expect(screen.getByRole("heading", { name: "Air Travel" })).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: "Ground Trips" }));
+    fireEvent.click(screen.getByRole("button", { name: "Land Travel" }));
     expect((screen.getByRole("radio", { name: "Car" }) as HTMLInputElement).checked).toBe(true);
   });
 
@@ -186,11 +184,11 @@ describe("Wizard redesigned profile flow", () => {
     });
   });
 
-  it("opens Add new from Review and routes a newly selected category to its form", () => {
+  it("opens Edit Category from Review and routes a newly selected category to its form", () => {
     openReviewWithCompletedFlight();
 
-    fireEvent.click(screen.getByRole("button", { name: "+ Add new" }));
-    expect(screen.getByRole("dialog", { name: "Add category" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Category" }));
+    expect(screen.getByRole("dialog", { name: "Choose category" })).toBeDefined();
     fireEvent.click(screen.getByLabelText("Hotel Stays"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -204,7 +202,7 @@ describe("Wizard redesigned profile flow", () => {
     expect(screen.getByRole("heading", { name: "About You" })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(screen.getByRole("heading", { name: "Review" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Submission Review" })).toBeDefined();
   });
 
   it("visits every newly selected category before returning to Review", async () => {
@@ -212,7 +210,7 @@ describe("Wizard redesigned profile flow", () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ results: [upg] }), { status: 200 }))));
     openReviewWithCompletedGround();
 
-    fireEvent.click(screen.getByRole("button", { name: "+ Add new" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Category" }));
     fireEvent.click(screen.getByLabelText("Air Travel"));
     fireEvent.click(screen.getByLabelText("Hotel Stays"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -228,6 +226,34 @@ describe("Wizard redesigned profile flow", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: /^3/ }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(screen.getByRole("heading", { name: "Review" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Submission Review" })).toBeDefined();
+  });
+
+  it("auto-unselects an added category when Remove is clicked on its last item", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ results: [] }), { status: 200 }))));
+    openAbout();
+    completeProfile();
+    fireEvent.click(screen.getByLabelText("Land Travel"));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(screen.getByRole("heading", { name: "Land Travel" })).toBeDefined();
+
+    // Tambah Air Travel langsung dari tab JourneyProgress
+    fireEvent.click(screen.getByRole("button", { name: "Air Travel" }));
+    expect(screen.getByRole("heading", { name: "Air Travel" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Air Travel" }).getAttribute("aria-current")).toBe("step");
+
+    // Klik Remove saat hanya tersisa 1 card -> Air Travel otomatis di-unselect dan kembali ke Land Travel
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(screen.getByRole("heading", { name: "Land Travel" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Land Travel" }).getAttribute("aria-current")).toBe("step");
+    expect(screen.getByRole("button", { name: "Air Travel" }).getAttribute("aria-current")).toBeNull();
+
+    await waitFor(() => {
+      const stored = JSON.parse(localStorage.getItem("ecc-draft-v1") ?? "{}") as {
+        modes?: { ground?: boolean; flight?: boolean; hotel?: boolean };
+      };
+      expect(stored.modes).toEqual({ ground: true, flight: false, hotel: false });
+    });
   });
 });

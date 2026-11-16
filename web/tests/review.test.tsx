@@ -40,10 +40,10 @@ describe("Review", () => {
     const about = screen.getByRole("region", { name: "About you" });
     expect(within(about).getByText("Name")).toBeDefined();
     expect(within(about).getByText("Budi")).toBeDefined();
-    expect(within(about).getByText("Phone number")).toBeDefined();
+    expect(within(about).getByText("Phone Number")).toBeDefined();
     expect(within(about).getByText("CarbonEthics")).toBeDefined();
     const flight = screen.getByRole("region", { name: "Air Travel" });
-    expect(within(flight).getByText("FLIGHT 1")).toBeDefined();
+    expect(within(flight).getByText("FLIGHTS 1")).toBeDefined();
     for (const value of ["UPG", "CGK", "With a Stop", "SUB", "Business"]) {
       expect(within(flight).getByText(value)).toBeDefined();
     }
@@ -65,13 +65,13 @@ describe("Review", () => {
     expect(within(hotel).getByText("3")).toBeDefined();
   });
 
-  it("uses the approved Add new and pencil Edit actions", () => {
+  it("uses the Figma pencil Edit actions for About you and Category", () => {
     stubFetch(() => new Response(JSON.stringify({ ok: true }), { status: 200 }));
     const onAddCategory = vi.fn();
     const onEdit = vi.fn();
     render(<Review draft={initialState("").draft} onEdit={onEdit} onAddCategory={onAddCategory} onBack={() => {}} onDone={() => {}} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "+ Add new" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Category" }));
     expect(onAddCategory).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: "Edit About you" }));
     expect(onEdit).toHaveBeenCalledWith("about");
@@ -99,7 +99,7 @@ describe("Review", () => {
     const ground = screen.getByRole("region", { name: "Land Travel" });
     expect(within(ground).getByText("Mini Bus (Angkot/Jaklingko)")).toBeDefined();
     expect(within(ground).queryByText("mini-bus-angkot-jaklingko")).toBeNull();
-    expect(within(ground).queryByText("Fuel")).toBeNull();
+    expect(within(ground).queryByText("Fuel?")).toBeNull();
     expect(within(ground).queryByText("no-choice")).toBeNull();
   });
 
@@ -121,7 +121,7 @@ describe("Review", () => {
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(result));
   });
 
-  it("saat submit masih pending: Back, Add new, dan Edit terkunci", async () => {
+  it("saat submit masih pending: Back, Edit Category, dan Edit About you terkunci", async () => {
     let resolveFetch!: (r: Response) => void;
     const pending = new Promise<Response>((resolve) => { resolveFetch = resolve; });
     stubFetch(() => pending);
@@ -136,7 +136,7 @@ describe("Review", () => {
 
     const backButton = screen.getByRole("button", { name: /back/i }) as HTMLButtonElement;
     const editButton = screen.getByRole("button", { name: "Edit About you" }) as HTMLButtonElement;
-    const addButton = screen.getByRole("button", { name: "+ Add new" }) as HTMLButtonElement;
+    const addButton = screen.getByRole("button", { name: "Edit Category" }) as HTMLButtonElement;
     expect(backButton.disabled).toBe(true);
     expect(editButton.disabled).toBe(true);
     expect(addButton.disabled).toBe(true);

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { haversineKm } from "@/src/lib/calc";
 import type { RateCard } from "@/src/lib/ratecard";
@@ -79,10 +80,11 @@ interface Props {
   onChange: (v: Trip[]) => void;
   onNext: () => void;
   onBack?: () => void;
+  onRemoveCategory?: () => void;
   previewTotal?: (patch: { ground: Trip[] }) => number;
 }
 
-export function Ground({ rateCard, value, onChange, onNext, previewTotal = () => 0 }: Props) {
+export function Ground({ rateCard, value, onChange, onNext, onRemoveCategory, previewTotal = () => 0 }: Props) {
   // Isian tersimpan (`value`) dipulihkan lewat toLocal, bukan dibuang -- kalau tidak, kembali
   // ke step ini (mis. dari Review) akan menampilkan trip kosong padahal datanya sudah ada,
   // dan menekan Continue lagi akan menimpa Submission.ground dengan array kosong/salah.
@@ -208,59 +210,93 @@ export function Ground({ rateCard, value, onChange, onNext, previewTotal = () =>
 
   return (
     <>
-      <div className="mb-4 flex items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[20px] font-medium tracking-tight text-label" tabIndex={-1}>Land Travel</h1>
-          <p className="mt-1 text-[10px] text-muted">Add each trips you made by roads</p>
-        </div>
+      <div className="mb-[24px] flex flex-col gap-[8px] text-[#403b3c]">
+        <h1 className="text-[24px] font-normal leading-[32px] tracking-[-0.12px] text-[#403b3c]" tabIndex={-1}>
+          Land Travel
+        </h1>
+        <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#403b3c]">
+          Add each trips you made by road
+        </p>
+      </div>
+      <div className="flex flex-col gap-[16px] pb-[24px]">
+        {trips.map((t, i) => {
+          const mode = rateCard.groundModes.find((m) => m.id === t.mode);
+          return (
+            <div key={t.id} className="flex flex-col gap-[16px] rounded-[10px] border border-[#e0e0e0] bg-[#fdfdfd] p-[20px]">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[12px] font-light uppercase leading-[16px] tracking-[0.36px] text-[#495f72]">
+                  TRIP {i + 1}
+                </h2>
+                <button
+                  type="button"
+                  className="cursor-pointer text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2"
+                  onClick={() => {
+                    if (trips.length === 1 && onRemoveCategory) {
+                      onRemoveCategory();
+                      return;
+                    }
+                    setTrips((current) => current.length === 1 ? [empty()] : current.filter((item) => item.id !== t.id));
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+              <div className="flex flex-col gap-[16px]">
+                <ChipGroup
+                  legend="How did you travel?"
+                  name={`mode-${t.id}`}
+                  value={t.mode}
+                  error={errors[`${t.id}.mode`]}
+                  options={rateCard.groundModes.map((m) => ({ value: m.id, label: m.label }))}
+                  onChange={(v) => selectMode(t.id, v)}
+                />
+                {mode && mode.choices.length > 1 && (
+                  <ChipGroup
+                    legend="Fuel?"
+                    name={`choice-${t.id}`}
+                    value={t.choice}
+                    error={errors[`${t.id}.choice`]}
+                    options={mode.choices.map((c) => ({ value: c.id, label: c.label }))}
+                    onChange={(v) => update(t.id, { choice: v })}
+                  />
+                )}
+                <PlaceField
+                  label="From"
+                  value={t.from}
+                  error={errors[`${t.id}.from`]}
+                  onChange={(p) => update(t.id, { from: p, km: null, estimated: false })}
+                />
+                <PlaceField
+                  label="To"
+                  value={t.to}
+                  error={errors[`${t.id}.to`]}
+                  pinnedPlace={EVENT_VENUE}
+                  onChange={(p) => update(t.id, { to: p, km: null, estimated: false })}
+                />
+                {t.km !== null && (
+                  <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d]">
+                    ≈ {t.km} km each way{t.estimated ? " (estimated)" : ""}
+                  </p>
+                )}
+                {errors[`${t.id}.km`] && (t.km === null || t.km > LIMITS.oneWayKm.max) && (
+                  <p className="text-[12px] font-semibold text-coral-700">{errors[`${t.id}.km`]}</p>
+                )}
+              </div>
+            </div>
+          );
+        })}
         <button
           type="button"
           disabled={!canAddItem(trips.length, LIMITS.itemsPerScope.max)}
           onClick={() => setTrips((current) => appendItemWithinLimit(current, empty, LIMITS.itemsPerScope.max))}
-          className="shrink-0 pb-0.5 text-[10px] font-medium text-navy disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full cursor-pointer items-center justify-center gap-[5px] rounded-[12px] px-[16px] py-[4px] text-[12px] font-medium leading-[16px] tracking-[0.36px] text-[#0a3e6d] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <span aria-hidden>+</span> Add another trip
+          <Image src="/figma/plus-12.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
+          <span>Add another trip</span>
         </button>
       </div>
-      {trips.map((t, i) => {
-        const mode = rateCard.groundModes.find((m) => m.id === t.mode);
-        return (
-          <div key={t.id} className="mb-3 rounded-[10px] border border-line bg-white p-3">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-[10px] font-medium uppercase tracking-[0.04em] text-frost-700">Trip {i + 1}</h2>
-              <button
-                type="button"
-                className="text-[10px] font-medium text-navy underline underline-offset-2"
-                onClick={() => setTrips((current) => current.length === 1 ? [empty()] : current.filter((item) => item.id !== t.id))}
-              >
-                Remove
-              </button>
-            </div>
-            <ChipGroup legend="How did you travel?" name={`mode-${t.id}`} value={t.mode} error={errors[`${t.id}.mode`]}
-              options={rateCard.groundModes.map((m) => ({ value: m.id, label: m.label }))}
-              onChange={(v) => selectMode(t.id, v)} />
-            {mode && mode.choices.length > 1 && (
-              <ChipGroup legend="Fuel" name={`choice-${t.id}`} value={t.choice} error={errors[`${t.id}.choice`]}
-                options={mode.choices.map((c) => ({ value: c.id, label: c.label }))}
-                onChange={(v) => update(t.id, { choice: v })} />
-            )}
-            <PlaceField label="From" value={t.from} error={errors[`${t.id}.from`]} onChange={(p) => update(t.id, { from: p, km: null, estimated: false })} />
-            <PlaceField
-              label="To"
-              value={t.to}
-              error={errors[`${t.id}.to`]}
-              pinnedPlace={EVENT_VENUE}
-              onChange={(p) => update(t.id, { to: p, km: null, estimated: false })}
-            />
-            {t.km !== null && <p className="-mt-1 mb-3 text-[10px] text-frost-700">≈ {t.km} km each way{t.estimated ? " (estimated)" : ""}</p>}
-            {errors[`${t.id}.km`] && (t.km === null || t.km > LIMITS.oneWayKm.max) && (
-              <p className="-mt-2 mb-3.5 text-[13px] font-semibold text-coral-700">{errors[`${t.id}.km`]}</p>
-            )}
-          </div>
-        );
-      })}
       {errors.scope && trips.length > LIMITS.itemsPerScope.max && (
-        <p className="mb-2 text-[13px] font-semibold text-coral-700">{errors.scope}</p>
+        <p className="mb-2 text-[12px] font-semibold text-coral-700">{errors.scope}</p>
       )}
       <CarbonFooter totalKg={previewTotal({ ground: validTrips })} onNext={next} />
     </>

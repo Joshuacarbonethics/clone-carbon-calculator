@@ -28,7 +28,7 @@ describe("Wizard step-transition focus", () => {
     fireEvent.change(screen.getByLabelText("Organization"), { target: { value: "CarbonEthics" } });
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(screen.getByRole("dialog", { name: "Add category" })).toBeDefined();
+    expect(screen.getByRole("dialog", { name: "Choose category" })).toBeDefined();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close category selection" }));
   });
 });

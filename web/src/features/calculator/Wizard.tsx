@@ -102,7 +102,24 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
   }
 
   function navigateJourney(destination: JourneyNavStep) {
+    if (!draft.modes[destination]) {
+      dispatch({ type: "setModes", modes: { ...draft.modes, [destination]: true } });
+    }
     dispatch({ type: "goto", step: destination });
+  }
+
+  function removeCategory(removedStep: TravelStep) {
+    const currentSelected = selectedTravelSteps(draft.modes);
+    const removedIndex = currentSelected.indexOf(removedStep);
+    const nextModes: ModesValue = { ...draft.modes, [removedStep]: false };
+    const remaining = selectedTravelSteps(nextModes);
+    dispatch({ type: "setModes", modes: nextModes });
+    if (remaining.length === 0) {
+      dispatch({ type: "goto", step: "modes" });
+      return;
+    }
+    const fallbackStep = currentSelected[removedIndex - 1] ?? remaining[0];
+    dispatch({ type: "goto", step: fallbackStep });
   }
 
   function finishTravelStep(completedStep: TravelStep) {
@@ -141,6 +158,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
       value={draft.data}
       onChange={(data) => dispatch({ type: "setData", data })}
       onNext={next}
+      onBack={back}
       continueRef={continueRef}
     />
   );
@@ -153,6 +171,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
         onChange={updateGround}
         onNext={() => finishTravelStep("ground")}
         onBack={back}
+        onRemoveCategory={() => removeCategory("ground")}
         previewTotal={previewTotal}
       />
     ),
@@ -162,6 +181,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
         onChange={updateFlights}
         onNext={() => finishTravelStep("flight")}
         onBack={back}
+        onRemoveCategory={() => removeCategory("flight")}
         previewTotal={previewTotal}
         onAirportSelected={cacheAirport}
         airportCache={draft.airportCache}
@@ -174,6 +194,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
         onChange={updateHotels}
         onNext={() => finishTravelStep("hotel")}
         onBack={back}
+        onRemoveCategory={() => removeCategory("hotel")}
         previewTotal={previewTotal}
       />
     ),
@@ -233,7 +254,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
                 className="flex min-h-0 flex-1 flex-col"
               >
                 <AppHeader />
-                <div className="-mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[18px] bg-white">
+                <div className="-mt-[20px] flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[20px] bg-[#fdfdfd]">
                   {showJourneyProgress ? (
                     <>
                       <JourneyProgress
@@ -241,8 +262,9 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
                         active={step}
                         completed={completedTravelSteps}
                         onNavigate={navigateJourney}
+                        onBack={back}
                       />
-                      <section ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-4">
+                      <section ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-[24px] pt-[32px]">
                         {selectedTravelSteps(draft.modes).map((travelStep) => {
                           const current = step === travelStep;
                           return (
@@ -261,14 +283,14 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
                       </section>
                     </>
                   ) : (
-                  <section
-                    ref={scrollRef}
-                    className={`flex min-h-0 flex-1 flex-col ${
-                      step === "result" ? "overflow-hidden" : "overflow-y-auto px-5 pt-5"
-                    }`}
-                  >
-                    {activeScreen}
-                  </section>
+                    <section
+                      ref={scrollRef}
+                      className={`flex min-h-0 flex-1 flex-col ${
+                        step === "result" ? "overflow-hidden" : "overflow-y-auto px-[24px] pt-[24px]"
+                      }`}
+                    >
+                      {activeScreen}
+                    </section>
                   )}
                 </div>
               </div>
