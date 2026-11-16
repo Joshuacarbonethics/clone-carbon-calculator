@@ -15,14 +15,14 @@ describe("Flight meneruskan pick bandara penuh (buat live preview total)", () =>
     vi.stubGlobal("fetch", vi.fn(() =>
       Promise.resolve(new Response(JSON.stringify({ results: [cgk] }), { status: 200 }))));
 
-    const onPickAirport = vi.fn();
-    render(<Flight value={[]} onChange={noop} onNext={noop} onBack={noop} onPickAirport={onPickAirport} />);
+    const onAirportSelected = vi.fn();
+    render(<Flight value={[]} onChange={noop} onNext={noop} onBack={noop} onAirportSelected={onAirportSelected} />);
 
     fireEvent.focus(screen.getByLabelText("From"));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "jak" } });
-    const option = await screen.findByRole("button", { name: /Jakarta \(CGK\)/ });
+    const option = await screen.findByRole("option", { name: /Jakarta \(CGK\)/ });
     fireEvent.click(option);
 
-    expect(onPickAirport).toHaveBeenCalledWith(cgk);
+    expect(onAirportSelected).toHaveBeenCalledWith(cgk);
   });
 });

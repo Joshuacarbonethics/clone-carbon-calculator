@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { AirportSelect } from "@/src/features/calculator/components/AirportSelect";
 
 afterEach(() => {
@@ -8,12 +9,140 @@ afterEach(() => {
 });
 
 describe("AirportSelect lookup failure messaging (Fix 3)", () => {
+  it("mengembalikan objek Airport lengkap saat hasil dipilih", () => {
+    const onChange = vi.fn();
+    render(<AirportSelect label="To" value="" pinCgk onChange={onChange} />);
+
+    fireEvent.focus(screen.getByLabelText("To"));
+    fireEvent.click(screen.getByRole("option", { name: /Jakarta \(CGK\)/ }));
+
+    expect(onChange).toHaveBeenCalledWith("CGK", expect.objectContaining({
+      iata: "CGK",
+      city: "Jakarta",
+      lat: -6.125567,
+      lng: 106.655897,
+    }));
+  });
+
+  it("opens a browseable airport dropdown on focus and remains searchable", async () => {
+    const defaultResults = [
+      { iata: "DPS", name: "I Gusti Ngurah Rai International Airport", city: "Denpasar", country: "Indonesia", lat: -8.7, lng: 115.2, type: "large_airport" },
+      { iata: "SUB", name: "Juanda International Airport", city: "Surabaya", country: "Indonesia", lat: -7.4, lng: 112.8, type: "large_airport" },
+    ];
+    const searchResults = [
+      { iata: "DPS", name: "I Gusti Ngurah Rai International Airport", city: "Denpasar", country: "Indonesia", lat: -8.7, lng: 115.2, type: "large_airport" },
+    ];
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      const results = url.endsWith("q=") ? defaultResults : searchResults;
+      return Promise.resolve(new Response(JSON.stringify({ results }), { status: 200 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<AirportSelect label="From" value="" onChange={() => {}} />);
+    const input = screen.getByLabelText("From");
+    expect(screen.queryByRole("listbox")).toBeNull();
+
+    fireEvent.focus(input);
+    const browseList = await screen.findByRole("listbox");
+    expect(browseList.className).toContain("overflow-y-auto");
+    expect(within(browseList).getByRole("option", { name: /Denpasar \(DPS\)/ })).toBeDefined();
+    expect(fetchMock).toHaveBeenCalledWith("/api/airports?q=");
+
+    fireEvent.change(input, { target: { value: "den" } });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/airports?q=den"), { timeout: 1_000 });
+    expect(await screen.findByRole("option", { name: /Denpasar \(DPS\)/ })).toBeDefined();
+  });
+
+  it("pins CGK as the first option in the To dropdown", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({
+      results: [
+        { iata: "DPS", name: "I Gusti Ngurah Rai International Airport", city: "Denpasar", country: "Indonesia", lat: -8.7, lng: 115.2, type: "large_airport" },
+      ],
+    }), { status: 200 }))));
+
+    render(<AirportSelect label="To" value="" pinCgk onChange={() => {}} />);
+    fireEvent.focus(screen.getByLabelText("To"));
+
+    const listbox = await screen.findByRole("listbox");
+    await within(listbox).findByRole("option", { name: /Denpasar \(DPS\)/ });
+    const options = within(listbox).getAllByRole("option");
+    expect(options[0].textContent).toContain("Jakarta (CGK)");
+    expect(options[1].textContent).toContain("Denpasar (DPS)");
+  });
+
+  it("supports Arrow keys and Enter as an accessible combobox", async () => {
+    const onChange = vi.fn();
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({
+      results: [
+        { iata: "DPS", name: "I Gusti Ngurah Rai International Airport", city: "Denpasar", country: "Indonesia", lat: -8.7, lng: 115.2, type: "large_airport" },
+      ],
+    }), { status: 200 }))));
+
+    render(<AirportSelect label="From" value="" onChange={onChange} />);
+    const input = screen.getByRole("combobox", { name: "From" });
+    fireEvent.focus(input);
+    await screen.findByText(/Denpasar \(DPS\)/);
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    const option = screen.getByRole("option", { name: /Denpasar \(DPS\)/ });
+    expect(option.getAttribute("aria-selected")).toBe("true");
+    expect(input.getAttribute("aria-activedescendant")).toBe(option.id);
+
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onChange).toHaveBeenCalledWith("DPS", expect.objectContaining({ iata: "DPS" }));
+  });
+
+  it("hides results from the previous query while the next search is pending", async () => {
+    let resolveSearch!: (response: Response) => void;
+    const searchResponse = new Promise<Response>((resolve) => { resolveSearch = resolve; });
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+      if (String(input).endsWith("q=")) {
+        return Promise.resolve(new Response(JSON.stringify({ results: [
+          { iata: "DPS", name: "I Gusti Ngurah Rai International Airport", city: "Denpasar", country: "Indonesia", lat: -8.7, lng: 115.2, type: "large_airport" },
+        ] }), { status: 200 }));
+      }
+      return searchResponse;
+    }));
+
+    render(<AirportSelect label="From" value="" onChange={() => {}} />);
+    const input = screen.getByLabelText("From");
+    fireEvent.focus(input);
+    expect(await screen.findByText(/Denpasar \(DPS\)/)).toBeDefined();
+
+    fireEvent.change(input, { target: { value: "sur" } });
+    expect(screen.queryByText(/Denpasar \(DPS\)/)).toBeNull();
+    resolveSearch(new Response(JSON.stringify({ results: [] }), { status: 200 }));
+  });
+
+  it("shows the airport city and IATA, then focuses search when the selected field is clicked", async () => {
+    const cgk = {
+      iata: "CGK",
+      name: "Soekarno-Hatta International Airport",
+      city: "Jakarta",
+      country: "Indonesia",
+      lat: -6.125567,
+      lng: 106.655897,
+      type: "large_airport",
+    };
+    function ControlledAirportSelect() {
+      const [value, setValue] = useState("CGK");
+      return <AirportSelect label="To" value={value} selectedAirport={cgk} pinCgk onChange={(nextValue) => setValue(nextValue)} />;
+    }
+    render(<ControlledAirportSelect />);
+
+    expect(screen.getByText("Jakarta (CGK)")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Change To airport" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "To" })));
+  });
+
   it("menampilkan pesan kegagalan saat /api/airports mengembalikan error (mis. 503), bukan diam-diam kosong", async () => {
     vi.stubGlobal("fetch", vi.fn(() =>
       Promise.resolve(new Response(JSON.stringify({ results: [], error: "airport lookup failed" }), { status: 503 }))));
 
     render(<AirportSelect label="From" value="" onChange={() => {}} />);
-    fireEvent.focus(screen.getByLabelText("From"));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "jak" } });
 
     expect(await screen.findByText("airport lookup failed")).toBeDefined();
@@ -26,7 +155,6 @@ describe("AirportSelect lookup failure messaging (Fix 3)", () => {
       Promise.resolve(new Response(JSON.stringify({ results: [] }), { status: 200 }))));
 
     render(<AirportSelect label="From" value="" onChange={() => {}} />);
-    fireEvent.focus(screen.getByLabelText("From"));
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "zzz" } });
 
     // Lewati waktu debounce (250ms) + fetch supaya effect-nya sempat jalan penuh.
@@ -36,84 +164,5 @@ describe("AirportSelect lookup failure messaging (Fix 3)", () => {
 
     expect(screen.queryByText(/unavailable|failed/i)).toBeNull();
     expect(screen.queryByRole("list")).toBeNull();
-  });
-});
-
-describe("AirportSelect menampilkan dropdown scrollable begitu field DIFOKUS, SEBELUM tamu ketik apa pun", () => {
-  it("langsung menembak /api/airports dengan query kosong duluan (prefetch), tapi dropdown BELUM tampil sebelum difokus", async () => {
-    const dps = { iata: "DPS", name: "Ngurah Rai", city: "Denpasar", country: "Indonesia", lat: -8.7, lng: 115.2, type: "large_airport" };
-    const fetchMock = vi.fn((_input: RequestInfo | URL) => Promise.resolve(new Response(JSON.stringify({ results: [dps] }), { status: 200 })));
-    vi.stubGlobal("fetch", fetchMock);
-
-    render(<AirportSelect label="From" value="" onChange={() => {}} />);
-
-    // Beri waktu debounce + fetch selesai duluan, SEBELUM field difokus sama sekali.
-    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
-    expect(screen.queryByRole("button", { name: /Denpasar \(DPS\)/ })).toBeNull();
-    const url = new URL(String(fetchMock.mock.calls[0][0]), "http://localhost");
-    expect(url.searchParams.get("q")).toBe("");
-  });
-
-  it("dropdown muncul begitu field difokus (datanya sudah siap dari prefetch)", async () => {
-    const dps = { iata: "DPS", name: "Ngurah Rai", city: "Denpasar", country: "Indonesia", lat: -8.7, lng: 115.2, type: "large_airport" };
-    vi.stubGlobal("fetch", vi.fn(() =>
-      Promise.resolve(new Response(JSON.stringify({ results: [dps] }), { status: 200 }))));
-
-    render(<AirportSelect label="From" value="" onChange={() => {}} />);
-    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
-
-    fireEvent.focus(screen.getByLabelText("From"));
-    expect(await screen.findByRole("button", { name: /Denpasar \(DPS\)/ })).toBeDefined();
-  });
-
-  it("dropdown hilang lagi begitu field kehilangan fokus TANPA memilih apa pun (klik di luar)", async () => {
-    const dps = { iata: "DPS", name: "Ngurah Rai", city: "Denpasar", country: "Indonesia", lat: -8.7, lng: 115.2, type: "large_airport" };
-    vi.stubGlobal("fetch", vi.fn(() =>
-      Promise.resolve(new Response(JSON.stringify({ results: [dps] }), { status: 200 }))));
-
-    render(<AirportSelect label="From" value="" onChange={() => {}} />);
-    const input = screen.getByLabelText("From");
-    fireEvent.focus(input);
-    await screen.findByRole("button", { name: /Denpasar \(DPS\)/ });
-
-    fireEvent.blur(input);
-    expect(screen.queryByRole("button", { name: /Denpasar \(DPS\)/ })).toBeNull();
-  });
-
-  it("pinCgk tetap naruh CGK di urutan pertama walau daftar defaultnya datang dari server (bukan cuma CGK doang)", async () => {
-    const dps = { iata: "DPS", name: "Ngurah Rai", city: "Denpasar", country: "Indonesia", lat: -8.7, lng: 115.2, type: "large_airport" };
-    const cgk = { iata: "CGK", name: "Soekarno-Hatta", city: "Jakarta", country: "Indonesia", lat: -6.1, lng: 106.7, type: "large_airport" };
-    vi.stubGlobal("fetch", vi.fn(() =>
-      Promise.resolve(new Response(JSON.stringify({ results: [dps, cgk] }), { status: 200 }))));
-
-    render(<AirportSelect label="To" value="" onChange={() => {}} pinCgk />);
-    fireEvent.focus(screen.getByLabelText("To"));
-
-    const options = await screen.findAllByRole("button");
-    expect(options[0].textContent).toMatch(/Jakarta \(CGK\)/);
-    expect(options[1].textContent).toMatch(/Denpasar \(DPS\)/);
-  });
-});
-
-describe("AirportSelect onPick (untuk live preview total)", () => {
-  it("memanggil onPick dengan objek Airport LENGKAP (bukan cuma kode IATA) saat tamu klik hasil", async () => {
-    const cgk = { iata: "CGK", name: "Soekarno-Hatta International Airport", city: "Jakarta", country: "Indonesia", lat: -6.125567, lng: 106.655897, type: "large_airport" };
-    vi.stubGlobal("fetch", vi.fn(() =>
-      Promise.resolve(new Response(JSON.stringify({ results: [cgk] }), { status: 200 }))));
-
-    const onChange = vi.fn();
-    const onPick = vi.fn();
-    render(<AirportSelect label="From" value="" onChange={onChange} onPick={onPick} />);
-    fireEvent.focus(screen.getByLabelText("From"));
-    fireEvent.change(screen.getByLabelText("From"), { target: { value: "jak" } });
-
-    const option = await screen.findByRole("button", { name: /Jakarta \(CGK\)/ });
-    // Mousedown pada opsi TIDAK BOLEH menutup dropdown sebelum klik-nya sempat terdaftar --
-    // di browser sungguhan, mousedown di luar input yang lagi fokus memicu blur duluan.
-    fireEvent.mouseDown(option);
-    fireEvent.click(option);
-
-    expect(onChange).toHaveBeenCalledWith("CGK");
-    expect(onPick).toHaveBeenCalledWith(cgk);
   });
 });

@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
+const { reversePlace } = vi.hoisted(() => ({
+  reversePlace: vi.fn(async () => ({ label: "Venue", lat: -6.2, lng: 106.8 })),
+}));
+
 // Yang diuji di file ini KEBIJAKAN RATE LIMIT-nya, bukan pencarian bandara. Tanpa mock ini tiap
 // panggilan memfilter+mengurutkan 4038 baris snapshot, dan 200 panggilan cukup menyita CPU
 // sampai file tes lain yang jalan paralel ikut kena timeout.
@@ -7,6 +11,11 @@ vi.mock("@/src/lib/airports", () => ({
   getAirports: async () => [],
   searchAirports: () => [],
   defaultAirports: () => [],
+}));
+
+vi.mock("@/src/lib/places", () => ({
+  reversePlace,
+  searchPlaces: async () => [],
 }));
 
 /**
@@ -62,10 +71,12 @@ describe("kapasitas satu IP (WiFi venue) — tamu tidak boleh kena 429 di beban 
   });
 
   it("/api/geocode reverse (klik peta) melayani 150 request dari satu IP", async () => {
-    const statuses = await statusesOf(150, () =>
-      geocodePost(post("http://localhost/api/geocode", "203.0.113.4", { lat: "bukan angka", lng: 1 })),
+    const statuses = await statusesOf(151, () =>
+      geocodePost(post("http://localhost/api/geocode", "203.0.113.4", { lat: -6.2, lng: 106.8 })),
     );
-    expect(statuses).not.toContain(429);
+    expect(statuses.slice(0, 150)).not.toContain(429);
+    expect(statuses[150]).toBe(429);
+    expect(reversePlace).toHaveBeenCalledTimes(150);
   });
 
   it("/api/airports melayani 200 request dari satu IP (tiap ketikan kode bandara)", async () => {

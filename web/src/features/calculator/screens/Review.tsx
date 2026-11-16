@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type Ref } from "react";
 import type { Draft, Result, Step } from "../state";
 import { ArrowButton } from "../components/ArrowButton";
 import { StickyNav } from "../components/StickyNav";
@@ -9,8 +9,20 @@ import { TurnstileWidget } from "../components/TurnstileWidget";
 interface Props {
   draft: Draft;
   onEdit: (step: Step) => void;
+  onAddCategory: () => void;
   onBack: () => void;
   onDone: (r: Result) => void;
+  addCategoryRef?: Ref<HTMLButtonElement>;
+}
+
+interface ReviewRow {
+  label: string;
+  value: string;
+}
+
+interface ReviewCard {
+  badge?: string;
+  rows: ReviewRow[];
 }
 
 /**
@@ -18,30 +30,51 @@ interface Props {
  * render adalah tipe komponen baru setiap kali, jadi React membuang lalu memasang ulang
  * subtree-nya (state internal apa pun ikut hilang). Lihat aturan react-hooks/static-components.
  */
-function Section({ title, lines, onEdit, disabled }: {
-  title: string; lines: string[]; onEdit: () => void; disabled: boolean;
+function Section({ id, title, cards, onEdit, disabled }: {
+  id: string; title: string; cards: ReviewCard[]; onEdit: () => void; disabled: boolean;
 }) {
   return (
-    <div className="border-t border-frost-200 py-3.5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-[15px] font-semibold">{title}</h2>
+    <section aria-labelledby={`${id}-heading`} className="mb-4">
+      <div className="mb-2 flex items-center justify-between">
+        <h2 id={`${id}-heading`} className="text-[13px] font-medium text-label">{title}</h2>
         <button
           type="button"
-          className="text-sm font-semibold text-navy underline disabled:cursor-not-allowed disabled:opacity-50"
+          aria-label={`Edit ${title}`}
+          className="inline-flex items-center gap-1 text-[10px] font-medium text-navy underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           onClick={onEdit}
           disabled={disabled}
         >
-          Change
+          <svg aria-hidden className="h-3 w-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12.8 3.2 16.8 7.2 7.3 16.7 3 17l.3-4.3 9.5-9.5Z" />
+            <path d="m11.5 4.5 4 4" />
+          </svg>
+          Edit
         </button>
       </div>
-      <ul className="mt-1.5 list-disc pl-4 text-sm leading-relaxed text-label">
-        {lines.map((l, i) => <li key={i}>{l}</li>)}
-      </ul>
-    </div>
+      <div className="space-y-2">
+        {cards.map((card, cardIndex) => (
+          <div key={`${id}-${cardIndex}`} className="rounded-[10px] border border-line bg-white px-3 py-2">
+            {card.badge && (
+              <span className="mb-1.5 inline-flex rounded-full border border-line px-2 py-0.5 text-[9px] font-medium text-frost-700">
+                {card.badge}
+              </span>
+            )}
+            <dl>
+              {card.rows.map((row, rowIndex) => (
+                <div key={`${row.label}-${rowIndex}`} className={`flex items-start justify-between gap-4 py-1.5 ${rowIndex ? "border-t border-line" : ""}`}>
+                  <dt className="text-[10px] text-muted">{row.label}</dt>
+                  <dd className="max-w-[62%] text-right text-[10px] text-label">{row.value || "—"}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
-export function Review({ draft, onEdit, onBack, onDone }: Props) {
+export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCategoryRef }: Props) {
   // Token/tiket TIDAK pernah dirender -- disimpan di ref, bukan state. Dua alasan: (1) submit()
   // yang dipicu otomatis dari dalam handleVerify (lihat retryPending) harus membaca nilai
   // TERBARU, bukan closure basi dari sebelum setState ter-commit; (2) dua panggilan onVerify
@@ -125,6 +158,17 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
       .catch((err) => console.warn("Pre-verifikasi Turnstile gagal, submit memakai jalur lama", err));
   }
 
+  function handleUnavailable() {
+    setVerificationBlocked(true);
+    // Saat retry tiket sedang menunggu solve baru, widget yang tidak pernah termuat berarti
+    // solve itu tidak akan datang. Lepaskan state loading dan tampilkan panduan jaringan;
+    // tanpa ini tamu terkunci selamanya pada tombol "Calculating…" yang disabled.
+    if (!retryPending.current) return;
+    retryPending.current = false;
+    setSaving(false);
+    setError("Verification failed");
+  }
+
   async function submit() {
     setSaving(true);
     setError("");
@@ -174,9 +218,61 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
     }
   }
 
-  const section = (step: Step, title: string, lines: string[]) => (
-    <Section title={title} lines={lines} disabled={saving} onEdit={() => onEdit(step)} />
+  const section = (step: Step, title: string, cards: ReviewCard[]) => (
+    <Section id={`review-${step}`} title={title} cards={cards} disabled={saving} onEdit={() => onEdit(step)} />
   );
+
+  const modeLabels: Record<string, string> = {
+    car: "Car",
+    motorcycle: "Motorcycle",
+    bus: "Bus",
+    "mini-bus-angkot-jaklingko": "Mini Bus (Angkot/Jaklingko)",
+  };
+  const choiceLabels: Record<string, string> = {
+    petrol: "Petrol",
+    diesel: "Diesel",
+    electricity: "Electricity",
+    unknown: "Unknown",
+  };
+
+  const aboutCards: ReviewCard[] = [{
+    rows: [
+      { label: "Name", value: d.name },
+      { label: "Email", value: d.email },
+      { label: "Phone number", value: d.phoneNumber },
+      { label: "Organization", value: d.organization },
+    ],
+  }];
+  const groundCards: ReviewCard[] = d.ground.map((ground, index) => ({
+    badge: `TRIP ${index + 1}`,
+    rows: [
+      { label: "How did you travel?", value: modeLabels[ground.mode] ?? ground.mode },
+      ...(ground.choice && ground.choice !== "no-choice"
+        ? [{ label: "Fuel", value: choiceLabels[ground.choice] ?? ground.choice }]
+        : []),
+      { label: "From", value: ground.originLabel },
+      { label: "To", value: ground.destinationLabel },
+      { label: "Distance", value: `${ground.oneWayKm} km each way` },
+    ],
+  }));
+  const flightCards: ReviewCard[] = d.flights.map((flight, index) => ({
+    badge: `FLIGHT ${index + 1}`,
+    rows: [
+      { label: "From", value: flight.from },
+      { label: "To", value: flight.to },
+      { label: "Journey", value: flight.via ? "With a Stop" : "Direct" },
+      ...(flight.via ? [{ label: "Connecting airport", value: flight.via }] : []),
+      { label: "Cabin class", value: flight.cabinClass },
+    ],
+  }));
+  const hotelCards: ReviewCard[] = d.hotels.map((hotel, index) => ({
+    badge: `STAY ${index + 1}`,
+    rows: [
+      { label: "Star rating", value: `${hotel.star} ★` },
+      { label: "Rooms", value: String(hotel.rooms) },
+      { label: "Nights", value: String(hotel.nights) },
+    ],
+  }));
 
   return (
     <>
@@ -192,11 +288,22 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
             : "We couldn’t save your answers. Nothing was lost. Please try again."}
         </div>
       )}
-      <h1 className="mb-2.5 text-[26px] font-semibold tracking-tight text-navy" tabIndex={-1}>Check your answers</h1>
-      {section("about", "About you", [d.name, d.email, d.phoneNumber, d.organization].filter(Boolean))}
-      {draft.modes.ground && section("ground", "Ground trips", d.ground.map((g) => `${g.originLabel} → ${g.destinationLabel}, ${g.oneWayKm} km each way`))}
-      {draft.modes.flight && section("flight", "Flights", d.flights.map((f) => `${[f.from, f.via, f.to].filter(Boolean).join(" → ")} · ${f.cabinClass}`))}
-      {draft.modes.hotel && section("hotel", "Hotel stays", d.hotels.map((h) => `${h.star}★ · ${h.rooms} room(s) × ${h.nights} night(s)`))}
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h1 className="text-[20px] font-medium tracking-tight text-label" tabIndex={-1}>Review</h1>
+        <button
+          ref={addCategoryRef}
+          type="button"
+          onClick={onAddCategory}
+          disabled={saving}
+          className="text-[10px] font-medium text-navy underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          + Add new
+        </button>
+      </div>
+      {section("about", "About you", aboutCards)}
+      {draft.modes.ground && section("ground", "Land Travel", groundCards)}
+      {draft.modes.flight && section("flight", "Air Travel", flightCards)}
+      {draft.modes.hotel && section("hotel", "Hotel Stays", hotelCards)}
       {/* Honeypot: tidak terlihat, tidak bisa difokus. Bot yang mengisi akan diabaikan server. */}
       <div aria-hidden="true" style={{ position: "absolute", left: "-9999px" }}>
         <label htmlFor="form_context">Additional context</label>
@@ -205,7 +312,7 @@ export function Review({ draft, onEdit, onBack, onDone }: Props) {
       <TurnstileWidget
         key={turnstileKey}
         onVerify={handleVerify}
-        onUnavailable={() => setVerificationBlocked(true)}
+        onUnavailable={handleUnavailable}
       />
       <StickyNav onBack={onBack} backDisabled={saving}>
         <ArrowButton type="button" onClick={submit} disabled={saving}>{saving ? "Calculating…" : "Submit"}</ArrowButton>

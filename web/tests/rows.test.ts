@@ -75,16 +75,14 @@ describe("computeSubmission", () => {
     expect(rows[0][41]).toBe(true);
   });
 
-  // Fallback otomatis (garis lurus) saat /api/distance gagal -- guest TIDAK diminta isi
-  // apa pun, jadi ini beda dari "manual" (dulu guest yang ketik sendiri angkanya).
-  it("jarak haversine (fallback otomatis saat routing gagal) ditandai perlu ditinjau, dengan alasan yang beda dari manual", () => {
+  it("jarak haversine ditandai perlu ditinjau dengan alasan berbeda dari manual", () => {
     const haversine: Submission = { ...input, ground: [{ ...input.ground[0], distanceSource: "haversine" }] };
-    const c = computeSubmission(haversine, rc, airports);
-    const rows = buildDetailRows("id-2b", AT, haversine, c, "1.0.0", V);
+    const computed = computeSubmission(haversine, rc, airports);
+    const rows = buildDetailRows("id-2b", AT, haversine, computed, "1.0.0", V);
     expect(rows[0][29]).toBe("haversine");
     expect(rows[0][41]).toBe(true);
-    expect(c.items[0].reviewReason).not.toBe("distance entered manually");
-    expect(c.items[0].reviewReason).toMatch(/straight-line|haversine/i);
+    expect(computed.items[0].reviewReason).not.toBe("distance entered manually");
+    expect(computed.items[0].reviewReason).toMatch(/straight-line|haversine/i);
   });
 
   it("pilihan Unknown tercatat bersama baris rate card yang dipakai", () => {
@@ -100,19 +98,20 @@ describe("computeSubmission", () => {
     expect(row.slice(0, 8)).toEqual(["id-4", AT, "jakarta-summit", "Test Guest", "guest@example.com", "", "+62 812-345-678", "CarbonEthics"]);
   });
 
-  // Field kota sudah dihapus dari form atas permintaan ESG. SLOT kolomnya sengaja dipertahankan:
-  // Apps Script menolak baris yang panjangnya bukan 42 atau 44 (lihat normalisasiBarisIdentitas_),
-  // jadi membuang kolomnya di sini akan membuat SELURUH kiriman gagal diproses sampai Apps Script
-  // dan header sheet ikut diubah. Pembersihan kolomnya jadi pekerjaan terpisah.
-  it("kolom kota hotel selalu kosong, tapi slotnya tetap ada supaya baris tetap 44 kolom", () => {
-    const hotelRows = buildDetailRows("id-hotel", AT, input, c, "1.0.0", V).filter((r) => r[8] === "accommodation");
+  it("mengosongkan slot kota hotel legacy tanpa mengubah panjang 44 kolom", () => {
+    const legacy = {
+      ...input,
+      hotels: [{ city: "Jakarta", star: 4, rooms: 1, nights: 2 }],
+    } as unknown as Submission;
+    const computed = computeSubmission(legacy, rc, airports);
+    const hotelRows = buildDetailRows("id-hotel", AT, legacy, computed, "1.0.0", V)
+      .filter((row) => row[8] === "accommodation");
+
     expect(hotelRows.length).toBeGreaterThan(0);
-    for (const r of hotelRows) {
-      expect(r).toHaveLength(44);
-      expect(r[24]).toBe("");
-      // Dipasang bersama supaya tes ini gagal kalau slotnya bergeser, bukan diam-diam lolos
-      // karena kebetulan menunjuk kolom lain yang memang kosong.
-      expect(r[25]).toBe(4);
+    for (const row of hotelRows) {
+      expect(row).toHaveLength(44);
+      expect(row[24]).toBe("");
+      expect(row[25]).toBe(4);
     }
   });
 

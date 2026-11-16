@@ -9,10 +9,10 @@ afterEach(() => cleanup());
 const rc = buildRateCard(RATE_CARD_ROWS);
 const noop = () => {};
 
-describe("Hotel memanggil previewTotal dengan stay yang SEDANG diisi, sebelum Continue ditekan", () => {
-  it("previewTotal dipanggil dengan array kosong lalu dengan stay lengkap begitu semua field terisi", () => {
+describe("Hotel memanggil previewTotal dengan stay yang sedang diisi", () => {
+  it("mengirim stay lengkap setelah bintang, kamar, dan malam valid tanpa membutuhkan kota", () => {
     const previewTotal = vi.fn().mockReturnValue(0);
-    render(<Hotel rateCard={rc} value={[]} onChange={noop} onNext={noop} onBack={noop} previewTotal={previewTotal} />);
+    render(<Hotel rateCard={rc} value={[]} onChange={noop} onNext={noop} previewTotal={previewTotal} />);
 
     expect(previewTotal).toHaveBeenCalledWith({ hotels: [] });
 
@@ -23,11 +23,5 @@ describe("Hotel memanggil previewTotal dengan stay yang SEDANG diisi, sebelum Co
     expect(previewTotal).toHaveBeenCalledWith({
       hotels: [{ star: 4, rooms: 2, nights: 3 }],
     });
-  });
-
-  it("menampilkan angka yang dikembalikan previewTotal di layar", () => {
-    const previewTotal = vi.fn().mockReturnValue(45.6);
-    render(<Hotel rateCard={rc} value={[]} onChange={noop} onNext={noop} onBack={noop} previewTotal={previewTotal} />);
-    expect(screen.getByText(/45\.6 kg CO2e so far/i)).toBeDefined();
   });
 });

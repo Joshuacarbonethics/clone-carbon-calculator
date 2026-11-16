@@ -58,6 +58,7 @@ describe("Ground memanggil previewTotal dengan trip yang SEDANG diisi, sebelum C
   it("menampilkan angka yang dikembalikan previewTotal di layar (bukan cuma memanggilnya)", () => {
     const previewTotal = vi.fn().mockReturnValue(12.3);
     render(<Ground rateCard={rc} value={[]} onChange={noop} onNext={noop} onBack={noop} previewTotal={previewTotal} />);
-    expect(screen.getByText(/12\.3 kg CO2e so far/i)).toBeDefined();
+    expect(screen.getByText("12.3")).toBeDefined();
+    expect(screen.getByText("kg CO₂e")).toBeDefined();
   });
 });

@@ -31,7 +31,7 @@ async function flushBackgroundStage() {
 
 // submitTicket SENGAJA tidak di-mock: yang diuji justru bahwa tiket asli menggantikan
 // panggilan ke Cloudflare, dan bahwa tiket cacat benar-benar jatuh ke jalur lama.
-import { POST } from "@/app/api/submit/route";
+import { maxDuration, POST } from "@/app/api/submit/route";
 import { buildRateCard } from "@/src/lib/ratecard";
 import { signTicket } from "@/src/lib/submitTicket";
 import { RATE_CARD_ROWS } from "./fixtures/ratecard";
@@ -80,6 +80,10 @@ afterEach(() => {
 });
 
 describe("POST /api/submit", () => {
+  it("memberi lima timeout gateway penuh ruang untuk selesai di Fluid Compute", () => {
+    expect(maxDuration).toBe(300);
+  });
+
   it("rate limit terlampaui -> 429, verifyTurnstile dan gateway tidak dipanggil", async () => {
     allow.mockReturnValue(false);
     const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload }));
@@ -368,7 +372,7 @@ describe("POST /api/submit — tiket pre-verifikasi", () => {
 
   // Audit pra-event: verifikasi bot tidak boleh jadi satu-satunya hal yang menjatuhkan seluruh
   // acara. Dua katup dipasang di sini -- satu otomatis (gangguan jaringan ke Cloudflare), satu
-  // manual (kill-switch yang bisa dibalik dari dashboard Vercel tanpa deploy ulang).
+  // manual (kill-switch yang berlaku sesudah deployment baru di Vercel).
   describe("ketahanan verifikasi saat Cloudflare bermasalah", () => {
     afterEach(() => {
       delete process.env.TURNSTILE_REQUIRED;

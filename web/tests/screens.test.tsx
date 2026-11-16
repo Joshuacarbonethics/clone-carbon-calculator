@@ -1,12 +1,29 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { Flight } from "@/src/features/calculator/screens/Flight";
 import { Ground } from "@/src/features/calculator/screens/Ground";
 import { Hotel } from "@/src/features/calculator/screens/Hotel";
+import { Result } from "@/src/features/calculator/screens/Result";
+import { haversineKm } from "@/src/lib/calc";
 import { buildRateCard } from "@/src/lib/ratecard";
 import { RATE_CARD_ROWS } from "./fixtures/ratecard";
 
 const rc = buildRateCard(RATE_CARD_ROWS);
 const noop = () => {};
+
+describe("Result facts carousel", () => {
+  it("keeps mangrove context separate and lets the guest browse four daily comparisons", () => {
+    render(<Result result={{ groundKg: 10, flightKg: 0, hotelKg: 0, totalKg: 10 }} showFlight={false} onRestart={noop} />);
+    expect(screen.getByText((_, element) =>
+      element?.tagName === "P" && /1 mangrove growing for\s+20 years/i.test(element.textContent ?? ""),
+    )).toBeDefined();
+    for (let index = 0; index < 3; index += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Next comparison" }));
+    }
+    expect(screen.getAllByText(/air conditioner/i)).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: /Go to comparison/ })).toHaveLength(4);
+  });
+});
 
 function renderGround() {
   let value: unknown[] = [];
@@ -16,6 +33,35 @@ function renderGround() {
 }
 
 describe("Ground", () => {
+  it("menampilkan komposisi Land Travel dan footer footprint", () => {
+    renderGround();
+    expect(screen.getByRole("heading", { name: "Land Travel" })).toBeDefined();
+    expect(screen.getByText("Add each trips you made by roads")).toBeDefined();
+    expect(screen.getByRole("button", { name: /Add another trip/ })).toBeDefined();
+    expect(screen.getByText("Your Carbon Footprint")).toBeDefined();
+  });
+
+  it("menampilkan aksi Change untuk lokasi trip yang sudah lengkap", () => {
+    const previewTotal = vi.fn(() => 4.2);
+    render(<Ground
+      rateCard={rc}
+      value={[{
+        mode: "car", choice: "petrol",
+        originTyped: "Jakarta", originLabel: "CarbonEthics, DKI Jakarta", originLatLng: { lat: -6.2, lng: 106.8 },
+        destinationTyped: "Sudirman", destinationLabel: "Stasiun Sudirman, DKI Jakarta", destinationLatLng: { lat: -6.21, lng: 106.82 },
+        oneWayKm: 5, distanceSource: "maps",
+      }]}
+      onChange={noop}
+      onNext={noop}
+      onBack={noop}
+      previewTotal={previewTotal}
+    />);
+
+    expect(screen.getAllByRole("button", { name: "Change" })).toHaveLength(2);
+    expect(previewTotal).toHaveBeenCalledWith({ ground: [expect.objectContaining({ oneWayKm: 5 })] });
+    expect(screen.getByText("4.2")).toBeDefined();
+  });
+
   it("menampilkan empat moda tanpa LRT/MRT/KRL", () => {
     renderGround();
     expect(screen.getByLabelText("Car")).toBeDefined();
@@ -45,12 +91,68 @@ describe("Ground", () => {
 });
 
 describe("Hotel", () => {
+  it("uses the compact Ground-style header with the add action before the first card", () => {
+    render(<Hotel rateCard={rc} value={[]} onChange={noop} onNext={noop} onBack={noop} />);
+
+    const heading = screen.getByRole("heading", { name: "Hotel Stays" });
+    const add = screen.getByRole("button", { name: /Add another stay/ });
+    const cardTitle = screen.getByRole("heading", { name: "Stay 1" });
+    expect(heading.className).toContain("text-[20px]");
+    expect(add.compareDocumentPosition(cardTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(add.className).not.toContain("border-dashed");
+  });
+
   it("tidak ada field nama hotel maupun kota -- cuma bintang, kamar, dan malam", () => {
     render(<Hotel rateCard={rc} value={[]} onChange={noop} onNext={noop} onBack={noop} />);
     expect(screen.queryByLabelText(/hotel name/i)).toBeNull();
     expect(screen.queryByLabelText("City")).toBeNull();
     expect(screen.getByLabelText("Rooms")).toBeDefined();
   });
+
+  it("menggunakan footer footprint tanpa tombol Back", () => {
+    render(<Hotel rateCard={rc} value={[]} onChange={noop} onNext={noop} onBack={noop} />);
+    expect(screen.getByText("Your Carbon Footprint")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  });
+
+});
+
+describe("Flight", () => {
+  it("uses compact Air Travel UI and shows cached airport names with route distance", () => {
+    const upg = { iata: "UPG", name: "Sultan Hasanuddin International Airport", city: "Makassar", country: "Indonesia", lat: -5.0616, lng: 119.554, type: "large_airport" };
+    const cgk = { iata: "CGK", name: "Soekarno-Hatta International Airport", city: "Jakarta", country: "Indonesia", lat: -6.125567, lng: 106.655897, type: "large_airport" };
+    const expectedDistance = new Intl.NumberFormat("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+      .format(haversineKm(upg, cgk));
+
+    render(<Flight
+      value={[{ from: "UPG", to: "CGK", cabinClass: "Economy" }]}
+      airportCache={{ UPG: upg, CGK: cgk }}
+      onChange={noop}
+      onNext={noop}
+      onBack={noop}
+    />);
+
+    const heading = screen.getByRole("heading", { name: "Air Travel" });
+    const add = screen.getByRole("button", { name: /Add another flight/ });
+    const cardTitle = screen.getByRole("heading", { name: "Flight 1" });
+    expect(heading.className).toContain("text-[20px]");
+    expect(add.compareDocumentPosition(cardTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(add.className).not.toContain("border-dashed");
+    expect(screen.getByText("Makassar (UPG)")).toBeDefined();
+    expect(screen.getByText("Jakarta (CGK)")).toBeDefined();
+    expect(screen.getByText(`${expectedDistance} km each way`)).toBeDefined();
+  });
+
+  it("menggunakan footer footprint tanpa tombol Back", () => {
+    const onAirportSelected = vi.fn();
+    render(<Flight value={[]} onChange={noop} onNext={noop} onBack={noop} onAirportSelected={onAirportSelected} />);
+    expect(screen.getByText("Your Carbon Footprint")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+    fireEvent.focus(screen.getByLabelText("To"));
+    fireEvent.click(screen.getByRole("option", { name: /Jakarta \(CGK\)/ }));
+    expect(onAirportSelected).toHaveBeenCalledWith(expect.objectContaining({ iata: "CGK" }));
+  });
+
 });
 
 /**
@@ -65,7 +167,7 @@ describe("Hotel batas kamar/malam sama dengan schema", () => {
     render(<Hotel rateCard={rc} value={[]} onChange={onChange} onNext={onNext} onBack={noop} />);
     fireEvent.click(screen.getByLabelText("4 ★"));
     const set = (label: string, v: string) => fireEvent.change(screen.getByLabelText(label), { target: { value: v } });
-    const submit = () => fireEvent.click(screen.getByText("Continue"));
+    const submit = () => fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     return { onNext, onChange, set, submit };
   }
 
@@ -110,9 +212,7 @@ describe("Hotel batas kamar/malam sama dengan schema", () => {
     expect(onChange).toHaveBeenCalledWith([{ star: 4, rooms: 50, nights: 60 }]);
   });
 
-  // Permintaan ESG: tamu tidak lagi ditanya kota. Bintang sudah menentukan faktor emisinya
-  // sendiri (lihat rows.ts), jadi kota memang tidak pernah memengaruhi hitungan.
-  it("tidak ada lagi isian City, dan bintang saja sudah cukup untuk lanjut", () => {
+  it("bintang, kamar, dan malam sudah cukup untuk lanjut tanpa kota", () => {
     const { submit, onNext } = renderHotel();
     expect(screen.queryByLabelText("City")).toBeNull();
     submit();
@@ -121,8 +221,6 @@ describe("Hotel batas kamar/malam sama dengan schema", () => {
 });
 
 describe("Ground memulihkan trip lama (distanceSource legacy), tanpa isian km manual", () => {
-  // Draft lama (sebelum manual-entry dihapus) atau hasil fallback haversine -- keduanya
-  // sudah PUNYA angka km, jadi langsung ditampilkan seperti hasil Maps, tanpa kotak isian.
   const savedLegacyManualTrip = {
     mode: "car", choice: "petrol",
     originTyped: "a", originLabel: "A", originLatLng: { lat: -6.2, lng: 106.8 },
@@ -130,24 +228,31 @@ describe("Ground memulihkan trip lama (distanceSource legacy), tanpa isian km ma
     oneWayKm: 12, distanceSource: "manual" as const,
   };
   const savedHaversineTrip = { ...savedLegacyManualTrip, oneWayKm: 15, distanceSource: "haversine" as const };
+  const recalculatedLegacyKm = Math.round(haversineKm(
+    savedLegacyManualTrip.originLatLng,
+    savedLegacyManualTrip.destinationLatLng,
+  ) * 10) / 10;
 
-  it.each([
-    ["manual (draft lama)", savedLegacyManualTrip],
-    ["haversine (fallback otomatis)", savedHaversineTrip],
-  ])("trip tersimpan dengan distanceSource %s tampil langsung sebagai estimasi, tidak ada kotak isian", (_label, trip) => {
-    render(<Ground rateCard={rc} value={[trip]} onChange={noop} onNext={noop} onBack={noop} />);
-    expect(screen.getByText(`≈ ${trip.oneWayKm} km each way (estimated)`)).toBeDefined();
+  it("menghitung ulang draft manual lama dari koordinat sebelum melabelinya haversine", () => {
+    render(<Ground rateCard={rc} value={[savedLegacyManualTrip]} onChange={noop} onNext={noop} onBack={noop} />);
+    expect(screen.getByText(`≈ ${recalculatedLegacyKm} km each way (estimated)`)).toBeDefined();
+    expect(screen.queryByText(`≈ ${savedLegacyManualTrip.oneWayKm} km each way (estimated)`)).toBeNull();
     expect(screen.queryByLabelText("Estimated distance (km, one way)")).toBeNull();
+  });
+
+  it("mempertahankan angka haversine yang memang sudah dihitung sebelumnya", () => {
+    render(<Ground rateCard={rc} value={[savedHaversineTrip]} onChange={noop} onNext={noop} onBack={noop} />);
+    expect(screen.getByText("≈ 15 km each way (estimated)")).toBeDefined();
   });
 
   it("trip tersimpan lolos Continue apa adanya, tetap dikirim sebagai haversine (bukan manual lagi)", () => {
     const onNext = vi.fn();
     const onChange = vi.fn();
     render(<Ground rateCard={rc} value={[savedLegacyManualTrip]} onChange={onChange} onNext={onNext} onBack={noop} />);
-    fireEvent.click(screen.getByText("Continue"));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onNext).toHaveBeenCalled();
     expect(onChange).toHaveBeenCalledWith([
-      expect.objectContaining({ oneWayKm: 12, distanceSource: "haversine" }),
+      expect.objectContaining({ oneWayKm: recalculatedLegacyKm, distanceSource: "haversine" }),
     ]);
   });
 });

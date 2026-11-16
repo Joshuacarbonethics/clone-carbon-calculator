@@ -5,52 +5,58 @@ import { clearResult, loadResult, saveResult } from "@/src/features/calculator/s
 import { buildRateCard } from "@/src/lib/ratecard";
 import { RATE_CARD_ROWS } from "./fixtures/ratecard";
 
-const rc = buildRateCard(RATE_CARD_ROWS);
+const rateCard = buildRateCard(RATE_CARD_ROWS);
 const saved = {
+  event: "event-a",
   result: { groundKg: 5.5, flightKg: 360.2, hotelKg: 57.1, totalKg: 422.8 },
   showFlight: true,
 };
 
 beforeEach(() => {
-  clearResult();
   localStorage.clear();
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  clearResult();
+});
 
-/**
- * Tanpa ini, satu refresh di layar hasil menghapus jerih payah tamu sepenuhnya: draft memang
- * sengaja dibuang setelah submit, dan step "result" tidak pernah ikut disimpan -- jadi tamu
- * kembali ke layar pembuka tanpa cara apa pun melihat angkanya lagi.
- */
 describe("hasil bertahan setelah halaman dimuat ulang", () => {
-  it("hasil tersimpan -> langsung membuka layar hasil, bukan layar pembuka", () => {
+  it("membuka layar hasil ketika hasil tersimpan", () => {
     saveResult(saved);
 
-    render(<Wizard rateCard={rc} event="" />);
+    render(<Wizard rateCard={rateCard} event="event-a" />);
 
-    expect(screen.getByText(/Your travel footprint/i)).toBeDefined();
-    expect(screen.getByText(/422\.8/)).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Your total carbon emissions" })).toBeDefined();
+    expect(screen.getAllByText(/422\.8/)).toHaveLength(2);
   });
 
-  it("tanpa hasil tersimpan -> tetap mulai dari layar pembuka", () => {
-    render(<Wizard rateCard={rc} event="" />);
-    expect(screen.queryByText(/Your travel footprint/i)).toBeNull();
+  it("tetap membuka onboarding ketika tidak ada hasil tersimpan", () => {
+    render(<Wizard rateCard={rateCard} event="event-a" />);
+    expect(screen.queryByRole("heading", { name: "Your travel footprint" })).toBeNull();
   });
 
-  it("Start over membuang hasil tersimpan, bukan cuma memindah layar", () => {
+  it("tidak memulihkan hasil milik event lain", () => {
     saveResult(saved);
-    render(<Wizard rateCard={rc} event="" />);
 
-    fireEvent.click(screen.getByText("Start over"));
+    render(<Wizard rateCard={rateCard} event="event-b" />);
 
-    expect(loadResult()).toBeNull();
-    expect(screen.queryByText(/Your travel footprint/i)).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Your travel footprint" })).toBeNull();
   });
 
-  it("menyimpan apakah ada penerbangan, supaya catatan radiative forcing tidak hilang saat dipulihkan", () => {
+  it("Start over menghapus hasil tersimpan", () => {
     saveResult(saved);
-    render(<Wizard rateCard={rc} event="" />);
+    render(<Wizard rateCard={rateCard} event="event-a" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+
+    expect(loadResult("event-a")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Your travel footprint" })).toBeNull();
+  });
+
+  it("memulihkan status penerbangan untuk catatan radiative forcing", () => {
+    saveResult(saved);
+    render(<Wizard rateCard={rateCard} event="event-a" />);
     expect(screen.getByText(/radiative forcing/i)).toBeDefined();
   });
 });

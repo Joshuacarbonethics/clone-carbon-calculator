@@ -35,15 +35,15 @@ const input: Submission = {
 };
 
 describe("previewSubmissionKg", () => {
-  it("cocok persis dengan computeSubmission server begitu semua bandara sudah resolved", () => {
+  it("matches the established server calculation when airports are resolved", () => {
     const expected = roundedKg(computeSubmission(input, rateCard, Object.values(airports)));
     expect(previewSubmissionKg(input, rateCard, airports)).toEqual(expected);
   });
 
-  it("membuang flight yang bandaranya belum ke-resolve, tapi tetap hitung ground dan hotel", () => {
-    const cacheBelumLengkap = { CGK: airports.CGK };
-    const actual = previewSubmissionKg(input, rateCard, cacheBelumLengkap);
-    const expected = roundedKg(computeSubmission({ ...input, flights: [] }, rateCard, Object.values(cacheBelumLengkap)));
+  it("excludes unresolved flights while retaining ground and hotel totals", () => {
+    const incompleteCache = { CGK: airports.CGK };
+    const actual = previewSubmissionKg(input, rateCard, incompleteCache);
+    const expected = roundedKg(computeSubmission({ ...input, flights: [] }, rateCard, Object.values(incompleteCache)));
 
     expect(actual).toEqual(expected);
     expect(actual.flightKg).toBe(0);

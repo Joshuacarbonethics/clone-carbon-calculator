@@ -36,10 +36,10 @@ describe("Flight memanggil previewTotal dengan flight yang SEDANG diisi, sebelum
     // default bahkan sebelum diketik apa pun, jadi begitu saran "From" (hasil fetch, ada
     // debounce) muncul, ada DUA tombol yang cocok kalau "To" juga sempat difokus. Di sini
     // "To" belum difokus sama sekali, jadi cukup satu match dari "From".
-    fireEvent.click(await screen.findByRole("button", { name: /Jakarta \(CGK\)/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /Jakarta \(CGK\)/ }));
     fireEvent.focus(screen.getByLabelText("To"));
     fireEvent.change(screen.getByLabelText("To"), { target: { value: "SIN" } });
-    fireEvent.click(await screen.findByRole("button", { name: /Singapore \(SIN\)/ }));
+    fireEvent.click(await screen.findByRole("option", { name: /Singapore \(SIN\)/ }));
     fireEvent.click(screen.getByLabelText("Economy"));
 
     expect(previewTotal).toHaveBeenCalledWith({
@@ -53,6 +53,7 @@ describe("Flight memanggil previewTotal dengan flight yang SEDANG diisi, sebelum
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ results: [] }), { status: 200 }))));
     const previewTotal = vi.fn().mockReturnValue(789.1);
     render(<Flight value={[]} onChange={noop} onNext={noop} onBack={noop} previewTotal={previewTotal} />);
-    expect(screen.getByText(/789\.1 kg CO2e so far/i)).toBeDefined();
+    expect(screen.getByText("789.1")).toBeDefined();
+    expect(screen.getByText("kg CO₂e")).toBeDefined();
   });
 });

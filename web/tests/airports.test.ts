@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultAirports, parseAirports, searchAirports } from "@/src/lib/airports";
+import { browseAirports, defaultAirports, parseAirports, searchAirports } from "@/src/lib/airports";
 
 const headers = ["IATA", "Airport", "City / Municipality", "Country", "Latitude", "Longitude", "Airport Type", "Data Updated"];
 const rows = [
@@ -30,11 +30,7 @@ describe("parseAirports", () => {
 });
 
 describe("defaultAirports", () => {
-  // Daftar begitu field diklik, SEBELUM tamu ketik apa pun -- tidak ada "populer" yang bisa
-  // disitasi, jadi urutannya deterministik: Indonesia dulu (event ini basisnya Indonesia),
-  // baru sisanya alfabetis per kota. Dibatasi supaya dropdown tetap scrollable, bukan
-  // menumpahkan semua large_airport (ribuan baris) sekaligus.
-  const rows = [
+  const defaultRows = [
     ["ZZZ", "Zurich-ish Intl", "Zurich-ish", "Switzerland", 1, 1, "large_airport", ""],
     ["CGK", "Soekarno-Hatta International Airport", "Jakarta", "Indonesia", -6.1, 106.7, "large_airport", ""],
     ["DPS", "Ngurah Rai International Airport", "Denpasar", "Indonesia", -8.7, 115.2, "large_airport", ""],
@@ -42,15 +38,14 @@ describe("defaultAirports", () => {
     ["AAA", "Aaa Intl", "Aaaville", "Wonderland", 2, 2, "large_airport", ""],
   ];
 
-  it("cuma large_airport, Indonesia duluan (alfabetis per kota), baru sisanya alfabetis", () => {
-    const list = parseAirports(headers, rows);
-    const result = defaultAirports(list);
-    expect(result.map((a) => a.iata)).toEqual(["DPS", "CGK", "AAA", "ZZZ"]);
+  it("lists only large airports with Indonesia first and cities alphabetical", () => {
+    const list = parseAirports(headers, defaultRows);
+    expect(defaultAirports(list).map((airport) => airport.iata)).toEqual(["DPS", "CGK", "AAA", "ZZZ"]);
   });
 
-  it("dibatasi oleh limit, tidak menumpahkan semua large_airport sekaligus", () => {
-    const list = parseAirports(headers, rows);
-    expect(defaultAirports(list, 2).map((a) => a.iata)).toEqual(["DPS", "CGK"]);
+  it("honours the browse limit", () => {
+    const list = parseAirports(headers, defaultRows);
+    expect(defaultAirports(list, 2).map((airport) => airport.iata)).toEqual(["DPS", "CGK"]);
   });
 });
 
@@ -67,5 +62,12 @@ describe("searchAirports", () => {
   });
   it("membatasi jumlah hasil", () => {
     expect(searchAirports(list, "a", 2).length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("browseAirports", () => {
+  it("returns a stable limited list with larger airports first", () => {
+    const list = parseAirports(headers, rows);
+    expect(browseAirports(list, 2).map((airport) => airport.iata)).toEqual(["CGK", "YIA"]);
   });
 });

@@ -1,22 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { haversineKm } from "@/src/lib/calc";
 import type { RateCard } from "@/src/lib/ratecard";
 import { LIMITS, type Submission } from "@/src/lib/schema";
-import { ArrowButton } from "../components/ArrowButton";
+import { CarbonFooter } from "../components/CarbonFooter";
 import { ChipGroup } from "../components/ChipGroup";
-import { LiveTotal } from "../components/LiveTotal";
+import { appendItemWithinLimit, canAddItem } from "../components/itemLimits";
 import { PlaceField, type Place } from "../components/PlaceField";
-import { StickyNav } from "../components/StickyNav";
+import { useAutoSaveValidItems } from "../components/useAutoSaveValidItems";
 
-/**
- * Venue acara, ditawarkan lebih dulu di field "To". GANTI INI TIAP EVENT.
- *
- * Koordinatnya diambil dari Photon (penyedia geocoding yang sama dengan yang dipakai form ini),
- * bukan diketik dari ingatan -- kalau venue berubah, ambil ulang lewat pencarian di form ini
- * atau lewat /api/geocode, jangan mengarang angkanya.
- */
 export const EVENT_VENUE = {
   label: "Hotel Indonesia Kempinski, Jalan M.H. Thamrin, Jakarta, Java, Indonesia",
   lat: -6.1952375,
@@ -29,29 +22,34 @@ interface Local {
   id: string;
   mode: string; choice: string;
   from: Place | null; to: Place | null;
-  km: number | null;
-  // true kalau km berasal dari fallback garis lurus (haversine), bukan rute Maps sungguhan --
-  // tamu TIDAK PERNAH diminta mengetik jarak sendiri (dulu begitu, dia pasti tidak tahu
-  // jaraknya). Lihat efek fetch /api/distance di bawah.
-  estimated: boolean;
+  km: number | null; estimated: boolean;
 }
 
 let idSeq = 0;
 const makeId = () => `trip-${++idSeq}`;
 
 const empty = (): Local => ({ id: makeId(), mode: "", choice: "", from: null, to: null, km: null, estimated: false });
+const DISTANCE_PENDING_ERROR = "Still working out the distance — try again in a moment";
+
+function roundedHaversineKm(from: { lat: number; lng: number }, to: { lat: number; lng: number }): number {
+  // Jarak sangat dekat (< 50 m) akan menjadi 0 bila dibulatkan satu desimal. Schema menuntut
+  // angka positif dan toTrip() membuang nol, jadi pertahankan resolusi UI minimum 0,1 km.
+  return Math.max(0.1, Math.round(haversineKm(from, to) * 10) / 10);
+}
 
 // Dipakai untuk memulihkan trip yang sudah tersimpan (mis. kembali dari Review) supaya
-// isiannya tidak hilang -- lihat catatan di bawah komponen. "manual" cuma tersisa di draft
-// LAMA (sebelum fallback otomatis ini ada); diperlakukan sama seperti "haversine" karena
-// keduanya sama-sama sudah punya angka final, bukan lagi menunggu isian tamu.
+// isiannya tidak hilang -- lihat catatan di bawah komponen.
 function toLocal(t: Trip): Local {
+  const from = { typed: t.originTyped, label: t.originLabel, lat: t.originLatLng.lat, lng: t.originLatLng.lng };
+  const to = { typed: t.destinationTyped, label: t.destinationLabel, lat: t.destinationLatLng.lat, lng: t.destinationLatLng.lng };
   return {
     id: makeId(),
     mode: t.mode, choice: t.choice,
-    from: { typed: t.originTyped, label: t.originLabel, lat: t.originLatLng.lat, lng: t.originLatLng.lng },
-    to: { typed: t.destinationTyped, label: t.destinationLabel, lat: t.destinationLatLng.lat, lng: t.destinationLatLng.lng },
-    km: t.oneWayKm,
+    from,
+    to,
+    // Draft manual lama tidak boleh sekadar diganti label menjadi haversine: hitung ulang dari
+    // koordinat supaya provenance baru sesuai dengan angka yang benar-benar disimpan.
+    km: t.distanceSource === "manual" ? roundedHaversineKm(from, to) : t.oneWayKm,
     estimated: t.distanceSource !== "maps",
   };
 }
@@ -66,7 +64,7 @@ function samePlace(a: Place | null, b: Place | null): boolean {
 }
 
 function toTrip(l: Local): Trip | null {
-  if (!l.mode || !l.choice || !l.from || !l.to || !l.km || l.km <= 0) return null;
+  if (!l.mode || !l.choice || !l.from || !l.to || !l.km || l.km <= 0 || l.km > LIMITS.oneWayKm.max) return null;
   return {
     mode: l.mode, choice: l.choice,
     originTyped: l.from.typed, originLabel: l.from.label, originLatLng: { lat: l.from.lat, lng: l.from.lng },
@@ -80,13 +78,11 @@ interface Props {
   value: Trip[];
   onChange: (v: Trip[]) => void;
   onNext: () => void;
-  onBack: () => void;
-  // Preview instan pakai trip yang SEDANG diisi di layar ini, sebelum Continue ditekan --
-  // beda dari draft.data yang cuma ke-update setelah onChange(). Lihat Wizard.tsx.
+  onBack?: () => void;
   previewTotal?: (patch: { ground: Trip[] }) => number;
 }
 
-export function Ground({ rateCard, value, onChange, onNext, onBack, previewTotal = () => 0 }: Props) {
+export function Ground({ rateCard, value, onChange, onNext, previewTotal = () => 0 }: Props) {
   // Isian tersimpan (`value`) dipulihkan lewat toLocal, bukan dibuang -- kalau tidak, kembali
   // ke step ini (mis. dari Review) akan menampilkan trip kosong padahal datanya sudah ada,
   // dan menekan Continue lagi akan menimpa Submission.ground dengan array kosong/salah.
@@ -99,14 +95,22 @@ export function Ground({ rateCard, value, onChange, onNext, onBack, previewTotal
   // entry di sini akan ditimpa oleh request baru -- lihat pengecekan di bawah.
   const pending = useRef<Map<string, { from: Place; to: Place }>>(new Map());
 
-  const update = (id: string, patch: Partial<Local>) =>
+  const update = (id: string, patch: Partial<Local>) => {
     setTrips((t) => t.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+    setErrors((current) => {
+      const nextErrors = { ...current };
+      Object.keys(patch).forEach((field) => {
+        delete nextErrors[`${id}.${field}`];
+      });
+      if ("from" in patch || "to" in patch) delete nextErrors[`${id}.km`];
+      return nextErrors;
+    });
+  };
 
-  // Hitung jarak begitu From dan To terpilih. Kalau routing Maps gagal, JANGAN minta tamu
-  // mengetik sendiri (dia pasti tidak tahu jaraknya) -- langsung pakai estimasi garis lurus
-  // (haversine, metode yang sama dipakai perhitungan penerbangan), ditandai needs_review di
-  // baris sheet-nya. Dikunci per id (bukan index array) supaya penghapusan trip lain tidak
-  // membuat hasil jarak nyasar ke trip yang salah setelah index bergeser.
+  // Hitung jarak begitu From dan To terpilih. Kalau routing gagal, gunakan estimasi
+  // garis lurus otomatis karena tamu biasa tidak mengetahui jarak kilometernya.
+  // Dikunci per id (bukan index array) supaya penghapusan trip lain tidak membuat hasil
+  // jarak nyasar ke trip yang salah setelah index bergeser.
   useEffect(() => {
     trips.forEach((t) => {
       if (!t.from || !t.to || t.km !== null) return;
@@ -117,7 +121,7 @@ export function Ground({ rateCard, value, onChange, onNext, onBack, previewTotal
       if (inFlight && samePlace(inFlight.from, from) && samePlace(inFlight.to, to)) return;
       const requested = { from, to };
       pending.current.set(t.id, requested);
-      const fallbackKm = Math.round(haversineKm(from, to) * 10) / 10;
+      const fallbackKm = roundedHaversineKm(from, to);
       fetch("/api/distance", { method: "POST", body: JSON.stringify({ from, to }) })
         .then(async (res) => {
           const data = (await res.json().catch(() => ({}))) as { km?: number };
@@ -128,14 +132,13 @@ export function Ground({ rateCard, value, onChange, onNext, onBack, previewTotal
           // mengganti from/to) sudah menembakkan request baru yang benar untuk pasangan saat ini.
           setTrips((ts) => ts.map((x) => {
             if (x.id !== t.id || !samePlace(x.from, requested.from) || !samePlace(x.to, requested.to)) return x;
-            return ok ? { ...x, km: data.km!, estimated: false } : { ...x, km: fallbackKm, estimated: true };
+            return ok
+              ? { ...x, km: data.km!, estimated: false }
+              : { ...x, km: fallbackKm, estimated: true };
           }));
-          // Buang pesan "Still working out..." basi yang mungkin tertinggal dari percobaan
-          // Continue SEBELUMNYA (waktu km masih null) -- tanpa ini, pesan itu terus nongol
-          // berbarengan dengan "≈ X km each way" sampai guest menekan Continue lagi.
-          setErrors((e) => {
-            if (!(`${t.id}.km` in e)) return e;
-            const { [`${t.id}.km`]: _stale, ...rest } = e;
+          setErrors((current) => {
+            if (!(`${t.id}.km` in current)) return current;
+            const { [`${t.id}.km`]: _stale, ...rest } = current;
             return rest;
           });
         })
@@ -144,9 +147,9 @@ export function Ground({ rateCard, value, onChange, onNext, onBack, previewTotal
             x.id === t.id && samePlace(x.from, requested.from) && samePlace(x.to, requested.to)
               ? { ...x, km: fallbackKm, estimated: true }
               : x));
-          setErrors((e) => {
-            if (!(`${t.id}.km` in e)) return e;
-            const { [`${t.id}.km`]: _stale, ...rest } = e;
+          setErrors((current) => {
+            if (!(`${t.id}.km` in current)) return current;
+            const { [`${t.id}.km`]: _stale, ...rest } = current;
             return rest;
           });
         })
@@ -169,49 +172,69 @@ export function Ground({ rateCard, value, onChange, onNext, onBack, previewTotal
 
   function next() {
     const e: Record<string, string> = {};
+    if (trips.length > LIMITS.itemsPerScope.max) {
+      e.scope = `Add at most ${LIMITS.itemsPerScope.max} ground trips`;
+    }
     trips.forEach((t) => {
       if (!t.mode) e[`${t.id}.mode`] = "Choose how you travelled";
       else if (!t.choice) e[`${t.id}.choice`] = "Choose the fuel";
-      if (!t.from) e[`${t.id}.from`] = "Search and choose where you started";
-      if (!t.to) e[`${t.id}.to`] = "Search and choose where you went";
+      if (!t.from) e[`${t.id}.from`] = "Type and choose where you started";
+      if (!t.to) e[`${t.id}.to`] = "Type and choose where you went";
       // Batas atas diambil dari schema.ts (bukan disalin) supaya sama persis dengan yang
       // ditegakkan server: tanpa ini, 99999 km lolos di layar dan baru ditolak di Submit
       // sebagai "Invalid input" generik, setelah tamu mengisi seluruh form.
       if (t.km !== null && t.km > LIMITS.oneWayKm.max) {
-        // Jarak dari Maps ATAU dari estimasi garis lurus bisa sama-sama melebihi batas
-        // server (rute/jarak lintas benua). Ditangkap di sini supaya tamu melihat
-        // penyebabnya di trip yang bersangkutan.
+        // Jarak dari Maps pun bisa melebihi batas server (rute lintas benua). Ditangkap di
+        // sini supaya tamu melihat penyebabnya di trip yang bersangkutan.
         e[`${t.id}.km`] = `That is over ${LIMITS.oneWayKm.max} km — too far for a ground trip`;
       } else if (t.from && t.to && t.km === null) {
         // Jarak belum ada: request /api/distance masih berjalan (atau belum sempat mulai) dan
         // belum juga gagal. Tanpa cabang ini validasi lolos tanpa error, lalu toTrip()
         // mengembalikan null karena km masih null -- trip tamu hilang diam-diam dari submission.
-        e[`${t.id}.km`] = "Still working out the distance — try again in a moment";
+        e[`${t.id}.km`] = DISTANCE_PENDING_ERROR;
       }
     });
     setErrors(e);
     if (Object.keys(e).length) return;
-    onChange(validTrips);
+    onChange(trips.map(toTrip).filter((x): x is Trip => x !== null));
     onNext();
   }
 
-  const validTrips = trips.map(toTrip).filter((x): x is Trip => x !== null);
+  const validTrips = useMemo(
+    () => trips.map(toTrip).filter((trip): trip is Trip => trip !== null),
+    [trips],
+  );
+  useAutoSaveValidItems(value, validTrips, trips.length, LIMITS.itemsPerScope.max, onChange);
 
   return (
     <>
-      <h1 className="mb-2.5 text-[26px] font-semibold tracking-tight text-navy" tabIndex={-1}>Ground trips</h1>
-      <p className="mb-4 text-[15px] text-label">Add each trip you made by road.</p>
+      <div className="mb-4 flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[20px] font-medium tracking-tight text-label" tabIndex={-1}>Land Travel</h1>
+          <p className="mt-1 text-[10px] text-muted">Add each trips you made by roads</p>
+        </div>
+        <button
+          type="button"
+          disabled={!canAddItem(trips.length, LIMITS.itemsPerScope.max)}
+          onClick={() => setTrips((current) => appendItemWithinLimit(current, empty, LIMITS.itemsPerScope.max))}
+          className="shrink-0 pb-0.5 text-[10px] font-medium text-navy disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <span aria-hidden>+</span> Add another trip
+        </button>
+      </div>
       {trips.map((t, i) => {
         const mode = rateCard.groundModes.find((m) => m.id === t.mode);
         return (
-          <div key={t.id} className="mb-3.5 rounded-2xl border border-frost-300 bg-white p-4">
-            <div className="mb-2.5 flex items-center justify-between">
-              <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-frost-700">Trip {i + 1}</h2>
-              {trips.length > 1 && (
-                <button type="button" className="text-sm font-semibold text-navy underline" onClick={() => setTrips((x) => x.filter((y) => y.id !== t.id))}>
-                  Remove
-                </button>
-              )}
+          <div key={t.id} className="mb-3 rounded-[10px] border border-line bg-white p-3">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-[10px] font-medium uppercase tracking-[0.04em] text-frost-700">Trip {i + 1}</h2>
+              <button
+                type="button"
+                className="text-[10px] font-medium text-navy underline underline-offset-2"
+                onClick={() => setTrips((current) => current.length === 1 ? [empty()] : current.filter((item) => item.id !== t.id))}
+              >
+                Remove
+              </button>
             </div>
             <ChipGroup legend="How did you travel?" name={`mode-${t.id}`} value={t.mode} error={errors[`${t.id}.mode`]}
               options={rateCard.groundModes.map((m) => ({ value: m.id, label: m.label }))}
@@ -222,24 +245,24 @@ export function Ground({ rateCard, value, onChange, onNext, onBack, previewTotal
                 onChange={(v) => update(t.id, { choice: v })} />
             )}
             <PlaceField label="From" value={t.from} error={errors[`${t.id}.from`]} onChange={(p) => update(t.id, { from: p, km: null, estimated: false })} />
-            <PlaceField label="To" value={t.to} error={errors[`${t.id}.to`]} pinnedPlace={EVENT_VENUE}
-              onChange={(p) => update(t.id, { to: p, km: null, estimated: false })} />
-            {t.km !== null && (
-              <p className="-mt-1.5 mb-3.5 text-[13px] text-frost-700">≈ {t.km} km each way{t.estimated ? " (estimated)" : ""}</p>
-            )}
-            {errors[`${t.id}.km`] && (
+            <PlaceField
+              label="To"
+              value={t.to}
+              error={errors[`${t.id}.to`]}
+              pinnedPlace={EVENT_VENUE}
+              onChange={(p) => update(t.id, { to: p, km: null, estimated: false })}
+            />
+            {t.km !== null && <p className="-mt-1 mb-3 text-[10px] text-frost-700">≈ {t.km} km each way{t.estimated ? " (estimated)" : ""}</p>}
+            {errors[`${t.id}.km`] && (t.km === null || t.km > LIMITS.oneWayKm.max) && (
               <p className="-mt-2 mb-3.5 text-[13px] font-semibold text-coral-700">{errors[`${t.id}.km`]}</p>
             )}
           </div>
         );
       })}
-      <button type="button" onClick={() => setTrips((t) => [...t, empty()])}
-        className="mb-1 min-h-12 w-full rounded-2xl border-[1.5px] border-dashed border-frost-400 bg-frost-25 font-semibold text-navy">
-        + Add another trip
-      </button>
-      <StickyNav onBack={onBack} after={<LiveTotal totalKg={previewTotal({ ground: validTrips })} />}>
-        <ArrowButton type="button" onClick={next}>Continue</ArrowButton>
-      </StickyNav>
+      {errors.scope && trips.length > LIMITS.itemsPerScope.max && (
+        <p className="mb-2 text-[13px] font-semibold text-coral-700">{errors.scope}</p>
+      )}
+      <CarbonFooter totalKg={previewTotal({ ground: validTrips })} onNext={next} />
     </>
   );
 }

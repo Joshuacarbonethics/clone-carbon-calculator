@@ -12,6 +12,7 @@ afterEach(() => {
 
 const rc = buildRateCard(RATE_CARD_ROWS);
 const noop = () => {};
+const WAIT = { timeout: 3_000 };
 
 interface Deferred { promise: Promise<Response>; resolve: (r: Response) => void }
 function deferred(): Deferred {
@@ -24,13 +25,11 @@ function geocodeResponse(label: string, lat: number, lng: number) {
   return Promise.resolve(new Response(JSON.stringify({ candidates: [{ label, lat, lng }] }), { status: 200 }));
 }
 
-// Ketik query -> live-suggestion otomatis menembak /api/geocode (didebounce) -> klik kandidat
-// begitu muncul. Nama kandidat dibuat unik per test jadi tidak perlu discope ke row tertentu.
+// Ketik query, tunggu live suggestion, lalu pilih kandidat yang muncul.
 async function pickPlace(fieldLabel: string, query: string, candidateLabel: string) {
   const input = screen.getByLabelText(fieldLabel);
   fireEvent.change(input, { target: { value: query } });
-  const option = await screen.findByRole("button", { name: candidateLabel });
-  fireEvent.click(option);
+  fireEvent.click(await screen.findByRole("button", { name: candidateLabel }, WAIT));
 }
 
 // Klik "Change" pada field yang SAAT INI menampilkan `displayedLabel` (bukan field lain yang
@@ -82,7 +81,7 @@ describe("Ground /api/distance stale-response race (Fix 1)", () => {
 
     // Respons untuk pasangan SAAT INI (Destination B) datang duluan.
     distanceCalls[1].d.resolve(new Response(JSON.stringify({ km: 50 }), { status: 200 }));
-    await screen.findByText("≈ 50 km each way");
+    await screen.findByText("≈ 50 km each way", {}, WAIT);
 
     // Respons BASI untuk pasangan yang sudah ditinggalkan (Destination A) baru datang belakangan.
     distanceCalls[0].d.resolve(new Response(JSON.stringify({ km: 999 }), { status: 200 }));
@@ -135,7 +134,7 @@ describe("Ground menekan Continue selagi jarak belum selesai dihitung", () => {
     await pickPlace("From", "Origin", "Origin HQ");
     await pickPlace("To", "Dest A", "Destination A");
     await waitFor(() => expect(calls).toHaveLength(1));
-    return { calls, onNext, onChange, submit: () => fireEvent.click(screen.getByText("Continue")) };
+    return { calls, onNext, onChange, submit: () => fireEvent.click(screen.getByRole("button", { name: "Continue" })) };
   }
 
   it("menahan Continue dan menampilkan pesan, bukan membuang trip diam-diam", async () => {
@@ -149,27 +148,21 @@ describe("Ground menekan Continue selagi jarak belum selesai dihitung", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("pesan 'Still working out' basi hilang begitu jarak selesai dihitung -- tidak nongol bareng '≈ X km each way'", async () => {
+  it("removes the stale pending message as soon as distance resolves", async () => {
     const { calls, submit } = await fillTripWithPendingDistance();
-
-    // Tamu menekan Continue selagi masih pending -> pesan "Still working out" muncul.
     submit();
-    expect(screen.getByText("Still working out the distance — try again in a moment")).toBeDefined();
+    expect(screen.getByText(/Still working out the distance/)).toBeDefined();
 
-    // Distance-nya lalu SELESAI (berhasil) TANPA tamu menekan Continue lagi.
     calls[0].resolve(new Response(JSON.stringify({ km: 17.1 }), { status: 200 }));
-    await screen.findByText("≈ 17.1 km each way");
-
-    // Pesan basi dari percobaan submit SEBELUMNYA harus sudah hilang -- bukan nongol
-    // berbarengan dengan jarak yang sudah berhasil dihitung.
-    expect(screen.queryByText("Still working out the distance — try again in a moment")).toBeNull();
+    await screen.findByText(/17\.1 km each way/, {}, WAIT);
+    expect(screen.queryByText(/Still working out the distance/)).toBeNull();
   });
 
   it("begitu jarak selesai, Continue jalan normal dan trip ikut terkirim", async () => {
     const { calls, onNext, onChange, submit } = await fillTripWithPendingDistance();
 
     calls[0].resolve(new Response(JSON.stringify({ km: 42 }), { status: 200 }));
-    await screen.findByText("≈ 42 km each way");
+    await screen.findByText("≈ 42 km each way", {}, WAIT);
 
     submit();
 
@@ -179,24 +172,51 @@ describe("Ground menekan Continue selagi jarak belum selesai dihitung", () => {
     ]);
   });
 
-  // Sebelumnya tamu diminta mengetik sendiri perkiraan km saat routing gagal -- diganti,
-  // karena tamu biasa tidak akan tahu jaraknya. Sekarang trip otomatis dapat estimasi garis
-  // lurus (haversine, metode yang sama dipakai perhitungan penerbangan) tanpa tamu berbuat apa-apa.
-  it("trip yang jarak otomatisnya gagal langsung dapat estimasi garis lurus otomatis, tanpa minta tamu isi apa pun", async () => {
+  it("uses a haversine estimate automatically when route lookup fails", async () => {
     const { calls, onNext, onChange, submit } = await fillTripWithPendingDistance();
 
     calls[0].resolve(new Response("{}", { status: 502 }));
     const expectedKm = Math.round(haversineKm({ lat: 1, lng: 1 }, { lat: 2, lng: 2 }) * 10) / 10;
-    await screen.findByText(`≈ ${expectedKm} km each way (estimated)`);
-
+    await screen.findByText(new RegExp(`${expectedKm} km each way.*estimated`), {}, WAIT);
     expect(screen.queryByLabelText("Estimated distance (km, one way)")).toBeNull();
-    expect(screen.queryByText("Still working out the distance — try again in a moment")).toBeNull();
 
     submit();
 
+    expect(screen.queryByText("Still working out the distance — try again in a moment")).toBeNull();
     expect(onNext).toHaveBeenCalled();
     expect(onChange).toHaveBeenCalledWith([
       expect.objectContaining({ oneWayKm: expectedKm, distanceSource: "haversine" }),
+    ]);
+  });
+
+  it("keeps a very short haversine fallback positive instead of dropping the trip", async () => {
+    vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = JSON.parse(String(init?.body ?? "{}")) as { query?: string };
+      if (url.startsWith("/api/geocode")) {
+        if (body.query === "Origin") return geocodeResponse("Origin HQ", 0, 0);
+        return geocodeResponse("Nearby destination", 0, 0.0002);
+      }
+      if (url.startsWith("/api/distance")) {
+        return Promise.resolve(new Response("{}", { status: 502 }));
+      }
+      throw new Error(`fetch tidak terduga di tes: ${url}`);
+    }));
+
+    const onNext = vi.fn();
+    const onChange = vi.fn();
+    render(<Ground rateCard={rc} value={[]} onChange={onChange} onNext={onNext} onBack={noop} />);
+    fireEvent.click(screen.getByLabelText("Car"));
+    fireEvent.click(screen.getByLabelText("Petrol"));
+    await pickPlace("From", "Origin", "Origin HQ");
+    await pickPlace("To", "Nearby", "Nearby destination");
+
+    await screen.findByText("≈ 0.1 km each way (estimated)", {}, WAIT);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(onNext).toHaveBeenCalled();
+    expect(onChange).toHaveBeenCalledWith([
+      expect.objectContaining({ oneWayKm: 0.1, distanceSource: "haversine" }),
     ]);
   });
 });

@@ -1,95 +1,88 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { About } from "@/src/features/calculator/screens/About";
 
-afterEach(() => cleanup());
+afterEach(cleanup);
 
-const value = { name: "", email: "", phoneNumber: "", organization: "" };
-const filledValid = { name: "Guest", email: "guest@example.com", phoneNumber: "+62 812-345-678", organization: "CarbonEthics" };
+const EMPTY = { name: "", email: "", phoneNumber: "", organization: "" };
 
-describe("About — field diganti dari Guest category jadi Phone number + Organization", () => {
-  it("menampilkan Phone number dan Organization, TIDAK ada Guest category lagi, dan tidak berlabel Optional", () => {
-    render(<About value={value} onChange={() => {}} onNext={() => {}} onBack={() => {}} />);
-    expect(screen.getByLabelText("Phone number")).toBeDefined();
-    expect(screen.getByLabelText("Organization")).toBeDefined();
+describe("About redesigned profile form", () => {
+  it("renders four profile fields and no legacy guest category", () => {
+    render(<About value={EMPTY} onChange={() => {}} onNext={() => {}} />);
+
+    for (const label of ["Full name", "Email address", "Phone number", "Organization"]) {
+      expect(screen.getByLabelText(label)).toBeDefined();
+    }
     expect(screen.queryByText("Guest category")).toBeNull();
-    expect(screen.queryByLabelText(/Invited guest|Participant|Organizing committee/)).toBeNull();
-    expect(screen.queryByText("Optional.")).toBeNull();
   });
 
-  it("nama/email kosong tetap ditolak seperti sebelumnya", () => {
+  it("requires all fields and focuses the first invalid control", () => {
     const onNext = vi.fn();
-    render(<About value={value} onChange={() => {}} onNext={onNext} onBack={() => {}} />);
-    fireEvent.click(screen.getByText("Continue"));
+    render(<About value={EMPTY} onChange={() => {}} onNext={onNext} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
     expect(screen.getByText("Enter your full name")).toBeDefined();
     expect(screen.getByText("Enter a valid email address")).toBeDefined();
-    expect(onNext).not.toHaveBeenCalled();
-  });
-
-  it("phone number kosong sekarang WAJIB, ditolak", () => {
-    const onNext = vi.fn();
-    const filled = { ...filledValid, phoneNumber: "" };
-    render(<About value={filled} onChange={() => {}} onNext={onNext} onBack={() => {}} />);
-    fireEvent.click(screen.getByText("Continue"));
     expect(screen.getByText("Enter your phone number")).toBeDefined();
-    expect(onNext).not.toHaveBeenCalled();
-  });
-
-  it("organization kosong sekarang WAJIB, ditolak", () => {
-    const onNext = vi.fn();
-    const filled = { ...filledValid, organization: "" };
-    render(<About value={filled} onChange={() => {}} onNext={onNext} onBack={() => {}} />);
-    fireEvent.click(screen.getByText("Continue"));
     expect(screen.getByText("Enter your organization")).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByLabelText("Full name"));
     expect(onNext).not.toHaveBeenCalled();
   });
 
-  it("phone number diisi tapi tidak valid (kependekan) ditolak, tidak lanjut", () => {
+  it("uses the shared permissive phone validation", () => {
     const onNext = vi.fn();
-    const filled = { ...filledValid, phoneNumber: "123" };
-    render(<About value={filled} onChange={() => {}} onNext={onNext} onBack={() => {}} />);
-    fireEvent.click(screen.getByText("Continue"));
-    expect(screen.getByText(/valid phone number/i)).toBeDefined();
+    render(<About
+      value={{ name: "Budi", email: "budi@example.com", phoneNumber: "phone", organization: "CarbonEthics" }}
+      onChange={() => {}}
+      onNext={onNext}
+    />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByText("Enter a valid phone number (6-30 characters)")).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByLabelText("Phone number"));
     expect(onNext).not.toHaveBeenCalled();
   });
 
-  it("phone number format internasional (+, spasi, kurung, -) diterima", () => {
-    const onNext = vi.fn();
-    const filled = { ...filledValid, phoneNumber: "+62 (812) 345-678" };
-    render(<About value={filled} onChange={() => {}} onNext={onNext} onBack={() => {}} />);
-    fireEvent.click(screen.getByText("Continue"));
-    expect(onNext).toHaveBeenCalled();
-  });
-
-  it("organization lebih dari 120 karakter ditolak", () => {
-    const onNext = vi.fn();
-    const filled = { ...filledValid, organization: "a".repeat(121) };
-    render(<About value={filled} onChange={() => {}} onNext={onNext} onBack={() => {}} />);
-    fireEvent.click(screen.getByText("Continue"));
-    expect(screen.getByText(/120 characters/i)).toBeDefined();
-    expect(onNext).not.toHaveBeenCalled();
-  });
-
-  it("semua field valid -> lanjut", () => {
-    const onNext = vi.fn();
-    render(<About value={filledValid} onChange={() => {}} onNext={onNext} onBack={() => {}} />);
-    fireEvent.click(screen.getByText("Continue"));
-    expect(onNext).toHaveBeenCalled();
-  });
-
-  it("mengetik di Organization memanggil onChange dengan field yang benar", () => {
+  it("uses the Indonesian phone selector and emits a clean E.164 value", () => {
     const onChange = vi.fn();
-    render(<About value={value} onChange={onChange} onNext={() => {}} onBack={() => {}} />);
-    fireEvent.change(screen.getByLabelText("Organization"), { target: { value: "CarbonEthics" } });
-    expect(onChange).toHaveBeenCalledWith({ organization: "CarbonEthics" });
-  });
+    render(<About value={EMPTY} onChange={onChange} onNext={() => {}} />);
 
-  it("Phone number pakai PhoneInput (flag negara + kode dial), default Indonesia, mengetik digit memanggil onChange dengan nomor E.164 bersih", () => {
-    const onChange = vi.fn();
-    render(<About value={value} onChange={onChange} onNext={() => {}} onBack={() => {}} />);
-    const phoneField = screen.getByLabelText("Phone number") as HTMLInputElement;
-    expect(phoneField.value.trim()).toBe("+62");
-    fireEvent.change(phoneField, { target: { value: "+62 812 345 678" } });
+    const phone = screen.getByLabelText("Phone number") as HTMLInputElement;
+    expect(phone.type).toBe("tel");
+    expect(phone.value.trim()).toBe("+62");
+
+    fireEvent.change(phone, { target: { value: "+62 812 345 678" } });
+
     expect(onChange).toHaveBeenCalledWith({ phoneNumber: "+62812345678" });
+  });
+
+  it("rejects an organization longer than the shared 120 character limit", () => {
+    const onNext = vi.fn();
+    render(<About
+      value={{ name: "Budi", email: "budi@example.com", phoneNumber: "+62 812 3456", organization: "A".repeat(121) }}
+      onChange={() => {}}
+      onNext={onNext}
+    />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(screen.getByText("Organization must be at most 120 characters")).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByLabelText("Organization"));
+    expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it("continues when all four fields are valid", () => {
+    const onNext = vi.fn();
+    render(<About
+      value={{ name: "Budi", email: "budi@example.com", phoneNumber: "+62 812 3456", organization: "CarbonEthics" }}
+      onChange={() => {}}
+      onNext={onNext}
+    />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(onNext).toHaveBeenCalledTimes(1);
   });
 });

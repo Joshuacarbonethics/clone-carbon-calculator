@@ -2,11 +2,13 @@ import type { Airport } from "@/src/lib/airports";
 import type { Submission } from "@/src/lib/schema";
 
 export type Step = "intro" | "about" | "modes" | "ground" | "flight" | "hotel" | "review" | "result";
+export type TravelStep = "ground" | "flight" | "hotel";
 export interface Modes { ground: boolean; flight: boolean; hotel: boolean }
 
 export interface Draft {
   submissionId: string;
   modes: Modes;
+  airportCache: Record<string, Airport>;
   data: Submission;
 }
 
@@ -15,17 +17,15 @@ export interface Result { groundKg: number; flightKg: number; hotelKg: number; t
 export interface WizardState {
   step: Step;
   returnToReview: boolean;
+  completePendingTravel: boolean;
   draft: Draft;
   result: Result | null;
-  // Bandara yang sudah pernah dipilih tamu, untuk live preview total di lib/preview.ts.
-  // Ephemeral -- TIDAK ikut disimpan lewat saveDraft/loadDraft, cukup diresolve ulang dari
-  // /api/airports begitu tamu pilih lagi kalau draft dipulihkan di sesi lain.
-  airportCache: Record<string, Airport>;
 }
 
 export type WizardAction =
   | { type: "next" }
   | { type: "back" }
+  | { type: "addCategories" }
   | { type: "goto"; step: Step }
   | { type: "setModes"; modes: Modes }
   | { type: "setData"; data: Partial<Submission> }
@@ -43,6 +43,10 @@ export function stepsFor(m: Modes): Step[] {
   return [...s, "review", "result"];
 }
 
+export function selectedTravelSteps(m: Modes): TravelStep[] {
+  return (["ground", "flight", "hotel"] as const).filter((step) => m[step]);
+}
+
 function newId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -53,14 +57,14 @@ export function initialState(event: string): WizardState {
   return {
     step: "intro",
     returnToReview: false,
+    completePendingTravel: false,
     result: null,
-    airportCache: {},
     draft: {
       submissionId: newId(),
       modes: { ground: false, flight: false, hotel: false },
+      airportCache: {},
       data: {
-        event, name: "", email: "",
-        phoneNumber: "", organization: "",
+        event, name: "", email: "", phoneNumber: "", organization: "",
         ground: [], flights: [], hotels: [],
       },
     },
@@ -72,12 +76,22 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
   const i = steps.indexOf(state.step);
   switch (action.type) {
     case "next":
-      if (state.returnToReview && state.step !== "modes") return { ...state, step: "review", returnToReview: false };
+      if (state.returnToReview) return { ...state, step: "review", returnToReview: false, completePendingTravel: false };
       return { ...state, step: steps[Math.min(i + 1, steps.length - 1)] };
     case "back":
+      if (state.returnToReview && state.step === "modes") {
+        return { ...state, step: "review", returnToReview: false, completePendingTravel: false };
+      }
       return { ...state, step: steps[Math.max(i - 1, 0)] };
+    case "addCategories":
+      return { ...state, step: "modes", returnToReview: true, completePendingTravel: true };
     case "goto":
-      return { ...state, step: action.step, returnToReview: state.step === "review" };
+      return {
+        ...state,
+        step: action.step,
+        returnToReview: state.step === "review" ? true : state.returnToReview,
+        completePendingTravel: state.step === "review" ? false : state.completePendingTravel,
+      };
     case "setModes":
       return {
         ...state,
@@ -95,7 +109,16 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
     case "setData":
       return { ...state, draft: { ...state.draft, data: { ...state.draft.data, ...action.data } } };
     case "cacheAirport":
-      return { ...state, airportCache: { ...state.airportCache, [action.airport.iata]: action.airport } };
+      return {
+        ...state,
+        draft: {
+          ...state.draft,
+          airportCache: {
+            ...state.draft.airportCache,
+            [action.airport.iata]: action.airport,
+          },
+        },
+      };
     case "done":
       return { ...state, step: "result", result: action.result };
     case "restore":
@@ -109,7 +132,10 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         ...state,
         step: "result",
         result: action.saved.result,
-        draft: { ...state.draft, modes: { ...state.draft.modes, flight: action.saved.showFlight } },
+        draft: {
+          ...state.draft,
+          modes: { ...state.draft.modes, flight: action.saved.showFlight },
+        },
       };
     case "restart":
       // ID kiriman baru, bukan cuma layar kembali ke awal -- ini submission yang berbeda,
@@ -127,11 +153,18 @@ export function loadDraft(): Draft | null {
     // `data` dilonggarkan ke Partial<Submission>: draft lama (JSON tersimpan sebelum
     // phoneNumber/organization ada) benar-benar tidak punya kedua key itu di localStorage,
     // walau tipe Draft "penuh" bilang keduanya wajib ada.
-    const parsed = JSON.parse(raw) as Omit<Draft, "data"> & { data: Partial<Submission> };
+    const parsed = JSON.parse(raw) as Omit<Draft, "data" | "airportCache"> & {
+      airportCache?: Record<string, Airport>;
+      data: Partial<Submission>;
+    };
     // Backfill default string kosong buat dua field baru. guestCategory TIDAK PERNAH
     // dipetakan ke organization: keduanya independen, dan draft lama tidak tahu apa-apa
     // soal organization.
-    return { ...parsed, data: { phoneNumber: "", organization: "", ...parsed.data } as Draft["data"] };
+    return {
+      ...parsed,
+      airportCache: parsed.airportCache ?? {},
+      data: { phoneNumber: "", organization: "", ...parsed.data } as Draft["data"],
+    };
   } catch {
     return null;
   }
@@ -154,23 +187,33 @@ export function clearDraft(): void {
  * `showFlight` ikut disimpan karena layar hasil memakainya untuk menampilkan catatan radiative
  * forcing -- tanpa itu, hasil yang dipulihkan kehilangan keterangan yang ada sebelum refresh.
  */
-const RESULT_KEY = "ecc-result-v1";
+const RESULT_KEY = "ecc-result-v2";
+const LEGACY_RESULT_KEY = "ecc-result-v1";
 
-export interface SavedResult { result: Result; showFlight: boolean }
+export interface SavedResult {
+  event: string;
+  result: Result;
+  showFlight: boolean;
+}
 
-export function loadResult(): SavedResult | null {
+export function loadResult(event: string): SavedResult | null {
   try {
     const raw = localStorage.getItem(RESULT_KEY);
-    return raw ? (JSON.parse(raw) as SavedResult) : null;
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as SavedResult;
+    return saved.event === event ? saved : null;
   } catch {
     return null;
   }
 }
 
-export function saveResult(r: SavedResult): void {
-  try { localStorage.setItem(RESULT_KEY, JSON.stringify(r)); } catch { /* storage diblokir: abaikan */ }
+export function saveResult(saved: SavedResult): void {
+  try { localStorage.setItem(RESULT_KEY, JSON.stringify(saved)); } catch { /* storage diblokir: abaikan */ }
 }
 
 export function clearResult(): void {
-  try { localStorage.removeItem(RESULT_KEY); } catch { /* abaikan */ }
+  try {
+    localStorage.removeItem(RESULT_KEY);
+    localStorage.removeItem(LEGACY_RESULT_KEY);
+  } catch { /* abaikan */ }
 }
