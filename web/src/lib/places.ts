@@ -23,7 +23,10 @@ interface PhotonFeature {
   properties: {
     name?: string;
     street?: string;
+    district?: string;
+    locality?: string;
     city?: string;
+    county?: string;
     state?: string;
     country?: string;
   };
@@ -32,9 +35,15 @@ interface PhotonFeature {
 interface PhotonResponse { features?: PhotonFeature[] }
 
 function labelOf(properties: PhotonFeature["properties"]): string {
-  return [properties.name, properties.street, properties.city, properties.state, properties.country]
-    .filter(Boolean)
-    .join(", ");
+  const parts = [
+    properties.name,
+    properties.street,
+    properties.district ?? properties.locality,
+    properties.city ?? properties.county,
+    properties.state,
+    properties.country,
+  ].filter((part): part is string => Boolean(part));
+  return [...new Set(parts)].join(", ");
 }
 
 async function fetchPhoton(path: string, params: Record<string, string>): Promise<PhotonResponse> {

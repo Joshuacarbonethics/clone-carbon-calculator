@@ -61,7 +61,7 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
 
   return (
     <div
-      className="absolute inset-0 z-50 flex items-center justify-center bg-[rgba(52,64,84,0.6)] px-[24px] py-6"
+      className="modal-backdrop-enter absolute inset-0 z-50 flex items-center justify-center bg-[rgba(52,64,84,0.6)] px-[24px] py-6"
       data-testid="category-modal-backdrop"
       onClick={onClose}
     >
@@ -70,7 +70,7 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="category-modal-title"
-        className="w-full max-w-[382px] rounded-[20px] bg-[#0a3e6d]"
+        className="modal-panel-enter w-full max-w-[382px] rounded-[20px] bg-[#0a3e6d]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between rounded-t-[20px] bg-[#0a3e6d] p-[24px] text-[#fdfdfd]">

@@ -109,7 +109,7 @@ export function Flight({
           Air Travel
         </h1>
         <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#403b3c]">
-          Add each flights. For connecting flights, each flight segment is counted separately.
+          Enter your flight details. For connecting journeys, add each flight segment separately. We automatically calculate a round trip based on your starting location.
         </p>
       </div>
       <div className="flex flex-col gap-[16px] pb-[24px]">

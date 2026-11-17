@@ -90,7 +90,7 @@ describe("Result — redesigned footprint and absorption flow", () => {
     expect(screen.getByText("4 mangroves")).toBeDefined();
     expect(screen.getByText(/Rp125\.000/)).toBeDefined();
     const link = screen.getByRole("link", { name: "View Detail" });
-    expect(link.getAttribute("href")).toBe("https://web-staging.carbonethics.co/");
+    expect(link.getAttribute("href")).toBe("https://www.carbonethics.co/blue-carbon-package");
     expect(link.getAttribute("target")).toBe("_blank");
   });
 });

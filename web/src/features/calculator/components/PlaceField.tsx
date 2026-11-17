@@ -106,7 +106,7 @@ export function PlaceField({ label, value, onChange, error, pinnedPlace }: Props
 
   async function handleMapPick(lat: number, lng: number) {
     const requestId = ++sequence.current;
-    const fallback = `Map point (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+    const fallback = "Selected map location";
 
     try {
       const response = await fetch("/api/geocode", { method: "POST", body: JSON.stringify({ lat, lng }) });
@@ -237,9 +237,9 @@ export function PlaceField({ label, value, onChange, error, pinnedPlace }: Props
       )}
       {candidates && (candidates.length > 0 || !usedGoogle) && (
         <div className="mt-2 overflow-hidden rounded-lg border border-frost-300 bg-white">
-          {candidates.map((candidate) => (
+          {candidates.map((candidate, index) => (
             <button
-              key={`${candidate.label}-${candidate.lat}-${candidate.lng}`}
+              key={`${candidate.label}-${candidate.lat}-${candidate.lng}-${index}`}
               type="button"
               onClick={() => selectCandidate(candidate)}
               className="block w-full border-t border-frost-200 px-3 py-2.5 text-left text-xs leading-snug first:border-t-0"

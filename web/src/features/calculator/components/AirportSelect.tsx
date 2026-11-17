@@ -182,7 +182,7 @@ export function AirportSelect({ label, value, selectedAirport, onChange, pinCgk,
             />
           </div>
           {results.length > 0 && (
-            <ul id={listboxId} role="listbox" aria-label={`${label} airport options`} className="mt-1.5 max-h-64 overflow-y-auto rounded-[8px] border border-frost-300 bg-white">
+            <ul id={listboxId} role="listbox" aria-label={`${label} airport options`} className="custom-scrollbar mt-1.5 max-h-64 overflow-y-auto rounded-[8px] border border-frost-300 bg-white">
               {results.map((airport, index) => (
                 <li
                   id={optionId(index)}

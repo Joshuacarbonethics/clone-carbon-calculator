@@ -37,7 +37,7 @@ describe("Review", () => {
     };
     render(<Review draft={draft} onEdit={() => {}} onAddCategory={() => {}} onBack={() => {}} onDone={() => {}} />);
 
-    const about = screen.getByRole("region", { name: "About you" });
+    const about = screen.getByRole("region", { name: "Participant Details" });
     expect(within(about).getByText("Name")).toBeDefined();
     expect(within(about).getByText("Budi")).toBeDefined();
     expect(within(about).getByText("Phone Number")).toBeDefined();
@@ -47,7 +47,8 @@ describe("Review", () => {
     for (const value of ["UPG", "CGK", "With a Stop", "SUB", "Business"]) {
       expect(within(flight).getByText(value)).toBeDefined();
     }
-    expect(screen.queryByText(/Participant|VIP/)).toBeNull();
+    expect(within(about).queryByText("Participant")).toBeNull();
+    expect(screen.queryByText(/VIP/)).toBeNull();
   });
 
   it("menampilkan hotel tanpa baris kota", () => {
@@ -73,7 +74,7 @@ describe("Review", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Edit Category" }));
     expect(onAddCategory).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Edit About you" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Participant Details" }));
     expect(onEdit).toHaveBeenCalledWith("about");
   });
 
@@ -135,7 +136,7 @@ describe("Review", () => {
     await waitFor(() => expect((screen.getByRole("button", { name: /calculating/i }) as HTMLButtonElement).disabled).toBe(true));
 
     const backButton = screen.getByRole("button", { name: /back/i }) as HTMLButtonElement;
-    const editButton = screen.getByRole("button", { name: "Edit About you" }) as HTMLButtonElement;
+    const editButton = screen.getByRole("button", { name: "Edit Participant Details" }) as HTMLButtonElement;
     const addButton = screen.getByRole("button", { name: "Edit Category" }) as HTMLButtonElement;
     expect(backButton.disabled).toBe(true);
     expect(editButton.disabled).toBe(true);

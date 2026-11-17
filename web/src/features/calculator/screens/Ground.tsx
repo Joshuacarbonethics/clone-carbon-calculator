@@ -12,9 +12,9 @@ import { PlaceField, type Place } from "../components/PlaceField";
 import { useAutoSaveValidItems } from "../components/useAutoSaveValidItems";
 
 export const EVENT_VENUE = {
-  label: "Hotel Indonesia Kempinski, Jalan M.H. Thamrin, Jakarta, Java, Indonesia",
-  lat: -6.1952375,
-  lng: 106.8221687,
+  label: "Sheraton Hotel, Jakarta",
+  lat: -6.24417,
+  lng: 106.78388,
 };
 
 type Trip = Submission["ground"][number];
@@ -215,7 +215,7 @@ export function Ground({ rateCard, value, onChange, onNext, onRemoveCategory, pr
           Land Travel
         </h1>
         <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#403b3c]">
-          Add each trips you made by road
+          Enter each trip you made by road. We automatically calculate a round trip based on your starting location.
         </p>
       </div>
       <div className="flex flex-col gap-[16px] pb-[24px]">

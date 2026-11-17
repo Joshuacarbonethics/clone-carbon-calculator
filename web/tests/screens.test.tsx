@@ -36,7 +36,7 @@ describe("Ground", () => {
   it("menampilkan komposisi Land Travel dan footer footprint", () => {
     renderGround();
     expect(screen.getByRole("heading", { name: "Land Travel" })).toBeDefined();
-    expect(screen.getByText("Add each trips you made by road")).toBeDefined();
+    expect(screen.getByText("Enter each trip you made by road. We automatically calculate a round trip based on your starting location.")).toBeDefined();
     expect(screen.getByRole("button", { name: /Add another trip/ })).toBeDefined();
     expect(screen.getByText("Your Carbon Footprint")).toBeDefined();
   });

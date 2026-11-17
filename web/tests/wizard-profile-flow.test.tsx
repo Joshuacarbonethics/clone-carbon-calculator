@@ -87,7 +87,7 @@ describe("Wizard redesigned profile flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(screen.getByRole("heading", { name: "Air Travel" })).toBeDefined();
-    expect(screen.queryByText("About You")).toBeNull();
+    expect(screen.queryByText("Participant Details")).toBeNull();
     expect(screen.getByRole("button", { name: "Air Travel" })).toBeDefined();
   });
 
@@ -198,8 +198,8 @@ describe("Wizard redesigned profile flow", () => {
   it("returns directly to Review after editing About you", () => {
     openReviewWithCompletedFlight();
 
-    fireEvent.click(screen.getByRole("button", { name: "Edit About you" }));
-    expect(screen.getByRole("heading", { name: "About You" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Participant Details" }));
+    expect(screen.getByRole("heading", { name: "Participant Details" })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
     expect(screen.getByRole("heading", { name: "Submission Review" })).toBeDefined();

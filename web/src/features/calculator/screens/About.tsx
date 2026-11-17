@@ -82,10 +82,10 @@ export function About({ value, onChange, onNext, onBack, continueRef }: Props) {
 
       <div className="mb-[32px] flex flex-col gap-[12px] text-[#403b3c]">
         <h1 className="text-[24px] font-normal leading-[32px] tracking-[-0.12px] text-[#403b3c]" tabIndex={-1}>
-          About You
+          Participant Details
         </h1>
         <p className="text-[14px] font-light leading-[20px] tracking-[0.14px] text-[#403b3c]">
-          We use your information to calculate the emissions associated with your CDC 2026 participation and share the results to you. Your data will remain private and confidential.
+          Please provide your details so we can calculate the emissions from your event participation and share the results with you. Your information will be kept confidential.
         </p>
       </div>
 

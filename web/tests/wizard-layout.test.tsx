@@ -33,6 +33,6 @@ describe("Wizard intro layout", () => {
     expect(main?.className).toContain("bg-white");
     expect(portraitFrame?.className).toContain("max-w-[430px]");
     expect(portraitFrame?.className).not.toContain("border-navy");
-    expect(screen.getByAltText("CarbonEthics")).toBeDefined();
+    expect(screen.getByAltText("CarbonEthics Carbon Calculator")).toBeDefined();
   });
 });

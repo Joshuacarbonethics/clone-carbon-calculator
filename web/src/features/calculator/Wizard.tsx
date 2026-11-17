@@ -46,11 +46,20 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
     const saved = loadDraft();
     return saved ? { ...base, draft: { ...saved, data: { ...saved.data, event: ev } } } : base;
   });
-  const { draft, step } = state;
+  const { draft, step, navDirection } = state;
+  const expandFromIntro = step === "about" && navDirection === "forward";
+  const stageEnterClass = expandFromIntro
+    ? "sheet-content-enter"
+    : navDirection === "back"
+      ? "stage-enter-back"
+      : "stage-enter-forward";
   const continueRef = useRef<HTMLButtonElement>(null);
   const addCategoryRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
+  const stepRef = useRef<Step>(step);
+  const fromPopStateRef = useRef(false);
+  const historyReadyRef = useRef(false);
   const updateGround = useCallback((ground: Submission["ground"]) => dispatch({ type: "setData", data: { ground } }), []);
   const updateFlights = useCallback((flights: Submission["flights"]) => dispatch({ type: "setData", data: { flights } }), []);
   const updateHotels = useCallback((hotels: Submission["hotels"]) => dispatch({ type: "setData", data: { hotels } }), []);
@@ -74,6 +83,42 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
   useEffect(() => {
     if (step !== "result") saveDraft(draft);
   }, [draft, step]);
+
+  useEffect(() => {
+    stepRef.current = step;
+  }, [step]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!historyReadyRef.current) {
+      historyReadyRef.current = true;
+      window.history.replaceState({ ...window.history.state, wizardStep: step }, "");
+      return;
+    }
+    if (fromPopStateRef.current) {
+      fromPopStateRef.current = false;
+      return;
+    }
+    if (navDirection === "forward" && step !== "intro") {
+      window.history.pushState({ ...window.history.state, wizardStep: step }, "");
+    }
+  }, [step, navDirection]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    function handlePopState(event: PopStateEvent) {
+      if (stepRef.current === "intro") return;
+      fromPopStateRef.current = true;
+      const target = (event.state as { wizardStep?: Step } | null)?.wizardStep;
+      if (target && target !== stepRef.current) {
+        dispatch({ type: "goto", step: target });
+      } else {
+        dispatch({ type: "back" });
+      }
+    }
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
 
   useEffect(() => {
     if (step === "modes") return;
@@ -245,16 +290,20 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
           className="relative flex h-full w-full max-w-[430px] flex-col overflow-hidden bg-white md:border-x md:border-line"
         >
           {step === "intro" ? (
-            <Intro event={event} onStart={next} />
+            <Intro event={event} onStart={next} returning={navDirection === "back"} />
           ) : (
             <>
               <div
                 aria-hidden={step === "modes" ? true : undefined}
                 inert={step === "modes" ? true : undefined}
-                className="flex min-h-0 flex-1 flex-col"
+                className="flex min-h-0 flex-1 flex-col bg-[#0a3e6d]"
               >
                 <AppHeader />
-                <div className="-mt-[20px] flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[20px] bg-[#fdfdfd]">
+                <div
+                  className={`-mt-[20px] flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[20px] bg-[#fdfdfd] ${
+                    expandFromIntro ? "sheet-expand-enter" : ""
+                  }`}
+                >
                   {showJourneyProgress ? (
                     <>
                       <JourneyProgress
@@ -264,7 +313,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
                         onNavigate={navigateJourney}
                         onBack={back}
                       />
-                      <section ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto px-[24px] pt-[32px]">
+                      <section ref={scrollRef} className="custom-scrollbar flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-[24px] pt-[32px]">
                         {selectedTravelSteps(draft.modes).map((travelStep) => {
                           const current = step === travelStep;
                           return (
@@ -274,7 +323,7 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
                               hidden={!current}
                               aria-hidden={!current || undefined}
                               inert={!current || undefined}
-                              className={current ? "flex min-h-full flex-col" : "hidden"}
+                              className={current ? `${stageEnterClass} flex min-h-full flex-col` : "hidden"}
                             >
                               {travelScreens[travelStep]}
                             </div>
@@ -285,11 +334,18 @@ export function Wizard({ rateCard, event }: { rateCard: RateCard; event: string 
                   ) : (
                     <section
                       ref={scrollRef}
-                      className={`flex min-h-0 flex-1 flex-col ${
-                        step === "result" ? "overflow-hidden" : "overflow-y-auto px-[24px] pt-[24px]"
+                      className={`flex min-h-0 flex-1 flex-col overflow-x-hidden ${
+                        step === "result"
+                          ? "overflow-hidden"
+                          : `${step === "about" ? "no-scrollbar" : "custom-scrollbar"} overflow-y-auto px-[24px] pt-[24px]`
                       }`}
                     >
-                      {activeScreen}
+                      <div
+                        key={step}
+                        className={`${stageEnterClass} flex flex-col ${step === "result" ? "min-h-0 flex-1" : "min-h-full"}`}
+                      >
+                        {activeScreen}
+                      </div>
                     </section>
                   )}
                 </div>

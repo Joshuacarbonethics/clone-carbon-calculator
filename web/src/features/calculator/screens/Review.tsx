@@ -248,11 +248,11 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
         <section aria-labelledby="review-about-heading" className="flex flex-col gap-[12px]">
           <div className="flex items-center justify-between">
             <h2 id="review-about-heading" className="text-[16px] font-medium leading-[24px] text-[#403b3c]">
-              About you
+              Participant Details
             </h2>
             <button
               type="button"
-              aria-label="Edit About you"
+              aria-label="Edit Participant Details"
               onClick={() => onEdit("about")}
               disabled={saving}
               className="inline-flex cursor-pointer items-center gap-[4px] text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"

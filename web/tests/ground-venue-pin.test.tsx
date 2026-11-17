@@ -21,7 +21,7 @@ describe("Ground — venue acara dipin di field To", () => {
   });
 
   it("menggunakan koordinat venue yang nyata", () => {
-    expect(EVENT_VENUE.label).toMatch(/Kempinski/i);
+    expect(EVENT_VENUE.label).toMatch(/Sheraton/i);
     expect(EVENT_VENUE.lat).toBeLessThan(0);
     expect(EVENT_VENUE.lng).toBeGreaterThan(100);
   });

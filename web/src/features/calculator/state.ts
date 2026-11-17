@@ -16,10 +16,26 @@ export interface Result { groundKg: number; flightKg: number; hotelKg: number; t
 
 export interface WizardState {
   step: Step;
+  navDirection: "forward" | "back";
   returnToReview: boolean;
   completePendingTravel: boolean;
   draft: Draft;
   result: Result | null;
+}
+
+const STEP_ORDER: Record<Step, number> = {
+  intro: 0,
+  about: 1,
+  modes: 2,
+  ground: 3,
+  flight: 4,
+  hotel: 5,
+  review: 6,
+  result: 7,
+};
+
+function directionBetween(from: Step, to: Step): "forward" | "back" {
+  return STEP_ORDER[to] < STEP_ORDER[from] ? "back" : "forward";
 }
 
 export type WizardAction =
@@ -56,6 +72,7 @@ function newId(): string {
 export function initialState(event: string): WizardState {
   return {
     step: "intro",
+    navDirection: "forward",
     returnToReview: false,
     completePendingTravel: false,
     result: null,
@@ -75,20 +92,34 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
   const steps = stepsFor(state.draft.modes);
   const i = steps.indexOf(state.step);
   switch (action.type) {
-    case "next":
-      if (state.returnToReview) return { ...state, step: "review", returnToReview: false, completePendingTravel: false };
-      return { ...state, step: steps[Math.min(i + 1, steps.length - 1)] };
-    case "back":
-      if (state.returnToReview && state.step === "modes") {
-        return { ...state, step: "review", returnToReview: false, completePendingTravel: false };
+    case "next": {
+      const nextStep = state.returnToReview ? "review" : steps[Math.min(i + 1, steps.length - 1)];
+      if (state.returnToReview) {
+        return {
+          ...state,
+          step: nextStep,
+          navDirection: directionBetween(state.step, nextStep),
+          returnToReview: false,
+          completePendingTravel: false,
+        };
       }
-      return { ...state, step: steps[Math.max(i - 1, 0)] };
+      return { ...state, step: nextStep, navDirection: "forward" };
+    }
+    case "back": {
+      const prevStep =
+        state.returnToReview && state.step === "modes" ? "review" : steps[Math.max(i - 1, 0)];
+      if (state.returnToReview && state.step === "modes") {
+        return { ...state, step: prevStep, navDirection: "back", returnToReview: false, completePendingTravel: false };
+      }
+      return { ...state, step: prevStep, navDirection: "back" };
+    }
     case "addCategories":
-      return { ...state, step: "modes", returnToReview: true, completePendingTravel: true };
+      return { ...state, step: "modes", navDirection: "forward", returnToReview: true, completePendingTravel: true };
     case "goto":
       return {
         ...state,
         step: action.step,
+        navDirection: directionBetween(state.step, action.step),
         returnToReview: state.step === "review" ? true : state.returnToReview,
         completePendingTravel: state.step === "review" ? false : state.completePendingTravel,
       };

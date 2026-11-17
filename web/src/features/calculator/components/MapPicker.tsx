@@ -59,6 +59,8 @@ function MapInteractions({
 
 export function MapPicker({ onPick, onClose }: Props) {
   const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
+  const [pointLabel, setPointLabel] = useState<string | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
   const [center, setCenter] = useState<{ lat: number; lng: number }>({
     lat: INDONESIA_CENTER[0],
     lng: INDONESIA_CENTER[1],
@@ -67,6 +69,7 @@ export function MapPicker({ onPick, onClose }: Props) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const lookupAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -93,10 +96,45 @@ export function MapPicker({ onPick, onClose }: Props) {
 
     document.addEventListener("keydown", handleKeyDown);
     return () => {
+      lookupAbortRef.current?.abort();
       document.removeEventListener("keydown", handleKeyDown);
       if (openerRef.current?.isConnected) openerRef.current.focus();
     };
   }, [onClose]);
+
+  function selectPoint(lat: number, lng: number) {
+    lookupAbortRef.current?.abort();
+    const controller = new AbortController();
+    lookupAbortRef.current = controller;
+
+    setPoint({ lat, lng });
+    setLookingUp(true);
+    setPointLabel(null);
+
+    if (typeof fetch !== "function") {
+      setLookingUp(false);
+      setPointLabel("Selected location");
+      return;
+    }
+
+    fetch("/api/geocode", {
+      method: "POST",
+      body: JSON.stringify({ lat, lng }),
+      signal: controller.signal,
+    })
+      .then((res) => res.json().catch(() => ({})))
+      .then((data: { candidate?: { label?: string } | null }) => {
+        if (!controller.signal.aborted) {
+          setPointLabel(data.candidate?.label || "Selected location");
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setPointLabel("Selected location");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLookingUp(false);
+      });
+  }
 
   async function confirm() {
     if (!point || submitting) return;
@@ -140,7 +178,7 @@ export function MapPicker({ onPick, onClose }: Props) {
             />
             <ResizeFix />
             <MapInteractions
-              onPoint={(lat, lng) => setPoint({ lat, lng })}
+              onPoint={(lat, lng) => selectPoint(lat, lng)}
               onCenter={(lat, lng) => setCenter({ lat, lng })}
             />
             {point && <Marker position={[point.lat, point.lng]} />}
@@ -148,14 +186,18 @@ export function MapPicker({ onPick, onClose }: Props) {
         </div>
 
         <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-3">
-          <p className="text-[11px] text-muted">
-            {point ? `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` : "No point selected yet"}
+          <p className="min-w-0 truncate text-[11px] text-muted">
+            {!point
+              ? "No point selected yet"
+              : lookingUp
+                ? "Finding location…"
+                : (pointLabel ?? "Selected location")}
           </p>
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               disabled={submitting}
-              onClick={() => setPoint(center)}
+              onClick={() => selectPoint(center.lat, center.lng)}
               className="text-[10px] font-medium text-navy underline underline-offset-2 disabled:opacity-50"
             >
               Use map center

@@ -94,7 +94,7 @@ export function Hotel({ rateCard, value, onChange, onNext, onRemoveCategory, pre
           Hotel Stays
         </h1>
         <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#403b3c]">
-          Add each hotel where you stayed for this event.
+          Enter details of your hotel stays during the event.
         </p>
       </div>
       <div className="flex flex-col gap-[16px] pb-[24px]">

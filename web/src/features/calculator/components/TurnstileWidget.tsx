@@ -5,7 +5,16 @@ import { useEffect, useRef } from "react";
 declare global {
   interface Window {
     turnstile?: {
-      render: (el: HTMLElement, o: { sitekey: string; callback: (t: string) => void; "expired-callback": () => void }) => string;
+      render: (
+        el: HTMLElement,
+        o: {
+          sitekey: string;
+          theme?: "light" | "dark" | "auto";
+          size?: "normal" | "compact" | "flexible";
+          callback: (t: string) => void;
+          "expired-callback": () => void;
+        },
+      ) => string;
       reset: (id?: string) => void;
     };
   }
@@ -45,6 +54,8 @@ export function TurnstileWidget({ onVerify, onUnavailable }: {
       try {
         widgetId = window.turnstile.render(ref.current, {
           sitekey,
+          theme: "light",
+          size: "flexible",
           callback: (t) => cb.current(t),
           "expired-callback": () => cb.current(""), // token kedaluwarsa -> kosongkan
         });
@@ -70,5 +81,5 @@ export function TurnstileWidget({ onVerify, onUnavailable }: {
     };
   }, []);
 
-  return <div ref={ref} className="mt-2" />;
+  return <div ref={ref} className="mb-[24px] w-full" />;
 }

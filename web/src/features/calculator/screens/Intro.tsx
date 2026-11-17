@@ -1,36 +1,31 @@
 import Image from "next/image";
 
 const READY_ITEMS = [
-  { icon: "/figma/marker-pin-04.svg", label: "Where you travelled from" },
-  { icon: "/figma/plane-16.svg", label: "Your airports, if you flew" },
-  { icon: "/figma/building-01.svg", label: "Your hotel and number of nights" },
+  { icon: "/figma/marker-pin-04.svg", label: "Departure city or location" },
+  { icon: "/figma/plane-16.svg", label: "Departure and arrival airports (for air travel)" },
+  { icon: "/figma/building-01.svg", label: "Accommodation and length of stay" },
 ];
 
-export function Intro({ event, onStart }: { event: string; onStart: () => void }) {
+export function Intro({ event, onStart, returning = false }: { event: string; onStart: () => void; returning?: boolean }) {
   const eventName = event || "Carbon Digital Conference 2026";
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#F5F5F5]">
+    <div className="custom-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#fdfdfd]">
       <header className="flex shrink-0 flex-col bg-[#0a3e6d] text-[#fdfdfd]">
         <div className="flex items-center px-[24px] pb-[24px] pt-[32px]">
-          <div className="flex items-center gap-2.5">
-            <Image
-              src="/Logo_Horizontal_White.png"
-              alt="CarbonEthics"
-              width={122}
-              height={38}
-              priority
-              unoptimized
-              className="h-auto w-[122px]"
-            />
-            <span aria-hidden className="h-6 w-px bg-white/45" />
-            <span className="max-w-[57px] text-[10px] font-medium leading-[12px] tracking-[0.3px] text-[#fdfdfd]">
-              Carbon Calculator
-            </span>
-          </div>
+          <Image
+            src="/ce-calculator-logo.png"
+            alt="CarbonEthics Carbon Calculator"
+            width={220}
+            height={26}
+            priority
+            decoding="sync"
+            unoptimized
+            className="h-[26px] w-auto"
+          />
         </div>
 
-        <div className="relative min-h-[252px] overflow-hidden px-[24px] pb-[56px] pt-[16px]">
+        <div className={`relative min-h-[252px] overflow-hidden px-[24px] pb-[56px] pt-[16px] ${returning ? "hero-return-enter" : ""}`}>
           <Image
             src="/figma/logo-icon-white.png"
             alt=""
@@ -68,9 +63,9 @@ export function Intro({ event, onStart }: { event: string; onStart: () => void }
         </div>
       </header>
 
-      <div className="relative z-10 mx-[24px] -mt-[20px] flex flex-col rounded-[20px] bg-[#eaf6fd]">
-        <div className="flex flex-col gap-[16px] rounded-[20px] bg-[#fdfdfd] p-[24px]">
-          <h2 className="text-[18px] font-medium leading-[28px] text-[#403b3c]">Have this data ready</h2>
+      <div className={`relative z-10 mx-[24px] -mt-[20px] flex flex-col ${returning ? "card-collapse-enter" : ""}`}>
+        <div className="flex flex-col gap-[16px] rounded-[20px] bg-[#fdfdfd] p-[24px] shadow-[0px_4px_20px_0px_rgba(0,0,0,0.08)]">
+          <h2 className="text-[18px] font-medium leading-[28px] text-[#403b3c]">Please Have the Following Details Ready</h2>
           <ul className="flex flex-col gap-[8px]">
             {READY_ITEMS.map((item) => (
               <li key={item.label} className="flex items-center gap-[12px]">
@@ -84,16 +79,9 @@ export function Intro({ event, onStart }: { event: string; onStart: () => void }
             ))}
           </ul>
         </div>
-
-        <div className="flex items-start gap-[12px] rounded-b-[20px] bg-[#eaf6fd] px-[24px] py-[16px]">
-          <Image src="/figma/info-rounded.svg" alt="" width={16} height={16} unoptimized className="mt-0.5 size-[16px] shrink-0" />
-          <p className="text-[12px] font-normal leading-[16px] tracking-[0.36px] text-[#0a3e6d]">
-            <span className="font-medium">We assume round trip travel</span>. Just tell us where you came from, and we’ll count the journey there and back.
-          </p>
-        </div>
       </div>
 
-      <div className="sticky bottom-0 z-20 mt-auto bg-[#F5F5F5] px-[24px] pb-[23px] pt-[20px]">
+      <div className="sticky bottom-0 z-20 mt-auto bg-[#fdfdfd] px-[24px] pb-[23px] pt-[20px]">
         <button
           type="button"
           onClick={onStart}

@@ -85,7 +85,7 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[#fdfdfd]">
-      <div className="min-h-0 flex-1 overflow-y-auto px-[24px] pt-[40px]">
+      <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-[24px] pt-[40px]">
         <h1 className="mb-[24px] text-[18px] font-medium leading-[28px] text-[#2a2728]" tabIndex={-1}>
           Your total carbon footprint
         </h1>
@@ -254,7 +254,7 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
             </ul>
 
             <a
-              href="https://web-staging.carbonethics.co/"
+              href="https://www.carbonethics.co/blue-carbon-package"
               target="_blank"
               rel="noopener noreferrer"
               className="flex min-h-[40px] w-full items-center justify-center gap-[5px] rounded-[12px] bg-[#0a3e6d] px-[16px] py-[8px] text-[16px] font-bold leading-[24px] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 focus-visible:ring-offset-2"
