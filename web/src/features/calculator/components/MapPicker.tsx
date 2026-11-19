@@ -5,6 +5,7 @@ import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-leaflet";
 
 // Ikon default Leaflet mengacu ke path relatif yang tidak lolos lewat bundler Next.js --
@@ -146,14 +147,19 @@ export function MapPicker({ onPick, onClose }: Props) {
     }
   }
 
-  return (
+  const modal = (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Pick location on map"
-      className="fixed inset-y-0 left-1/2 z-50 flex w-full max-w-[430px] -translate-x-1/2 items-center justify-center bg-black/40 p-4"
+      onClick={onClose}
+      className="modal-backdrop-enter fixed inset-y-0 left-1/2 z-50 flex w-full max-w-[430px] -translate-x-1/2 items-center justify-center bg-[rgba(52,64,84,0.6)] p-[24px]"
     >
-      <div ref={panelRef} className="flex w-full flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
+      <div
+        ref={panelRef}
+        onClick={(event) => event.stopPropagation()}
+        className="modal-panel-enter flex w-full max-w-[382px] flex-col overflow-hidden rounded-[20px] bg-white shadow-2xl"
+      >
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <div>
             <h2 className="text-sm font-semibold text-navy">Choose location</h2>
@@ -215,4 +221,6 @@ export function MapPicker({ onPick, onClose }: Props) {
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modal, document.body) : modal;
 }

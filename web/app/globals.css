@@ -166,34 +166,28 @@ h1[tabindex="-1"]:focus{
 
 .stage-enter-forward {
   animation: stage-enter-forward 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: opacity, transform;
 }
 
 .stage-enter-back {
   animation: stage-enter-back 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: opacity, transform;
 }
 
 .sheet-expand-enter {
   transform-origin: center top;
   animation: sheet-expand-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: opacity, transform;
 }
 
 .card-collapse-enter {
   transform-origin: center top;
   animation: card-collapse-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform;
 }
 
 .hero-return-enter {
   animation: hero-return-enter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: opacity, transform;
 }
 
 .sheet-content-enter {
   animation: sheet-content-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
-  will-change: opacity, transform;
 }
 
 .modal-backdrop-enter {
