@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={publicSans.variable} data-color-scheme="light">
-      <body className="font-sans antialiased bg-frost-25 text-ink">{children}</body>
+      <body className="font-sans antialiased bg-white text-ink">{children}</body>
     </html>
   );
 }
