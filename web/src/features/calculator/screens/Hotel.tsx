@@ -89,96 +89,100 @@ export function Hotel({ rateCard, value, onChange, onNext, onRemoveCategory, pre
 
   return (
     <>
-      <div className="mb-[24px] flex flex-col gap-[8px] text-[#403b3c]">
-        <h1 className="text-[24px] font-normal leading-[32px] tracking-[-0.12px] text-[#403b3c]" tabIndex={-1}>
-          Hotel Stays
-        </h1>
-        <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#403b3c]">
-          Enter details of your hotel stays during the event.
-        </p>
-      </div>
-      <div className="flex flex-col gap-[16px] pb-[24px]">
-        {items.map((h, i) => (
-          <div key={h.id} className="flex flex-col gap-[16px] rounded-[10px] border border-[#e0e0e0] bg-[#fdfdfd] p-[20px]">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[12px] font-light uppercase leading-[16px] tracking-[0.36px] text-[#495f72]">
-                STAY {i + 1}
-              </h2>
-              <button
-                type="button"
-                className="cursor-pointer text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2"
-                onClick={() => {
-                  if (items.length === 1 && onRemoveCategory) {
-                    onRemoveCategory();
-                    return;
-                  }
-                  setItems((current) => current.length === 1 ? [empty()] : current.filter((item) => item.id !== h.id));
-                }}
-              >
-                Remove
-              </button>
-            </div>
-            <div className="flex flex-col gap-[16px]">
-              <ChipGroup
-                legend="Star rating"
-                name={`star-${h.id}`}
-                value={h.star}
-                error={errors[`${h.id}.star`]}
-                options={rateCard.hotel.map((o) => ({ value: String(o.star), label: `${o.star} ★` }))}
-                onChange={(v) => update(h.id, { star: v })}
-              />
-              <div className="flex gap-3">
-                <div className="flex-1">
-                  <Field label="Rooms" error={errors[`${h.id}.rooms`]}>
-                    {(a) => (
-                      <input
-                        {...a}
-                        type="number"
-                        step="1"
-                        min={LIMITS.rooms.min}
-                        max={LIMITS.rooms.max}
-                        inputMode="numeric"
-                        className={input}
-                        value={h.rooms}
-                        onChange={(e) => update(h.id, { rooms: e.target.value })}
-                      />
-                    )}
-                  </Field>
+      <div className="mx-auto flex w-full max-w-[880px] flex-1 flex-col">
+        <div className="mb-[24px] landscape-ui:mb-[16px] landscape-short:mb-[12px] flex flex-col gap-[8px] landscape-short:gap-[4px] text-[#403b3c]">
+          <h1 className="text-[24px] font-normal leading-[32px] tracking-[-0.12px] text-[#403b3c]" tabIndex={-1}>
+            Hotel Stays
+          </h1>
+          <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#403b3c]">
+            Enter details of your hotel stays during the event.
+          </p>
+        </div>
+        <div className="flex flex-col gap-[16px] pb-[24px] landscape-ui:pb-[16px]">
+          {items.map((h, i) => (
+            <div key={h.id} className="flex flex-col gap-[16px] rounded-[10px] border border-[#e0e0e0] bg-[#fdfdfd] p-[20px] landscape-short:gap-[12px] landscape-short:p-[16px]">
+              <div className="flex items-center justify-between">
+                <h2 className="text-[12px] font-light uppercase leading-[16px] tracking-[0.36px] text-[#495f72]">
+                  STAY {i + 1}
+                </h2>
+                <button
+                  type="button"
+                  className="cursor-pointer text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2"
+                  onClick={() => {
+                    if (items.length === 1 && onRemoveCategory) {
+                      onRemoveCategory();
+                      return;
+                    }
+                    setItems((current) => current.length === 1 ? [empty()] : current.filter((item) => item.id !== h.id));
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+              <div className="grid grid-cols-1 gap-[16px] landscape-ui:grid-cols-12 landscape-ui:items-start landscape-ui:gap-[20px]">
+                <div className="landscape-ui:col-span-7">
+                  <ChipGroup
+                    legend="Star rating"
+                    name={`star-${h.id}`}
+                    value={h.star}
+                    error={errors[`${h.id}.star`]}
+                    options={rateCard.hotel.map((o) => ({ value: String(o.star), label: `${o.star} ★` }))}
+                    onChange={(v) => update(h.id, { star: v })}
+                  />
                 </div>
-                <div className="flex-1">
-                  <Field label="Nights" error={errors[`${h.id}.nights`]}>
-                    {(a) => (
-                      <input
-                        {...a}
-                        type="number"
-                        step="1"
-                        min={LIMITS.nights.min}
-                        max={LIMITS.nights.max}
-                        inputMode="numeric"
-                        className={input}
-                        value={h.nights}
-                        onChange={(e) => update(h.id, { nights: e.target.value })}
-                      />
-                    )}
-                  </Field>
+                <div className="flex gap-3 landscape-ui:col-span-5">
+                  <div className="flex-1">
+                    <Field label="Rooms" error={errors[`${h.id}.rooms`]}>
+                      {(a) => (
+                        <input
+                          {...a}
+                          type="number"
+                          step="1"
+                          min={LIMITS.rooms.min}
+                          max={LIMITS.rooms.max}
+                          inputMode="numeric"
+                          className={input}
+                          value={h.rooms}
+                          onChange={(e) => update(h.id, { rooms: e.target.value })}
+                        />
+                      )}
+                    </Field>
+                  </div>
+                  <div className="flex-1">
+                    <Field label="Nights" error={errors[`${h.id}.nights`]}>
+                      {(a) => (
+                        <input
+                          {...a}
+                          type="number"
+                          step="1"
+                          min={LIMITS.nights.min}
+                          max={LIMITS.nights.max}
+                          inputMode="numeric"
+                          className={input}
+                          value={h.nights}
+                          onChange={(e) => update(h.id, { nights: e.target.value })}
+                        />
+                      )}
+                    </Field>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        ))}
-        <button
-          type="button"
-          disabled={!canAddItem(items.length, LIMITS.itemsPerScope.max)}
-          onClick={() => setItems((current) => appendItemWithinLimit(current, empty, LIMITS.itemsPerScope.max))}
-          className="flex w-full cursor-pointer items-center justify-center gap-[5px] rounded-[12px] px-[16px] py-[4px] text-[12px] font-medium leading-[16px] tracking-[0.36px] text-[#0a3e6d] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Image src="/figma/plus-12.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
-          <span>Add another stay</span>
-        </button>
+          ))}
+          <button
+            type="button"
+            disabled={!canAddItem(items.length, LIMITS.itemsPerScope.max)}
+            onClick={() => setItems((current) => appendItemWithinLimit(current, empty, LIMITS.itemsPerScope.max))}
+            className="flex w-full cursor-pointer items-center justify-center gap-[5px] rounded-[12px] px-[16px] py-[4px] text-[12px] font-medium leading-[16px] tracking-[0.36px] text-[#0a3e6d] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Image src="/figma/plus-12.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
+            <span>Add another stay</span>
+          </button>
+        </div>
+        {errors.scope && items.length > LIMITS.itemsPerScope.max && (
+          <p className="mb-2 text-[12px] font-semibold text-coral-700">{errors.scope}</p>
+        )}
       </div>
-      {errors.scope && items.length > LIMITS.itemsPerScope.max && (
-        <p className="mb-2 text-[12px] font-semibold text-coral-700">{errors.scope}</p>
-      )}
       <CarbonFooter totalKg={previewTotal({ hotels: validHotels })} onNext={next} />
     </>
   );

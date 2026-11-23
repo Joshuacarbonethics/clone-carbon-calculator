@@ -61,7 +61,7 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
 
   return (
     <div
-      className="modal-backdrop-enter absolute inset-0 z-50 flex items-center justify-center bg-[rgba(52,64,84,0.6)] px-[24px] py-6"
+      className="modal-backdrop-enter absolute inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[rgba(52,64,84,0.6)] px-[24px] py-6 landscape-ui:px-[32px] landscape-short:py-3"
       data-testid="category-modal-backdrop"
       onClick={onClose}
     >
@@ -70,11 +70,11 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="category-modal-title"
-        className="modal-panel-enter w-full max-w-[382px] rounded-[20px] bg-[#0a3e6d]"
+        className="modal-panel-enter my-auto w-full max-w-[382px] rounded-[20px] bg-[#0a3e6d] landscape-ui:max-w-[620px]"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between rounded-t-[20px] bg-[#0a3e6d] p-[24px] text-[#fdfdfd]">
-          <div className="flex max-w-[291px] flex-col gap-[4px]">
+        <div className="flex items-start justify-between rounded-t-[20px] bg-[#0a3e6d] p-[24px] text-[#fdfdfd] landscape-ui:px-[24px] landscape-ui:py-[18px] landscape-short:py-[14px]">
+          <div className="flex max-w-[291px] flex-col gap-[4px] landscape-ui:max-w-none landscape-ui:pr-4">
             <h2 id="category-modal-title" className="text-[16px] font-medium leading-[24px] text-[#fdfdfd]">
               Choose category
             </h2>
@@ -93,18 +93,24 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
           </button>
         </div>
 
-        <div className="flex w-full flex-col items-end gap-[30px] rounded-[20px] bg-white p-[24px]">
-          <fieldset className="flex w-full flex-col gap-[16px] border-0 p-0">
+        <div className="flex w-full flex-col items-end gap-[30px] rounded-[20px] bg-white p-[24px] landscape-ui:gap-[20px] landscape-short:gap-[14px] landscape-short:p-[18px]">
+          <fieldset className="grid w-full grid-cols-1 gap-[16px] border-0 p-0 landscape-ui:grid-cols-3 landscape-ui:gap-[12px]">
             <legend className="sr-only">Travel categories</legend>
             {CATEGORY_OPTIONS.map((option) => (
               <label
                 key={option.key}
-                className="flex w-full cursor-pointer items-center gap-[12px] rounded-[10px] border border-[#e0e0e0] bg-white p-[16px] transition focus-within:border-[#0a3e6d] focus-within:ring-2 focus-within:ring-navy/15"
+                className={`flex w-full cursor-pointer items-center gap-[12px] rounded-[10px] border p-[16px] transition focus-within:border-[#0a3e6d] focus-within:ring-2 focus-within:ring-navy/15 landscape-ui:relative landscape-ui:flex-col landscape-ui:items-start landscape-ui:gap-[12px] landscape-short:p-[12px] ${
+                  pending[option.key]
+                    ? "border-[#e0e0e0] bg-white landscape-ui:border-[#0a3e6d] landscape-ui:bg-[#f8fcff]"
+                    : "border-[#e0e0e0] bg-white"
+                }`}
               >
                 <span className="flex size-[32px] flex-none items-center justify-center rounded-[8px] bg-[#eaf6fd] p-[8px]">
                   <Image src={option.icon} alt="" width={16} height={16} unoptimized className="size-[16px]" />
                 </span>
-                <span className="flex-1 text-[14px] font-medium leading-[22px] text-[#403b3c]">{option.label}</span>
+                <span className="flex-1 text-[14px] font-medium leading-[22px] text-[#403b3c] landscape-ui:flex-initial">
+                  {option.label}
+                </span>
                 <input
                   type="checkbox"
                   aria-label={option.label}
@@ -117,7 +123,7 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
                 />
                 <span
                   aria-hidden
-                  className={`flex size-[16px] flex-none items-center justify-center rounded-[4px] border transition-colors ${
+                  className={`flex size-[16px] flex-none items-center justify-center rounded-[4px] border transition-colors landscape-ui:absolute landscape-ui:right-[14px] landscape-ui:top-[14px] landscape-short:right-[12px] landscape-short:top-[12px] ${
                     pending[option.key]
                       ? "border-[#0a3e6d] bg-[#eaf6fd]"
                       : "border-[#d0d5dd] bg-white"
@@ -131,12 +137,12 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
             ))}
           </fieldset>
 
-          {error && <p role="alert" className="-mt-4 self-start text-[12px] font-semibold text-coral-700">{error}</p>}
+          {error && <p role="alert" className="-mt-4 self-start text-[12px] font-semibold text-coral-700 landscape-ui:-mt-2">{error}</p>}
 
           <button
             type="button"
             onClick={save}
-            className="cursor-pointer rounded-[10px] bg-[#0a3e6d] px-[15px] py-[8px] text-[12px] font-semibold leading-[16px] tracking-[0.36px] text-white transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30"
+            className="cursor-pointer rounded-[10px] bg-[#0a3e6d] px-[15px] py-[8px] text-[12px] font-semibold leading-[16px] tracking-[0.36px] text-white transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 landscape-ui:min-w-[110px]"
           >
             Save
           </button>

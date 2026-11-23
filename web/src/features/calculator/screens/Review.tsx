@@ -219,112 +219,116 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
 
   return (
     <>
-      <div className="relative mb-[24px] flex h-[24px] w-full items-center justify-center">
-        <button
-          type="button"
-          aria-label="Back"
-          onClick={onBack}
-          disabled={saving}
-          className="absolute left-0 inline-flex size-[16px] cursor-pointer items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Image src="/figma/arrow-left.svg" alt="" width={16} height={16} unoptimized className="size-[16px]" />
-        </button>
-        <h1 className="text-center text-[16px] font-medium leading-[24px] text-[#403b3c]" tabIndex={-1}>
-          Submission Review
-        </h1>
-      </div>
-
-      {error && (
-        <div role="alert" className="mb-4 rounded-lg border-l-4 border-coral-700 bg-coral-100 px-3.5 py-3 text-sm text-coral-700">
-          <b>{error}</b>
-          <br />
-          {verificationBlocked
-            ? "The security check couldn’t load — it’s usually blocked by the Wi-Fi network you’re on. Try switching to mobile data or another network, then reload this page."
-            : "We couldn’t save your answers. Nothing was lost. Please try again."}
+      <div className="mx-auto flex w-full max-w-[880px] flex-1 flex-col">
+        <div className="relative mb-[24px] landscape-ui:mb-[20px] landscape-short:mb-[12px] flex h-[24px] w-full items-center justify-center">
+          <button
+            type="button"
+            aria-label="Back"
+            onClick={onBack}
+            disabled={saving}
+            className="absolute left-0 inline-flex size-[16px] cursor-pointer items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Image src="/figma/arrow-left.svg" alt="" width={16} height={16} unoptimized className="size-[16px]" />
+          </button>
+          <h1 className="text-center text-[16px] font-medium leading-[24px] text-[#403b3c]" tabIndex={-1}>
+            Submission Review
+          </h1>
         </div>
-      )}
 
-      <div className="flex flex-col gap-[32px] pb-[24px]">
-        <section aria-labelledby="review-about-heading" className="flex flex-col gap-[12px]">
-          <div className="flex items-center justify-between">
-            <h2 id="review-about-heading" className="text-[16px] font-medium leading-[24px] text-[#403b3c]">
-              Participant Details
-            </h2>
-            <button
-              type="button"
-              aria-label="Edit Participant Details"
-              onClick={() => onEdit("about")}
-              disabled={saving}
-              className="inline-flex cursor-pointer items-center gap-[4px] text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Image src="/figma/edit-02.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
-              Edit
-            </button>
+        {error && (
+          <div role="alert" className="mb-4 rounded-lg border-l-4 border-coral-700 bg-coral-100 px-3.5 py-3 text-sm text-coral-700">
+            <b>{error}</b>
+            <br />
+            {verificationBlocked
+              ? "The security check couldn’t load — it’s usually blocked by the Wi-Fi network you’re on. Try switching to mobile data or another network, then reload this page."
+              : "We couldn’t save your answers. Nothing was lost. Please try again."}
           </div>
-          <div className="rounded-[10px] border border-[#e0e0e0] bg-[#fdfdfd] p-[20px]">
-            <RowList rows={aboutRows} />
-          </div>
-        </section>
+        )}
 
-        <div className="flex flex-col gap-[12px]">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[16px] font-medium leading-[24px] text-[#403b3c]">
-              Category (<span className="text-[#0a3e6d]">{selectedCount}</span>)
-            </h2>
-            <button
-              ref={addCategoryRef}
-              type="button"
-              aria-label="Edit Category"
-              onClick={onAddCategory}
-              disabled={saving}
-              className="inline-flex cursor-pointer items-center gap-[4px] text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Image src="/figma/edit-02.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
-              Edit
-            </button>
-          </div>
+        <div className="grid grid-cols-1 gap-[32px] pb-[24px] landscape-ui:grid-cols-12 landscape-ui:items-start landscape-ui:gap-[24px]">
+          <section aria-labelledby="review-about-heading" className="flex flex-col gap-[12px] landscape-ui:col-span-5">
+            <div className="flex items-center justify-between">
+              <h2 id="review-about-heading" className="text-[16px] font-medium leading-[24px] text-[#403b3c]">
+                Participant Details
+              </h2>
+              <button
+                type="button"
+                aria-label="Edit Participant Details"
+                onClick={() => onEdit("about")}
+                disabled={saving}
+                className="inline-flex cursor-pointer items-center gap-[4px] text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Image src="/figma/edit-02.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
+                Edit
+              </button>
+            </div>
+            <div className="rounded-[10px] border border-[#e0e0e0] bg-[#fdfdfd] p-[20px]">
+              <RowList rows={aboutRows} />
+            </div>
+          </section>
 
-          {draft.modes.ground && (
-            <CategoryGroupCard id="review-ground" title="Land Travel" cards={groundCards} trailingLine />
-          )}
-          {draft.modes.flight && (
-            <CategoryGroupCard id="review-flight" title="Air Travel" cards={flightCards} />
-          )}
-          {draft.modes.hotel && (
-            <CategoryGroupCard id="review-hotel" title="Hotel Stays" cards={hotelCards} />
-          )}
+          <div className="flex flex-col gap-[12px] landscape-ui:col-span-7">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[16px] font-medium leading-[24px] text-[#403b3c]">
+                Category (<span className="text-[#0a3e6d]">{selectedCount}</span>)
+              </h2>
+              <button
+                ref={addCategoryRef}
+                type="button"
+                aria-label="Edit Category"
+                onClick={onAddCategory}
+                disabled={saving}
+                className="inline-flex cursor-pointer items-center gap-[4px] text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Image src="/figma/edit-02.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
+                Edit
+              </button>
+            </div>
+
+            {draft.modes.ground && (
+              <CategoryGroupCard id="review-ground" title="Land Travel" cards={groundCards} trailingLine />
+            )}
+            {draft.modes.flight && (
+              <CategoryGroupCard id="review-flight" title="Air Travel" cards={flightCards} />
+            )}
+            {draft.modes.hotel && (
+              <CategoryGroupCard id="review-hotel" title="Hotel Stays" cards={hotelCards} />
+            )}
+          </div>
         </div>
-      </div>
 
-      {/* Honeypot: tidak terlihat, tidak bisa difokus. Bot yang mengisi akan diabaikan server. */}
-      <div aria-hidden="true" style={{ position: "absolute", left: "-9999px" }}>
-        <label htmlFor="form_context">Additional context</label>
-        <input
-          id="form_context"
-          name="form_context"
-          tabIndex={-1}
-          autoComplete="off"
-          value={honeypot}
-          onChange={(e) => setHoneypot(e.target.value)}
+        {/* Honeypot: tidak terlihat, tidak bisa difokus. Bot yang mengisi akan diabaikan server. */}
+        <div aria-hidden="true" style={{ position: "absolute", left: "-9999px" }}>
+          <label htmlFor="form_context">Additional context</label>
+          <input
+            id="form_context"
+            name="form_context"
+            tabIndex={-1}
+            autoComplete="off"
+            value={honeypot}
+            onChange={(e) => setHoneypot(e.target.value)}
+          />
+        </div>
+
+        <TurnstileWidget
+          key={turnstileKey}
+          onVerify={handleVerify}
+          onUnavailable={handleUnavailable}
         />
       </div>
 
-      <TurnstileWidget
-        key={turnstileKey}
-        onVerify={handleVerify}
-        onUnavailable={handleUnavailable}
-      />
-
-      <div className="sticky bottom-0 -mx-[24px] mt-auto flex items-center justify-end border-t border-[#e0e0e0] bg-[#fdfdfd] px-[24px] pb-[23px] pt-[20px]">
-        <button
-          type="button"
-          onClick={submit}
-          disabled={saving}
-          className="flex min-h-[40px] cursor-pointer items-center justify-center gap-[5px] rounded-[12px] bg-[#0a3e6d] px-[16px] py-[8px] text-[16px] font-bold leading-[24px] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <span>{saving ? "Calculating…" : "Submit"}</span>
-          <Image src="/figma/circle-arrow-right.svg" alt="" width={20} height={20} unoptimized className="size-[20px] shrink-0" />
-        </button>
+      <div className="sticky bottom-0 -mx-[24px] mt-auto border-t border-[#e0e0e0] bg-[#fdfdfd] px-[24px] pb-[23px] pt-[20px] landscape-ui:-mx-[36px] landscape-ui:px-[36px] landscape-ui:py-[14px] landscape-short:py-[10px]">
+        <div className="mx-auto flex w-full max-w-[880px] items-center justify-end">
+          <button
+            type="button"
+            onClick={submit}
+            disabled={saving}
+            className="flex min-h-[40px] cursor-pointer items-center justify-center gap-[5px] rounded-[12px] bg-[#0a3e6d] px-[16px] py-[8px] text-[16px] font-bold leading-[24px] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <span>{saving ? "Calculating…" : "Submit"}</span>
+            <Image src="/figma/circle-arrow-right.svg" alt="" width={20} height={20} unoptimized className="size-[20px] shrink-0" />
+          </button>
+        </div>
       </div>
     </>
   );

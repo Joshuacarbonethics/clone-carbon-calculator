@@ -210,94 +210,103 @@ export function Ground({ rateCard, value, onChange, onNext, onRemoveCategory, pr
 
   return (
     <>
-      <div className="mb-[24px] flex flex-col gap-[8px] text-[#403b3c]">
-        <h1 className="text-[24px] font-normal leading-[32px] tracking-[-0.12px] text-[#403b3c]" tabIndex={-1}>
-          Land Travel
-        </h1>
-        <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#403b3c]">
-          Enter each trip you made by road. We automatically calculate a round trip based on your starting location.
-        </p>
-      </div>
-      <div className="flex flex-col gap-[16px] pb-[24px]">
-        {trips.map((t, i) => {
-          const mode = rateCard.groundModes.find((m) => m.id === t.mode);
-          return (
-            <div key={t.id} className="flex flex-col gap-[16px] rounded-[10px] border border-[#e0e0e0] bg-[#fdfdfd] p-[20px]">
-              <div className="flex items-center justify-between">
-                <h2 className="text-[12px] font-light uppercase leading-[16px] tracking-[0.36px] text-[#495f72]">
-                  TRIP {i + 1}
-                </h2>
-                <button
-                  type="button"
-                  className="cursor-pointer text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2"
-                  onClick={() => {
-                    if (trips.length === 1 && onRemoveCategory) {
-                      onRemoveCategory();
-                      return;
-                    }
-                    setTrips((current) => current.length === 1 ? [empty()] : current.filter((item) => item.id !== t.id));
-                  }}
-                >
-                  Remove
-                </button>
+      <div className="mx-auto flex w-full max-w-[880px] flex-1 flex-col">
+        <div className="mb-[24px] landscape-ui:mb-[16px] landscape-short:mb-[12px] flex flex-col gap-[8px] landscape-short:gap-[4px] text-[#403b3c]">
+          <h1 className="text-[24px] font-normal leading-[32px] tracking-[-0.12px] text-[#403b3c]" tabIndex={-1}>
+            Land Travel
+          </h1>
+          <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#403b3c]">
+            Enter each trip you made by road. We automatically calculate a round trip based on your starting location.
+          </p>
+        </div>
+        <div className="flex flex-col gap-[16px] pb-[24px] landscape-ui:pb-[16px]">
+          {trips.map((t, i) => {
+            const mode = rateCard.groundModes.find((m) => m.id === t.mode);
+            const hasMultipleChoices = Boolean(mode && mode.choices.length > 1);
+            return (
+              <div key={t.id} className="flex flex-col gap-[16px] rounded-[10px] border border-[#e0e0e0] bg-[#fdfdfd] p-[20px] landscape-short:gap-[12px] landscape-short:p-[16px]">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-[12px] font-light uppercase leading-[16px] tracking-[0.36px] text-[#495f72]">
+                    TRIP {i + 1}
+                  </h2>
+                  <button
+                    type="button"
+                    className="cursor-pointer text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2"
+                    onClick={() => {
+                      if (trips.length === 1 && onRemoveCategory) {
+                        onRemoveCategory();
+                        return;
+                      }
+                      setTrips((current) => current.length === 1 ? [empty()] : current.filter((item) => item.id !== t.id));
+                    }}
+                  >
+                    Remove
+                  </button>
+                </div>
+                <div className="flex flex-col gap-[16px] landscape-short:gap-[12px]">
+                  <div className="grid grid-cols-1 gap-[16px] landscape-ui:grid-cols-2 landscape-ui:items-start landscape-ui:gap-[20px]">
+                    <div className={hasMultipleChoices ? "" : "landscape-ui:col-span-2"}>
+                      <ChipGroup
+                        legend="How did you travel?"
+                        name={`mode-${t.id}`}
+                        value={t.mode}
+                        error={errors[`${t.id}.mode`]}
+                        options={rateCard.groundModes.map((m) => ({ value: m.id, label: m.label }))}
+                        onChange={(v) => selectMode(t.id, v)}
+                      />
+                    </div>
+                    {hasMultipleChoices && mode && (
+                      <ChipGroup
+                        legend="Fuel?"
+                        name={`choice-${t.id}`}
+                        value={t.choice}
+                        error={errors[`${t.id}.choice`]}
+                        options={mode.choices.map((c) => ({ value: c.id, label: c.label }))}
+                        onChange={(v) => update(t.id, { choice: v })}
+                      />
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 gap-[16px] landscape-ui:grid-cols-2 landscape-ui:items-start landscape-ui:gap-[16px]">
+                    <PlaceField
+                      label="From"
+                      value={t.from}
+                      error={errors[`${t.id}.from`]}
+                      onChange={(p) => update(t.id, { from: p, km: null, estimated: false })}
+                    />
+                    <PlaceField
+                      label="To"
+                      value={t.to}
+                      error={errors[`${t.id}.to`]}
+                      pinnedPlace={EVENT_VENUE}
+                      onChange={(p) => update(t.id, { to: p, km: null, estimated: false })}
+                    />
+                  </div>
+                  {t.km !== null && (
+                    <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d]">
+                      ≈ {t.km} km each way{t.estimated ? " (estimated)" : ""}
+                    </p>
+                  )}
+                  {errors[`${t.id}.km`] && (t.km === null || t.km > LIMITS.oneWayKm.max) && (
+                    <p className="text-[12px] font-semibold text-coral-700">{errors[`${t.id}.km`]}</p>
+                  )}
+                </div>
               </div>
-              <div className="flex flex-col gap-[16px]">
-                <ChipGroup
-                  legend="How did you travel?"
-                  name={`mode-${t.id}`}
-                  value={t.mode}
-                  error={errors[`${t.id}.mode`]}
-                  options={rateCard.groundModes.map((m) => ({ value: m.id, label: m.label }))}
-                  onChange={(v) => selectMode(t.id, v)}
-                />
-                {mode && mode.choices.length > 1 && (
-                  <ChipGroup
-                    legend="Fuel?"
-                    name={`choice-${t.id}`}
-                    value={t.choice}
-                    error={errors[`${t.id}.choice`]}
-                    options={mode.choices.map((c) => ({ value: c.id, label: c.label }))}
-                    onChange={(v) => update(t.id, { choice: v })}
-                  />
-                )}
-                <PlaceField
-                  label="From"
-                  value={t.from}
-                  error={errors[`${t.id}.from`]}
-                  onChange={(p) => update(t.id, { from: p, km: null, estimated: false })}
-                />
-                <PlaceField
-                  label="To"
-                  value={t.to}
-                  error={errors[`${t.id}.to`]}
-                  pinnedPlace={EVENT_VENUE}
-                  onChange={(p) => update(t.id, { to: p, km: null, estimated: false })}
-                />
-                {t.km !== null && (
-                  <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#0a3e6d]">
-                    ≈ {t.km} km each way{t.estimated ? " (estimated)" : ""}
-                  </p>
-                )}
-                {errors[`${t.id}.km`] && (t.km === null || t.km > LIMITS.oneWayKm.max) && (
-                  <p className="text-[12px] font-semibold text-coral-700">{errors[`${t.id}.km`]}</p>
-                )}
-              </div>
-            </div>
-          );
-        })}
-        <button
-          type="button"
-          disabled={!canAddItem(trips.length, LIMITS.itemsPerScope.max)}
-          onClick={() => setTrips((current) => appendItemWithinLimit(current, empty, LIMITS.itemsPerScope.max))}
-          className="flex w-full cursor-pointer items-center justify-center gap-[5px] rounded-[12px] px-[16px] py-[4px] text-[12px] font-medium leading-[16px] tracking-[0.36px] text-[#0a3e6d] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Image src="/figma/plus-12.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
-          <span>Add another trip</span>
-        </button>
+            );
+          })}
+          <button
+            type="button"
+            disabled={!canAddItem(trips.length, LIMITS.itemsPerScope.max)}
+            onClick={() => setTrips((current) => appendItemWithinLimit(current, empty, LIMITS.itemsPerScope.max))}
+            className="flex w-full cursor-pointer items-center justify-center gap-[5px] rounded-[12px] px-[16px] py-[4px] text-[12px] font-medium leading-[16px] tracking-[0.36px] text-[#0a3e6d] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Image src="/figma/plus-12.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
+            <span>Add another trip</span>
+          </button>
+        </div>
+        {errors.scope && trips.length > LIMITS.itemsPerScope.max && (
+          <p className="mb-2 text-[12px] font-semibold text-coral-700">{errors.scope}</p>
+        )}
       </div>
-      {errors.scope && trips.length > LIMITS.itemsPerScope.max && (
-        <p className="mb-2 text-[12px] font-semibold text-coral-700">{errors.scope}</p>
-      )}
       <CarbonFooter totalKg={previewTotal({ ground: validTrips })} onNext={next} />
     </>
   );

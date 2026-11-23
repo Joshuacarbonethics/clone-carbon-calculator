@@ -35,7 +35,12 @@ function ResizeFix() {
   const map = useMap();
   useEffect(() => {
     const timer = window.setTimeout(() => map.invalidateSize(), 0);
-    return () => window.clearTimeout(timer);
+    const onResize = () => map.invalidateSize();
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("resize", onResize);
+    };
   }, [map]);
   return null;
 }
@@ -153,14 +158,14 @@ export function MapPicker({ onPick, onClose }: Props) {
       aria-modal="true"
       aria-label="Pick location on map"
       onClick={onClose}
-      className="modal-backdrop-enter fixed inset-y-0 left-1/2 z-50 flex w-full max-w-[430px] -translate-x-1/2 items-center justify-center bg-[rgba(52,64,84,0.6)] p-[24px]"
+      className="modal-backdrop-enter fixed inset-y-0 left-1/2 z-50 flex w-full max-w-[430px] -translate-x-1/2 items-center justify-center overflow-y-auto bg-[rgba(52,64,84,0.6)] p-4 landscape-ui:inset-0 landscape-ui:left-0 landscape-ui:max-w-none landscape-ui:translate-x-0 landscape-ui:p-[24px] landscape-short:p-3"
     >
       <div
         ref={panelRef}
         onClick={(event) => event.stopPropagation()}
-        className="modal-panel-enter flex w-full max-w-[382px] flex-col overflow-hidden rounded-[20px] bg-white shadow-2xl"
+        className="modal-panel-enter my-auto flex max-h-[calc(100dvh-24px)] w-full max-w-[382px] flex-col overflow-hidden rounded-[20px] bg-white shadow-2xl landscape-ui:max-w-[680px]"
       >
-        <div className="flex items-center justify-between border-b border-line px-4 py-3">
+        <div className="flex items-center justify-between border-b border-line px-4 py-3 landscape-short:py-2">
           <div>
             <h2 className="text-sm font-semibold text-navy">Choose location</h2>
             <p id="map-picker-help" className="mt-0.5 text-[10px] text-muted">Tap the map, or pan it and use the map center.</p>
@@ -176,7 +181,7 @@ export function MapPicker({ onPick, onClose }: Props) {
           </button>
         </div>
 
-        <div className="h-80 w-full">
+        <div className="h-[min(20rem,48dvh)] landscape-ui:h-[min(24rem,54dvh)] landscape-short:h-[min(14rem,46dvh)] w-full shrink-0">
           <MapContainer center={INDONESIA_CENTER} zoom={5} keyboard className="h-full w-full" aria-describedby="map-picker-help">
             <TileLayer
               attribution={TILE_ATTRIBUTION}

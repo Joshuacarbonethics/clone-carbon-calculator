@@ -3,6 +3,22 @@
    kali di-mount, kalau tidak panel tile-nya salah posisi dan render blank. */
 @import "leaflet/dist/leaflet.css";
 
+/* Varian desain landscape dikendalikan lewat atribut `data-layout="landscape"` pada root
+   (diatur otomatis oleh threshold layar di Wizard.tsx dan bisa di-toggle user antara Mobile / Landscape).
+   Saat `data-layout="mobile"` (default di localhost:3000 & semua layar mobile/portrait),
+   seluruh style desain mobile Figma sebelumnya tetap utuh tanpa perubahan. */
+@custom-variant landscape-ui (&:where([data-layout="landscape"], [data-layout="landscape"] *));
+
+/* Sub-varian landscape berlayar pendek (HP landscape atau iframe lebar-pendek <= 600px):
+   kompres padding vertikal header/footer agar ruang form tetap lega. */
+@custom-variant landscape-short {
+  @media (max-height: 600px) {
+    &:where([data-layout="landscape"], [data-layout="landscape"] *) {
+      @slot;
+    }
+  }
+}
+
 :root{
   --navy:#0A3E6D; --ink:#2A2728; --label:#564E50; --muted:#949494;
   --line:#E0E0E0; --white:#FDFDFD;
