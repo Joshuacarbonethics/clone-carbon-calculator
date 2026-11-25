@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore, type ReactNode } from "react";
 import type { Airport } from "@/src/lib/airports";
 import { previewSubmissionKg } from "@/src/lib/preview";
 import type { RateCard } from "@/src/lib/ratecard";
 import type { Submission } from "@/src/lib/schema";
 import { AppHeader } from "./components/AppHeader";
-import { IframePreview } from "./components/IframePreview";
 import { JourneyProgress, type JourneyNavStep } from "./components/JourneyProgress";
 import { EMBED_LANDSCAPE_QUERY, isInIframe, LANDSCAPE_THRESHOLD_QUERY, postEmbedMessage, type LayoutMode } from "./embed";
 import { About } from "./screens/About";
@@ -65,13 +64,11 @@ export function Wizard({
   event,
   embedded = false,
   initialView,
-  showViewToggle = true,
 }: {
   rateCard: RateCard;
   event: string;
   embedded?: boolean;
   initialView?: LayoutMode;
-  showViewToggle?: boolean;
 }) {
   const inIframe = useSyncExternalStore(noopSubscribe, isInIframe, () => false);
   const isEmbedded = embedded || inIframe;
@@ -85,17 +82,11 @@ export function Wizard({
     () => getMediaQuerySnapshot(thresholdQuery),
     () => false,
   );
-  const [preferredView, setPreferredView] = useState<LayoutMode | "iframe" | null>(initialView ?? null);
-  const showIframePreview = !isEmbedded && canLandscape && showViewToggle && preferredView === "iframe";
-  const activeLayout: LayoutMode = !canLandscape
-    ? "mobile"
-    : preferredView === "landscape"
+  const activeLayout: LayoutMode = initialView
+    ? initialView
+    : isEmbedded && canLandscape
       ? "landscape"
-      : preferredView === "mobile"
-        ? "mobile"
-        : isEmbedded
-          ? "landscape"
-          : "mobile";
+      : "mobile";
   const [state, dispatch] = useReducer(wizardReducer, event, (ev) => {
     const base = initialState(ev);
     const saved = loadDraft();
@@ -362,65 +353,6 @@ export function Wizard({
 
   return (
     <main data-layout={activeLayout} className="relative flex h-dvh w-full flex-col bg-white">
-      {!isEmbedded && canLandscape && showViewToggle && (
-        <div
-          role="group"
-          aria-label="Layout view"
-          className="absolute right-3 top-[14px] z-30 inline-flex items-center overflow-hidden rounded-full bg-white/95 backdrop-blur-sm landscape-short:top-[8px]"
-        >
-          <button
-            type="button"
-            aria-pressed={!showIframePreview && activeLayout === "mobile"}
-            onClick={() => setPreferredView("mobile")}
-            className={`inline-flex cursor-pointer items-center gap-[5px] rounded-full px-[12px] py-[6px] text-[11px] font-medium leading-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy/35 ${
-              !showIframePreview && activeLayout === "mobile"
-                ? "bg-[#0a3e6d] text-[#fdfdfd]"
-                : "text-[#403b3c]"
-            }`}
-          >
-            <svg aria-hidden width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="4" y="1.5" width="8" height="13" rx="1.75" />
-              <path d="M7.25 12h1.5" />
-            </svg>
-            <span>Mobile</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={!showIframePreview && activeLayout === "landscape"}
-            onClick={() => setPreferredView("landscape")}
-            className={`inline-flex cursor-pointer items-center gap-[5px] rounded-full px-[12px] py-[6px] text-[11px] font-medium leading-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy/35 ${
-              !showIframePreview && activeLayout === "landscape"
-                ? "bg-[#0a3e6d] text-[#fdfdfd]"
-                : "text-[#403b3c]"
-            }`}
-          >
-            <svg aria-hidden width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="1.5" y="3" width="13" height="9" rx="1.5" />
-              <path d="M5.5 14h5M8 12v2" />
-            </svg>
-            <span>Landscape</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={showIframePreview}
-            onClick={() => setPreferredView("iframe")}
-            className={`inline-flex cursor-pointer items-center gap-[5px] rounded-full px-[12px] py-[6px] text-[11px] font-medium leading-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-navy/35 ${
-              showIframePreview
-                ? "bg-[#0a3e6d] text-[#fdfdfd]"
-                : "text-[#403b3c]"
-            }`}
-          >
-            <svg aria-hidden width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
-              <path d="M1.5 5.5h13" />
-            </svg>
-            <span>Iframe</span>
-          </button>
-        </div>
-      )}
-      {showIframePreview ? (
-        <IframePreview />
-      ) : (
       <div className="flex min-h-0 flex-1 justify-center overflow-hidden bg-white">
         <div
           ref={frameRef}
@@ -500,7 +432,6 @@ export function Wizard({
           )}
         </div>
       </div>
-      )}
     </main>
   );
 }

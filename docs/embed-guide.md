@@ -2,20 +2,19 @@
 
 Kalkulator ini sudah mendukung penyematan (*embed*) melalui `<iframe>` pada website induk (misalnya landing page acara atau website CarbonEthics).
 
-## 1. Snippet HTML Siap Pakai
+## 1. URL & Snippet HTML Siap Pakai
 
-Gunakan route khusus `/embed` (atau tambahkan `?embed=1` pada URL root).
-- **Standalone (`/`):** default tetap memakai tampilan **Mobile (portrait 430px)** seperti desain Figma awal, dengan tombol toggle **Mobile / Landscape** di kanan atas saat layar melewati threshold landscape.
-- **Embed (`/embed` atau di dalam `<iframe>`):** tombol toggle **otomatis disembunyikan**, dan layout otomatis memilih **Landscape** jika ukuran iframe melewati threshold (lebar **≥ 768px** landscape, atau HP diputar landscape **≥ 640px** & tinggi **≤ 500px**), atau **Mobile** jika iframe sempit/portrait.
-- **Query parameter opsional:**
-  - `?view=mobile` atau `?view=landscape` untuk menentukan tampilan awal secara eksplisit.
-  - `?toggle=0` untuk menyembunyikan tombol toggle **Mobile / Landscape** pada mode standalone (`/`).
+Kalkulator menyediakan route terpisah sesuai kebutuhan:
+- **Mobile default (`/`):** selalu memakai tampilan **Mobile (portrait 430px)** seperti desain Figma awal.
+- **Landscape (`/landscape`):** URL khusus tampilan **Landscape** (bisa diakses langsung maupun di-embed di `<iframe>`).
+- **Embed responsif (`/embed`):** otomatis memilih **Landscape** jika ukuran iframe melewati threshold (lebar **≥ 560px** landscape) dan **Mobile** jika sempit/portrait, tanpa gap putih di kiri/kanan.
+- **Query parameter opsional:** `?event=...` untuk nama acara, `?view=mobile` atau `?view=landscape` untuk mengunci tampilan awal.
 
-### Opsi A — Landscape / Responsif (rekomendasi untuk web desktop & mobile)
+### Opsi A — Landscape (langsung dari URL `/landscape`)
 
 ```html
 <iframe
-  src="https://DOMAIN-CALCULATOR-ANDA.vercel.app/embed?event=Carbon%20Digital%20Conference%202026"
+  src="https://DOMAIN-CALCULATOR-ANDA.vercel.app/landscape?event=Carbon%20Digital%20Conference%202026"
   title="Carbon Footprint Calculator"
   width="960"
   height="600"
@@ -25,7 +24,7 @@ Gunakan route khusus `/embed` (atau tambahkan `?embed=1` pada URL root).
 ></iframe>
 ```
 
-### Opsi B — Portrait (widget sempit / mobile)
+### Opsi B — Portrait (widget sempit / mobile via `/embed`)
 
 ```html
 <iframe

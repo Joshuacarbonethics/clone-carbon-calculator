@@ -61,63 +61,23 @@ describe("Wizard intro layout", () => {
     expect(screen.queryByRole("group", { name: "Layout view" })).toBeNull();
   });
 
-  it("mempertahankan tampilan mobile sebagai default di desktop standalone dan menyediakan toggle ke landscape", () => {
+  it("mempertahankan tampilan mobile sebagai default di desktop standalone tanpa tombol toggle", () => {
     mockLandscapeMatch(true);
     const { container } = render(<Wizard rateCard={rateCard} event="Test Event" />);
 
     const main = container.querySelector("main");
     expect(main?.getAttribute("data-layout")).toBe("mobile");
     expect(document.documentElement.dataset.layout).toBe("mobile");
+    expect(screen.queryByRole("group", { name: "Layout view" })).toBeNull();
+  });
 
-    const mobileBtn = screen.getByRole("button", { name: "Mobile" });
-    const landscapeBtn = screen.getByRole("button", { name: "Landscape" });
-    const iframeBtn = screen.getByRole("button", { name: "Iframe" });
-    expect(mobileBtn.getAttribute("aria-pressed")).toBe("true");
-    expect(landscapeBtn.getAttribute("aria-pressed")).toBe("false");
-    expect(iframeBtn.getAttribute("aria-pressed")).toBe("false");
+  it("merender mode landscape penuh saat initialView='landscape' (route /landscape)", () => {
+    const { container } = render(<Wizard rateCard={rateCard} event="Test Event" initialView="landscape" />);
 
-    fireEvent.click(landscapeBtn);
+    const main = container.querySelector("main");
     expect(main?.getAttribute("data-layout")).toBe("landscape");
     expect(document.documentElement.dataset.layout).toBe("landscape");
-    expect(landscapeBtn.getAttribute("aria-pressed")).toBe("true");
-
-    fireEvent.click(iframeBtn);
-    expect(iframeBtn.getAttribute("aria-pressed")).toBe("true");
-    const iframes = container.querySelectorAll("iframe");
-    expect(iframes.length).toBe(1);
-    expect(iframes[0].getAttribute("src")).toBe(
-      "http://localhost:3000/embed?event=Carbon%20Digital%20Conference%202026",
-    );
-    expect(screen.getByLabelText("Width ruler 800 px")).toBeDefined();
-    expect(screen.getByLabelText("Height ruler 430 px")).toBeDefined();
-
-    const resizeWidthHandle = screen.getByRole("separator", { name: "Drag to resize width" });
-    fireEvent.pointerDown(resizeWidthHandle, { clientX: 800, clientY: 100 });
-    fireEvent.pointerMove(window, { clientX: 900, clientY: 100 });
-    fireEvent.pointerUp(window);
-    expect(screen.getByLabelText("Width ruler 900 px")).toBeDefined();
-
-    const resizeHeightHandle = screen.getByRole("separator", { name: "Drag to resize height" });
-    fireEvent.pointerDown(resizeHeightHandle, { clientX: 800, clientY: 430 });
-    fireEvent.pointerMove(window, { clientX: 800, clientY: 600 });
-    fireEvent.pointerUp(window);
-    expect(screen.getByLabelText("Height ruler 600 px")).toBeDefined();
-
-    const widthInput = screen.getByLabelText("Iframe width (px)") as HTMLInputElement;
-    const heightInput = screen.getByLabelText("Iframe height (px)") as HTMLInputElement;
-    fireEvent.focus(widthInput);
-    fireEvent.change(widthInput, { target: { value: "520" } });
-    fireEvent.blur(widthInput);
-    fireEvent.focus(heightInput);
-    fireEvent.change(heightInput, { target: { value: "740" } });
-    fireEvent.keyDown(heightInput, { key: "Enter" });
-    expect(screen.getByLabelText("Width ruler 520 px")).toBeDefined();
-    expect(screen.getByLabelText("Height ruler 740 px")).toBeDefined();
-
-    fireEvent.click(mobileBtn);
-    expect(main?.getAttribute("data-layout")).toBe("mobile");
-    expect(mobileBtn.getAttribute("aria-pressed")).toBe("true");
-    expect(container.querySelectorAll("iframe").length).toBe(0);
+    expect(screen.queryByRole("group", { name: "Layout view" })).toBeNull();
   });
 
   it("mempertahankan frame responsif yang sama setelah opening", () => {

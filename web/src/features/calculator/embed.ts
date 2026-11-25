@@ -23,12 +23,6 @@ export function parseLayoutMode(raw?: string | string[]): LayoutMode | undefined
   return undefined;
 }
 
-export function parseShowToggle(raw?: string | string[]): boolean {
-  const value = (Array.isArray(raw) ? raw[0] : raw)?.trim().toLowerCase();
-  if (value === "0" || value === "false" || value === "off" || value === "hide") return false;
-  return true;
-}
-
 export type EmbedEvent =
   | { type: "ready" }
   | { type: "step"; step: Step }
