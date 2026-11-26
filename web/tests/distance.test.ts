@@ -33,7 +33,7 @@ function osrmResponse(meters: number) {
 describe("getDistanceKm — default (ENABLE_DISTANCE_FALLBACK belum di-set): Apps Script saja, seperti sebelum ada ORS/OSRM", () => {
   it("cuma Apps Script yang dipanggil -- ORS/OSRM sama sekali tidak disentuh walau ORS_API_KEY ada isinya", async () => {
     process.env.ORS_API_KEY = "test-key";
-    const fetchMock = vi.fn((_input: RequestInfo | URL) => orsResponse(12_345));
+    const fetchMock = vi.fn<(input: RequestInfo | URL) => Promise<Response>>(() => orsResponse(12_345));
     vi.stubGlobal("fetch", fetchMock);
     callGateway.mockResolvedValueOnce({ found: true, meters: 17_100, km: 17.1 });
 
@@ -72,7 +72,7 @@ describe("getDistanceKm — ENABLE_DISTANCE_FALLBACK=true: rantai OpenRouteServi
 
   it("ORS berhasil (dan ORS_API_KEY terisi) -> dipakai duluan, OSRM dan Apps Script tidak ditanya", async () => {
     process.env.ORS_API_KEY = "test-key";
-    const fetchMock = vi.fn((_input: RequestInfo | URL) => orsResponse(12_345));
+    const fetchMock = vi.fn<(input: RequestInfo | URL) => Promise<Response>>(() => orsResponse(12_345));
     vi.stubGlobal("fetch", fetchMock);
 
     expect(await getDistanceKm({ lat: 1, lng: 1 }, { lat: 2, lng: 2 })).toBe(12.3);
@@ -82,7 +82,7 @@ describe("getDistanceKm — ENABLE_DISTANCE_FALLBACK=true: rantai OpenRouteServi
   });
 
   it("tanpa ORS_API_KEY -> ORS dilewati tanpa memanggil fetch sama sekali, langsung coba OSRM", async () => {
-    const fetchMock = vi.fn((_input: RequestInfo | URL) => osrmResponse(5_000));
+    const fetchMock = vi.fn<(input: RequestInfo | URL) => Promise<Response>>(() => osrmResponse(5_000));
     vi.stubGlobal("fetch", fetchMock);
 
     expect(await getDistanceKm({ lat: 1, lng: 1 }, { lat: 2, lng: 2 })).toBe(5.0);

@@ -145,7 +145,8 @@ describe("POST /api/submit", () => {
   it("payload baru (phoneNumber + organization, tanpa guestCategory) -> row 44/14 kolom, urutan kolom benar", async () => {
     verifyTurnstile.mockResolvedValue("pass");
     callGateway.mockResolvedValue({ staged: true, submissionId: "abcdefgh" });
-    const { guestCategory: _dropped, ...withoutGuestCategory } = payload;
+    const withoutGuestCategory = { ...payload };
+    delete (withoutGuestCategory as Record<string, unknown>).guestCategory;
     const newFormatPayload = { ...withoutGuestCategory, phoneNumber: "+62 812-345-678", organization: "CarbonEthics" };
     const res = await POST(req({ submissionId: "abcdefgh", turnstileToken: "ok", payload: newFormatPayload }));
     expect(res.status).toBe(200);

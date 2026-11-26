@@ -140,7 +140,8 @@ export function Ground({ rateCard, value, onChange, onNext, onRemoveCategory, pr
           }));
           setErrors((current) => {
             if (!(`${t.id}.km` in current)) return current;
-            const { [`${t.id}.km`]: _stale, ...rest } = current;
+            const rest = { ...current };
+            delete rest[`${t.id}.km`];
             return rest;
           });
         })
@@ -151,7 +152,8 @@ export function Ground({ rateCard, value, onChange, onNext, onRemoveCategory, pr
               : x));
           setErrors((current) => {
             if (!(`${t.id}.km` in current)) return current;
-            const { [`${t.id}.km`]: _stale, ...rest } = current;
+            const rest = { ...current };
+            delete rest[`${t.id}.km`];
             return rest;
           });
         })
