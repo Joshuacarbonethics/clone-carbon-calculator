@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { Airport } from "@/src/lib/airports";
 
 const CGK: Airport = {
@@ -34,15 +34,59 @@ function withPinnedCgk(list: Airport[], pinCgk?: boolean): Airport[] {
   return [CGK, ...list.filter((airport) => airport.iata !== "CGK")];
 }
 
+interface DropdownPlacement {
+  openUpward: boolean;
+  maxHeight?: number;
+}
+
+function findScrollContainer(node: HTMLElement | null): HTMLElement | null {
+  let current = node?.parentElement ?? null;
+  while (current && current !== document.body) {
+    const overflowY = window.getComputedStyle(current).overflowY;
+    if (overflowY === "auto" || overflowY === "scroll") return current;
+    current = current.parentElement;
+  }
+  return null;
+}
+
+function measureDropdownPlacement(anchor: HTMLElement | null): DropdownPlacement {
+  if (!anchor || typeof window === "undefined") return { openUpward: false };
+  const rect = anchor.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return { openUpward: false };
+  const scroller = findScrollContainer(anchor);
+  const bounds = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+  const viewportBottom = Math.min(bounds.bottom, window.innerHeight);
+  const viewportTop = Math.max(bounds.top, 0);
+  // Reserve space for the sticky CarbonFooter so the floating listbox never paints over it.
+  const footerClearance = window.innerHeight <= 600 ? 72 : 92;
+  const spaceBelow = viewportBottom - footerClearance - rect.bottom;
+  const spaceAbove = rect.top - viewportTop;
+  const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
+  const available = Math.floor((openUpward ? spaceAbove : spaceBelow) - 10);
+  const cap = window.innerHeight <= 600
+    ? 132
+    : window.innerHeight <= 700 || window.innerWidth <= 389
+      ? 168
+      : 200;
+  const maxHeight = available > 72 ? Math.min(cap, available) : cap;
+  return { openUpward, maxHeight };
+}
+
 export function AirportSelect({ label, value, selectedAirport, onChange, pinCgk, error }: Props) {
   const inputId = useId();
   const listboxId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const anchorRef = useRef<HTMLDivElement>(null);
   const focusAfterChange = useRef(false);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [lookup, setLookup] = useState<LookupState>({ query: "", results: [], message: "" });
+  const [placement, setPlacement] = useState<DropdownPlacement>({ openUpward: false });
+
+  const updatePlacement = useCallback(() => {
+    setPlacement(measureDropdownPlacement(anchorRef.current));
+  }, []);
 
   const query = q.trim();
   const currentLookup = lookup.query === query ? lookup : { query, results: [], message: "" };
@@ -86,6 +130,20 @@ export function AirportSelect({ label, value, selectedAirport, onChange, pinCgk,
     }
   }, [value]);
 
+  const listOpen = results.length > 0;
+  useEffect(() => {
+    if (!listOpen) return;
+    const scroller = findScrollContainer(anchorRef.current);
+    const rafId = window.requestAnimationFrame(updatePlacement);
+    window.addEventListener("resize", updatePlacement);
+    scroller?.addEventListener("scroll", updatePlacement, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", updatePlacement);
+      scroller?.removeEventListener("scroll", updatePlacement);
+    };
+  }, [listOpen, updatePlacement]);
+
   function selectAirport(airport: Airport) {
     setQ("");
     setOpen(false);
@@ -118,7 +176,7 @@ export function AirportSelect({ label, value, selectedAirport, onChange, pinCgk,
         <button
           type="button"
           aria-label={`Change ${label} airport`}
-          className="flex min-h-[38px] w-full cursor-pointer items-center justify-between gap-[8px] rounded-[8px] border border-[#e0e0e0] bg-[#fdfdfd] px-[12px] py-[8px] text-left text-[14px] font-normal leading-[22px] tracking-[0.14px] text-[#403b3c] outline-none transition hover:border-frost-700 focus-visible:ring-2 focus-visible:ring-navy/30"
+          className="flex min-h-[38px] w-full cursor-pointer items-center justify-between gap-[8px] rounded-[8px] border border-[#e0e0e0] bg-[#fdfdfd] px-[12px] py-[7px] text-left text-[14px] font-normal leading-[22px] tracking-[0.14px] text-[#403b3c] outline-none transition hover:border-[#0a3e6d]/45 hover:bg-[#f8fcff] focus-visible:border-[#0a3e6d] focus-visible:ring-2 focus-visible:ring-navy/25"
           onClick={() => {
             focusAfterChange.current = true;
             setQ("");
@@ -131,58 +189,74 @@ export function AirportSelect({ label, value, selectedAirport, onChange, pinCgk,
           <Image src="/figma/chevron-down.svg" alt="" width={16} height={16} unoptimized className="size-[16px] flex-none" />
         </button>
       ) : (
-        <>
-          <div className="relative">
-            <input
-              ref={inputRef}
-              id={inputId}
-              role="combobox"
-              aria-label={label}
-              aria-autocomplete="list"
-              aria-expanded={results.length > 0}
-              aria-controls={results.length > 0 ? listboxId : undefined}
-              aria-activedescendant={activeIndex >= 0 && activeIndex < results.length ? optionId(activeIndex) : undefined}
-              value={q}
-              onFocus={() => setOpen(true)}
-              onChange={(event) => {
-                setQ(event.target.value);
-                setOpen(true);
-                setActiveIndex(-1);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowDown" && availableResults.length > 0) {
-                  event.preventDefault();
-                  if (!open) setOpen(true);
-                  setActiveIndex((current) => !open || current >= availableResults.length - 1 ? 0 : current + 1);
-                } else if (event.key === "ArrowUp" && availableResults.length > 0) {
-                  event.preventDefault();
-                  if (!open) setOpen(true);
-                  setActiveIndex((current) => !open || current <= 0 ? availableResults.length - 1 : current - 1);
-                } else if (event.key === "Enter" && activeIndex >= 0 && activeIndex < results.length) {
-                  event.preventDefault();
-                  selectAirport(results[activeIndex]);
-                } else if (event.key === "Escape" && open) {
-                  event.preventDefault();
-                  setOpen(false);
-                  setActiveIndex(-1);
+        <div ref={anchorRef} className="relative">
+          <input
+            ref={inputRef}
+            id={inputId}
+            role="combobox"
+            aria-label={label}
+            aria-autocomplete="list"
+            aria-expanded={results.length > 0}
+            aria-controls={results.length > 0 ? listboxId : undefined}
+            aria-activedescendant={activeIndex >= 0 && activeIndex < results.length ? optionId(activeIndex) : undefined}
+            value={q}
+            onFocus={() => {
+              updatePlacement();
+              setOpen(true);
+            }}
+            onChange={(event) => {
+              updatePlacement();
+              setQ(event.target.value);
+              setOpen(true);
+              setActiveIndex(-1);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" && availableResults.length > 0) {
+                event.preventDefault();
+                if (!open) {
+                  updatePlacement();
+                  setOpen(true);
                 }
-              }}
-              placeholder="City or airport code"
-              autoComplete="off"
-              aria-invalid={shown ? true : undefined}
-              className="h-[38px] w-full rounded-[8px] border border-[#e0e0e0] bg-[#fdfdfd] py-[8px] pl-[12px] pr-[36px] text-[14px] font-normal leading-[22px] tracking-[0.14px] text-[#403b3c] outline-none transition focus:border-[#0a3e6d] focus:shadow-[0px_0px_0px_4px_rgba(157,209,255,0.2),0px_1px_2px_0px_rgba(0,0,0,0.25)] aria-[invalid=true]:border-coral-500"
-            />
-            <Image
-              src="/figma/chevron-down.svg"
-              alt=""
-              width={16}
-              height={16}
-              unoptimized
-              className="pointer-events-none absolute right-[12px] top-1/2 size-[16px] -translate-y-1/2"
-            />
-          </div>
+                setActiveIndex((current) => !open || current >= availableResults.length - 1 ? 0 : current + 1);
+              } else if (event.key === "ArrowUp" && availableResults.length > 0) {
+                event.preventDefault();
+                if (!open) {
+                  updatePlacement();
+                  setOpen(true);
+                }
+                setActiveIndex((current) => !open || current <= 0 ? availableResults.length - 1 : current - 1);
+              } else if (event.key === "Enter" && activeIndex >= 0 && activeIndex < results.length) {
+                event.preventDefault();
+                selectAirport(results[activeIndex]);
+              } else if (event.key === "Escape" && open) {
+                event.preventDefault();
+                setOpen(false);
+                setActiveIndex(-1);
+              }
+            }}
+            placeholder="City or airport code"
+            autoComplete="off"
+            aria-invalid={shown ? true : undefined}
+            className="h-[38px] w-full rounded-[8px] border border-[#e0e0e0] bg-[#fdfdfd] py-[8px] pl-[12px] pr-[36px] text-[14px] font-normal leading-[22px] tracking-[0.14px] text-[#403b3c] placeholder:text-[#949494] outline-none transition hover:border-[#0a3e6d]/40 focus:border-[#0a3e6d] focus:shadow-[0px_0px_0px_4px_rgba(157,209,255,0.2),0px_1px_2px_0px_rgba(0,0,0,0.25)] aria-[invalid=true]:border-coral-500"
+          />
+          <Image
+            src="/figma/chevron-down.svg"
+            alt=""
+            width={16}
+            height={16}
+            unoptimized
+            className={`pointer-events-none absolute right-[12px] top-1/2 size-[16px] -translate-y-1/2 transition-transform duration-150 ${results.length > 0 ? "rotate-180" : ""}`}
+          />
           {results.length > 0 && (
-            <ul id={listboxId} role="listbox" aria-label={`${label} airport options`} className="custom-scrollbar mt-1.5 max-h-64 overflow-y-auto rounded-[8px] border border-frost-300 bg-white">
+            <ul
+              id={listboxId}
+              role="listbox"
+              aria-label={`${label} airport options`}
+              style={placement.maxHeight ? { maxHeight: `${placement.maxHeight}px` } : undefined}
+              className={`custom-scrollbar absolute left-0 right-0 z-30 max-h-[200px] portrait-compact:max-h-[168px] landscape-short:max-h-[132px] overflow-y-auto rounded-[8px] border border-frost-300 bg-white shadow-[0_8px_24px_rgba(10,62,109,0.12)] ${
+                placement.openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
+              }`}
+            >
               {results.map((airport, index) => (
                 <li
                   id={optionId(index)}
@@ -192,17 +266,17 @@ export function AirportSelect({ label, value, selectedAirport, onChange, pinCgk,
                   onMouseDown={(event) => event.preventDefault()}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => selectAirport(airport)}
-                  className={`cursor-pointer border-t border-frost-200 px-3 py-2.5 text-left text-[12px] first:border-t-0 ${activeIndex === index ? "bg-frost-50" : "bg-white"}`}
+                  className={`cursor-pointer border-t border-frost-200 px-3 py-2.5 text-left text-[13px] leading-[18px] text-[#403b3c] transition-colors first:border-t-0 hover:bg-frost-50 ${activeIndex === index ? "bg-frost-50" : "bg-white"}`}
                 >
-                  <b>{airport.city} ({airport.iata})</b>{" "}
+                  <b className="font-semibold text-[#2a2728]">{airport.city} ({airport.iata})</b>{" "}
                   <span className="text-muted">· {airport.name}</span>
                 </li>
               ))}
             </ul>
           )}
-        </>
+        </div>
       )}
-      {shown && <p className="mt-1.5 text-[12px] font-semibold text-coral-700">{shown}</p>}
+      {shown && <p className="mt-1.5 text-[12px] font-semibold leading-[16px] text-coral-700">{shown}</p>}
     </div>
   );
 }

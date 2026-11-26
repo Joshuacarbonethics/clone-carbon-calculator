@@ -19,6 +19,16 @@
   }
 }
 
+/* Sub-varian portrait berlayar ringkas (mis. 360x640):
+   kompres ruang vertikal ringan agar konten utama & kartu tetap lega di atas fold. */
+@custom-variant portrait-compact {
+  @media (max-width: 389px), (max-height: 700px) {
+    &:where([data-layout="mobile"], [data-layout="mobile"] *) {
+      @slot;
+    }
+  }
+}
+
 :root{
   --navy:#0A3E6D; --ink:#2A2728; --label:#564E50; --muted:#949494;
   --line:#E0E0E0; --white:#FDFDFD;
@@ -53,12 +63,12 @@ h1[tabindex="-1"]:focus{
 @supports not selector(::-webkit-scrollbar) {
   .custom-scrollbar {
     scrollbar-width: thin;
-    scrollbar-color: var(--navy) transparent;
+    scrollbar-color: rgba(10, 62, 109, 0.28) transparent;
   }
 }
 
 .custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-button,
@@ -76,16 +86,133 @@ h1[tabindex="-1"]:focus{
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: var(--navy);
+  background-color: rgba(10, 62, 109, 0.28);
   border-radius: 9999px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: #123f69;
+  background-color: rgba(10, 62, 109, 0.48);
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:active {
-  background-color: #072c4e;
+  background-color: rgba(10, 62, 109, 0.65);
+}
+
+/* PhoneInput country selector dropdown alignment & polish */
+.ce-phone-input.react-international-phone-input-container {
+  position: relative;
+}
+
+.ce-phone-input .react-international-phone-country-selector {
+  position: static;
+}
+
+.ce-phone-input .react-international-phone-flag-emoji {
+  width: 20px;
+  height: 20px;
+}
+
+.ce-phone-input .react-international-phone-country-selector-button__flag-emoji {
+  margin: 0 5px 0 0;
+}
+
+.ce-phone-input .react-international-phone-country-selector-button__dropdown-arrow {
+  margin-right: 0;
+  border-top-color: #564e50;
+}
+
+.ce-phone-input .react-international-phone-country-selector-dropdown {
+  z-index: 40;
+  left: -1px;
+  top: calc(100% + 6px);
+  width: calc(100% + 2px);
+  min-width: 260px;
+  max-width: min(360px, calc(100vw - 48px));
+  max-height: 184px;
+  padding: 4px;
+  border: 1px solid #e0e0e0;
+  border-radius: 10px;
+  background-color: #fdfdfd;
+  box-shadow: 0 10px 24px rgba(10, 62, 109, 0.12);
+  font-family: var(--font-sans);
+  color: #403b3c;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(10, 62, 109, 0.28) transparent;
+}
+
+[data-layout="landscape"] .ce-phone-input .react-international-phone-country-selector-dropdown {
+  max-height: 210px;
+}
+
+.ce-phone-input .react-international-phone-country-selector-dropdown::-webkit-scrollbar {
+  width: 5px;
+}
+
+.ce-phone-input .react-international-phone-country-selector-dropdown::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 4px;
+}
+
+.ce-phone-input .react-international-phone-country-selector-dropdown::-webkit-scrollbar-thumb {
+  background-color: rgba(10, 62, 109, 0.28);
+  border-radius: 9999px;
+}
+
+.ce-phone-input .react-international-phone-country-selector-dropdown__list-item {
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  gap: 8px;
+}
+
+.ce-phone-input .react-international-phone-country-selector-dropdown__list-item-flag-emoji {
+  margin-right: 0;
+  flex: none;
+}
+
+.ce-phone-input .react-international-phone-country-selector-dropdown__list-item-country-name {
+  font-size: 13px;
+  color: #403b3c;
+  margin-right: auto;
+}
+
+.ce-phone-input .react-international-phone-country-selector-dropdown__list-item-dial-code {
+  font-size: 12px;
+  color: #6e8fa6;
+  font-variant-numeric: tabular-nums;
+}
+
+.ce-phone-input .react-international-phone-country-selector-dropdown__list-item:hover,
+.ce-phone-input .react-international-phone-country-selector-dropdown__list-item--focused {
+  background-color: #f3fbfd;
+}
+
+.ce-phone-input .react-international-phone-country-selector-dropdown__list-item--selected {
+  background-color: #eaf6fd;
+  color: #0a3e6d;
+  font-weight: 500;
+}
+
+.ce-phone-input .react-international-phone-country-selector-dropdown__list-item--selected .react-international-phone-country-selector-dropdown__list-item-country-name,
+.ce-phone-input .react-international-phone-country-selector-dropdown__list-item--selected .react-international-phone-country-selector-dropdown__list-item-dial-code {
+  color: #0a3e6d;
+}
+
+@media (max-height: 700px) {
+  [data-layout="mobile"] .ce-phone-input .react-international-phone-country-selector-dropdown {
+    top: auto;
+    bottom: calc(100% + 6px);
+    max-height: 176px;
+  }
+}
+
+@media (max-height: 600px) {
+  [data-layout="landscape"] .ce-phone-input .react-international-phone-country-selector-dropdown {
+    top: auto;
+    bottom: calc(100% + 6px);
+    max-height: 136px;
+  }
 }
 
 .no-scrollbar {

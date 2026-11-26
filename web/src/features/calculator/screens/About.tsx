@@ -63,34 +63,34 @@ export function About({ value, onChange, onNext, onBack, continueRef }: Props) {
   }
 
   const input =
-    "h-[38px] w-full rounded-[8px] border border-[#e0e0e0] bg-[#fdfdfd] px-[12px] py-[8px] text-[14px] font-normal leading-[22px] tracking-[0.14px] text-[#403b3c] outline-none transition focus:border-[#0a3e6d] focus:shadow-[0px_0px_0px_4px_rgba(157,209,255,0.2),0px_1px_2px_0px_rgba(0,0,0,0.25)] aria-[invalid=true]:border-coral-500";
+    "h-[38px] w-full rounded-[8px] border border-[#e0e0e0] bg-[#fdfdfd] px-[12px] py-[8px] text-[14px] font-normal leading-[22px] tracking-[0.14px] text-[#403b3c] placeholder:text-[#949494] outline-none transition hover:border-[#b8c4ce] focus:border-[#0a3e6d] focus:shadow-[0px_0px_0px_4px_rgba(157,209,255,0.2),0px_1px_2px_0px_rgba(0,0,0,0.25)] aria-[invalid=true]:border-coral-500";
 
   return (
     <>
-      <div className="mx-auto flex w-full max-w-[880px] flex-1 flex-col">
+      <div className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col">
         {onBack && (
-          <div className="mb-[16px] landscape-short:mb-[8px] flex h-[24px] items-center">
+          <div className="mb-[14px] flex h-[24px] items-center portrait-compact:mb-[8px] landscape-short:mb-[8px]">
             <button
               type="button"
               aria-label="Back"
               onClick={onBack}
-              className="inline-flex size-[16px] cursor-pointer items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-navy/30"
+              className="-ml-[8px] inline-flex size-[32px] cursor-pointer items-center justify-center rounded-[8px] outline-none transition hover:bg-[#eaf6fd]/70 focus-visible:ring-2 focus-visible:ring-navy/30"
             >
               <Image src="/figma/arrow-left.svg" alt="" width={16} height={16} unoptimized className="size-[16px]" />
             </button>
           </div>
         )}
 
-        <div className="mb-[32px] landscape-ui:mb-[20px] landscape-short:mb-[12px] flex flex-col gap-[12px] landscape-short:gap-[6px] text-[#403b3c]">
-          <h1 className="text-[24px] font-normal leading-[32px] tracking-[-0.12px] text-[#403b3c]" tabIndex={-1}>
+        <div className="mb-[28px] flex flex-col gap-[10px] text-[#403b3c] portrait-compact:mb-[18px] portrait-compact:gap-[6px] landscape-ui:mb-[22px] landscape-short:mb-[12px] landscape-short:gap-[6px]">
+          <h1 className="text-[24px] font-normal leading-[32px] tracking-[-0.12px] text-[#403b3c] portrait-compact:text-[22px] portrait-compact:leading-[28px]" tabIndex={-1}>
             Participant Details
           </h1>
-          <p className="text-[14px] font-light leading-[20px] tracking-[0.14px] text-[#403b3c]">
+          <p className="text-[14px] font-light leading-[20px] tracking-[0.14px] text-[#403b3c] portrait-compact:text-[13px] portrait-compact:leading-[19px] landscape-ui:max-w-[680px]">
             Please provide your details so we can calculate the emissions from your event participation and share the results with you. Your information will be kept confidential.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-[16px] pb-[20px] landscape-ui:grid-cols-2 landscape-ui:gap-x-[20px] landscape-ui:gap-y-[16px] landscape-short:gap-y-[12px]">
+        <div className="grid grid-cols-1 gap-[16px] pb-[24px] portrait-compact:gap-[12px] portrait-compact:pb-[18px] landscape-ui:grid-cols-2 landscape-ui:gap-x-[20px] landscape-ui:gap-y-[16px] landscape-short:gap-y-[12px]">
           <Field label="Full name" error={errors.name}>
             {(a) => (
               <input
@@ -132,7 +132,7 @@ export function About({ value, onChange, onNext, onBack, continueRef }: Props) {
                   "aria-describedby": a["aria-describedby"],
                   autoComplete: "tel",
                 }}
-                className={`flex h-[38px] w-full items-center rounded-[8px] border bg-[#fdfdfd] px-[12px] py-[8px] transition focus-within:border-[#0a3e6d] focus-within:shadow-[0px_0px_0px_4px_rgba(157,209,255,0.2),0px_1px_2px_0px_rgba(0,0,0,0.25)] ${
+                className={`ce-phone-input flex h-[38px] w-full items-center rounded-[8px] border bg-[#fdfdfd] px-[12px] py-[8px] transition hover:border-[#b8c4ce] focus-within:border-[#0a3e6d] focus-within:shadow-[0px_0px_0px_4px_rgba(157,209,255,0.2),0px_1px_2px_0px_rgba(0,0,0,0.25)] ${
                   errors.phoneNumber ? "border-coral-500" : "border-[#e0e0e0]"
                 }`}
                 style={
@@ -143,7 +143,7 @@ export function About({ value, onChange, onNext, onBack, continueRef }: Props) {
                 }
                 inputClassName="!h-[22px] !w-full !border-none !bg-transparent !pl-2.5 !pr-0 !text-[14px] !leading-[22px] !tracking-[0.14px] !text-[#403b3c] !outline-none"
                 countrySelectorStyleProps={{
-                  buttonClassName: "!h-[22px] !border-0 !border-r !border-[#e0e0e0] !bg-transparent !pl-0 !pr-2.5",
+                  buttonClassName: "!h-[22px] !rounded-none !border-0 !border-r !border-[#e0e0e0] !bg-transparent !pl-0 !pr-2.5",
                 }}
               />
             )}
@@ -164,13 +164,13 @@ export function About({ value, onChange, onNext, onBack, continueRef }: Props) {
         </div>
       </div>
 
-      <div className="sticky bottom-0 -mx-[24px] mt-auto bg-[#fdfdfd] px-[24px] pb-[23px] pt-[20px] landscape-ui:-mx-[36px] landscape-ui:border-t landscape-ui:border-[#e0e0e0] landscape-ui:px-[36px] landscape-ui:py-[14px] landscape-short:py-[10px]">
-        <div className="mx-auto flex w-full max-w-[880px] landscape-ui:justify-end">
+      <div className="sticky bottom-0 z-20 -mx-[24px] mt-auto border-t border-[#e0e0e0] bg-[#fdfdfd] px-[24px] pb-[22px] pt-[16px] portrait-compact:py-[14px] landscape-ui:-mx-[36px] landscape-ui:px-[36px] landscape-ui:py-[14px] landscape-short:py-[10px]">
+        <div className="mx-auto flex w-full max-w-[1040px] landscape-ui:justify-end">
           <button
             ref={continueRef}
             type="button"
             onClick={next}
-            className="flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-[5px] rounded-[12px] bg-[#0a3e6d] px-[16px] py-[8px] text-[16px] font-bold leading-[24px] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 landscape-ui:w-auto landscape-ui:min-w-[200px]"
+            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-[8px] rounded-[12px] bg-[#0a3e6d] px-[16px] py-[10px] text-[16px] font-bold leading-[24px] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 landscape-ui:w-auto landscape-ui:min-w-[200px] landscape-ui:px-[20px] landscape-short:min-h-[40px] landscape-short:py-[8px]"
           >
             <span>Continue</span>
             <Image src="/figma/circle-arrow-right.svg" alt="" width={20} height={20} unoptimized className="size-[20px] shrink-0" />

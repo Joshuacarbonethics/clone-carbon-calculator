@@ -84,7 +84,7 @@ export function Wizard({
   );
   const activeLayout: LayoutMode = initialView
     ? initialView
-    : isEmbedded && canLandscape
+    : canLandscape
       ? "landscape"
       : "mobile";
   const [state, dispatch] = useReducer(wizardReducer, event, (ev) => {
@@ -357,7 +357,9 @@ export function Wizard({
         <div
           ref={frameRef}
           className={`relative flex h-full w-full flex-col overflow-hidden bg-white ${
-            isEmbedded ? "max-w-none" : "max-w-[430px] landscape-ui:max-w-[960px] md:border-x md:border-line"
+            isEmbedded
+              ? "max-w-none"
+              : "max-w-[430px] landscape-ui:max-w-none md:border-x md:border-line landscape-ui:border-x-0"
           }`}
         >
           {step === "intro" ? (
@@ -386,7 +388,7 @@ export function Wizard({
                       />
                       <section
                         ref={scrollRef}
-                        className="custom-scrollbar flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-[24px] pt-[32px] landscape-ui:px-[36px] landscape-ui:pt-[24px] landscape-short:pt-[16px]"
+                        className="custom-scrollbar flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-[24px] pt-[24px] portrait-compact:pt-[16px] landscape-ui:px-[36px] landscape-ui:pt-[24px] landscape-short:pt-[14px]"
                       >
                         {selectedTravelSteps(draft.modes).map((travelStep) => {
                           const current = step === travelStep;
@@ -411,7 +413,7 @@ export function Wizard({
                       className={`flex min-h-0 flex-1 flex-col overflow-x-hidden ${
                         step === "result"
                           ? "overflow-hidden"
-                          : `${step === "about" ? "no-scrollbar landscape-ui:custom-scrollbar" : "custom-scrollbar"} overflow-y-auto px-[24px] pt-[24px] landscape-ui:px-[36px] landscape-ui:pt-[20px] landscape-short:pt-[14px]`
+                          : `${step === "about" ? "no-scrollbar landscape-ui:custom-scrollbar" : "custom-scrollbar"} overflow-y-auto px-[24px] pt-[22px] portrait-compact:pt-[16px] landscape-ui:px-[36px] landscape-ui:pt-[20px] landscape-short:pt-[14px]`
                       }`}
                     >
                       <div

@@ -57,26 +57,30 @@ describe("Wizard intro layout", () => {
     expect(desktopCanvas?.className).not.toContain("md:border");
     expect(desktopCanvas?.className).not.toContain("md:rounded");
     expect(shellFrame?.className).toContain("max-w-[430px]");
-    expect(shellFrame?.className).toContain("landscape-ui:max-w-[960px]");
+    expect(shellFrame?.className).toContain("landscape-ui:max-w-none");
     expect(screen.queryByRole("group", { name: "Layout view" })).toBeNull();
   });
 
-  it("mempertahankan tampilan mobile sebagai default di desktop standalone tanpa tombol toggle", () => {
+  it("otomatis masuk ke mode landscape lebar penuh saat dibuka di desktop", () => {
     mockLandscapeMatch(true);
     const { container } = render(<Wizard rateCard={rateCard} event="Test Event" />);
 
     const main = container.querySelector("main");
-    expect(main?.getAttribute("data-layout")).toBe("mobile");
-    expect(document.documentElement.dataset.layout).toBe("mobile");
+    const shellFrame = main?.firstElementChild?.firstElementChild;
+    expect(main?.getAttribute("data-layout")).toBe("landscape");
+    expect(document.documentElement.dataset.layout).toBe("landscape");
+    expect(shellFrame?.className).toContain("landscape-ui:max-w-none");
+    expect(shellFrame?.className).toContain("landscape-ui:border-x-0");
     expect(screen.queryByRole("group", { name: "Layout view" })).toBeNull();
   });
 
-  it("merender mode landscape penuh saat initialView='landscape' (route /landscape)", () => {
-    const { container } = render(<Wizard rateCard={rateCard} event="Test Event" initialView="landscape" />);
+  it("menghormati initialView='mobile' meski di layar lebar", () => {
+    mockLandscapeMatch(true);
+    const { container } = render(<Wizard rateCard={rateCard} event="Test Event" initialView="mobile" />);
 
     const main = container.querySelector("main");
-    expect(main?.getAttribute("data-layout")).toBe("landscape");
-    expect(document.documentElement.dataset.layout).toBe("landscape");
+    expect(main?.getAttribute("data-layout")).toBe("mobile");
+    expect(document.documentElement.dataset.layout).toBe("mobile");
     expect(screen.queryByRole("group", { name: "Layout view" })).toBeNull();
   });
 
@@ -88,7 +92,7 @@ describe("Wizard intro layout", () => {
     const shellFrame = main?.firstElementChild?.firstElementChild;
     expect(main?.className).toContain("bg-white");
     expect(shellFrame?.className).toContain("max-w-[430px]");
-    expect(shellFrame?.className).toContain("landscape-ui:max-w-[960px]");
+    expect(shellFrame?.className).toContain("landscape-ui:max-w-none");
     expect(shellFrame?.className).not.toContain("border-navy");
     expect(screen.getByAltText("CarbonEthics Carbon Calculator")).toBeDefined();
   });

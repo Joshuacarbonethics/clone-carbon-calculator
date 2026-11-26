@@ -4,17 +4,16 @@ Kalkulator ini sudah mendukung penyematan (*embed*) melalui `<iframe>` pada webs
 
 ## 1. URL & Snippet HTML Siap Pakai
 
-Kalkulator menyediakan route terpisah sesuai kebutuhan:
-- **Mobile default (`/`):** selalu memakai tampilan **Mobile (portrait 430px)** seperti desain Figma awal.
-- **Landscape (`/landscape`):** URL khusus tampilan **Landscape** (bisa diakses langsung maupun di-embed di `<iframe>`).
-- **Embed responsif (`/embed`):** otomatis memilih **Landscape** jika ukuran iframe melewati threshold (lebar **≥ 560px** landscape) dan **Mobile** jika sempit/portrait, tanpa gap putih di kiri/kanan.
-- **Query parameter opsional:** `?event=...` untuk nama acara, `?view=mobile` atau `?view=landscape` untuk mengunci tampilan awal.
+Kalkulator memakai **1 URL utama**: `https://calculator.carbonethics.co/`
+- **Di layar desktop / iframe lebar (landscape):** otomatis memakai tampilan **Landscape** dengan lebar penuh mengikuti layar/iframe.
+- **Di HP portrait / iframe sempit:** otomatis memakai tampilan **Mobile (portrait)** seperti desain Figma awal, tanpa gap putih di kiri/kanan.
+- **Query parameter opsional:** `?event=...` untuk nama acara, `?view=mobile` atau `?view=landscape` jika ingin mengunci tampilan secara eksplisit.
 
-### Opsi A — Landscape (langsung dari URL `/landscape`)
+### Opsi A — Landscape (desktop / layar lebar)
 
 ```html
 <iframe
-  src="https://DOMAIN-CALCULATOR-ANDA.vercel.app/landscape?event=Carbon%20Digital%20Conference%202026"
+  src="https://calculator.carbonethics.co/?event=Carbon%20Digital%20Conference%202026"
   title="Carbon Footprint Calculator"
   width="960"
   height="600"
@@ -24,11 +23,11 @@ Kalkulator menyediakan route terpisah sesuai kebutuhan:
 ></iframe>
 ```
 
-### Opsi B — Portrait (widget sempit / mobile via `/embed`)
+### Opsi B — Portrait (widget sempit / mobile)
 
 ```html
 <iframe
-  src="https://DOMAIN-CALCULATOR-ANDA.vercel.app/embed?event=Carbon%20Digital%20Conference%202026"
+  src="https://calculator.carbonethics.co/?event=Carbon%20Digital%20Conference%202026"
   title="Carbon Footprint Calculator"
   width="430"
   height="800"
@@ -61,7 +60,7 @@ Contoh listener di website induk:
 ```js
 window.addEventListener("message", (event) => {
   // Ganti dengan origin deployment kalkulator di production
-  if (event.origin !== "https://DOMAIN-CALCULATOR-ANDA.vercel.app") return;
+  if (event.origin !== "https://calculator.carbonethics.co") return;
   if (event.data?.source !== "carbonethics-calculator") return;
 
   if (event.data.type === "complete") {

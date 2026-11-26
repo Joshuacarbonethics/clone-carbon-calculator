@@ -16,14 +16,14 @@ export const ArrowButton = forwardRef<HTMLButtonElement, Props>(function ArrowBu
     <button
       ref={ref}
       {...rest}
-      className={`group inline-flex items-center justify-between border border-navy font-semibold transition-[background-position,color] duration-300 bg-no-repeat bg-[length:250%_100%] bg-[position:92%_0] hover:bg-[position:8%_0] disabled:cursor-progress disabled:opacity-75 ${
+      className={`group inline-flex cursor-pointer items-center justify-between border border-navy font-semibold transition-[background-position,color] duration-300 bg-no-repeat bg-[length:250%_100%] bg-[position:92%_0] hover:bg-[position:8%_0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 focus-visible:ring-offset-2 disabled:cursor-progress disabled:opacity-75 ${
         compact
-          ? "min-w-[146px] gap-2.5 rounded-[10px] py-2 pl-3.5 pr-2 text-sm"
+          ? "min-h-[40px] min-w-[148px] gap-3 rounded-[12px] py-2 pl-4 pr-2 text-sm"
           : "min-w-[150px] gap-3 rounded-[17px] py-3 pl-5 pr-3.5 text-base"
       } ${
         solid
           ? "text-white [background-image:linear-gradient(to_left,var(--navy)_50%,transparent_50%)] hover:text-navy"
-          : "text-navy [background-image:linear-gradient(to_left,white_50%,transparent_50%)] hover:bg-navy hover:text-white"
+          : "bg-[#fdfdfd] text-navy [background-image:linear-gradient(to_left,var(--white)_50%,var(--navy)_50%)] hover:text-white"
       } ${className}`}
     >
       <span>{children}</span>
