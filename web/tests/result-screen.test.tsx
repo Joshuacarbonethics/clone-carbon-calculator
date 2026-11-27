@@ -90,8 +90,12 @@ describe("Result — redesigned footprint and absorption flow", () => {
   it("derives the mangrove quantity and renders Start over as a borderless centered action", () => {
     renderResult();
 
-    expect(screen.getByText("4 mangroves")).toBeDefined();
+    expect(screen.getAllByText("4 mangroves")).toHaveLength(2);
     expect(screen.getByText(/Rp125\.000/)).toBeDefined();
+    expect(screen.getByText("1 mangrove seedling and e-certificate")).toBeDefined();
+    expect(screen.getByText("Shoreline protection for local communities")).toBeDefined();
+    expect(screen.getByText("3 years monitoring through Digital Monitoring Dashboard")).toBeDefined();
+    expect(screen.queryByText(/Seagrass research/i)).toBeNull();
     const startOver = screen.getByRole("button", { name: "Start over" });
     expect(startOver.className).toContain("bg-transparent");
     expect(startOver.className).toContain("border-0");

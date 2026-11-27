@@ -180,9 +180,9 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
               <p className="text-[14px] font-light leading-[22px] tracking-[0.14px] text-[#2a2728] landscape-ui:text-[15px] landscape-ui:leading-[24px]">
                 Your carbon footprint is equivalent to the amount of CO₂ that approximately{" "}
                 <strong className="text-[18px] font-medium leading-[28px] text-[#0a3e6d] tabular-nums">
-                  {equivalent.mangroveTrees}
+                  {treeLabel}
                 </strong>{" "}
-                {equivalent.mangroveTrees === 1 ? "mangrove" : "mangroves"} can sequester over 20 years.
+                can sequester over 20 years.
               </p>
             </section>
 
@@ -320,18 +320,16 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
               </div>
 
               <ul className="flex flex-col gap-[12px] border-t border-[#f0f0f0] pt-[18px] text-[13px] font-light leading-[19px] tracking-[0.14px] text-[#2a2728]">
-                <li className="flex items-start gap-[12px]">
-                  <Image src="/figma/check-turquoise.svg" alt="" width={12} height={12} unoptimized className="mt-[3px] size-[12px] shrink-0" />
-                  <span>1 mangrove seedling</span>
-                </li>
-                <li className="flex items-start gap-[12px]">
-                  <Image src="/figma/check-turquoise.svg" alt="" width={12} height={12} unoptimized className="mt-[3px] size-[12px] shrink-0" />
-                  <span>Seagrass research with the Ministry of Marine Affairs and Fisheries</span>
-                </li>
-                <li className="flex items-start gap-[12px]">
-                  <Image src="/figma/check-turquoise.svg" alt="" width={12} height={12} unoptimized className="mt-[3px] size-[12px] shrink-0" />
-                  <span>Supporting local communities</span>
-                </li>
+                {[
+                  "1 mangrove seedling and e-certificate",
+                  "Shoreline protection for local communities",
+                  "3 years monitoring through Digital Monitoring Dashboard",
+                ].map((benefit) => (
+                  <li key={benefit} className="flex items-start gap-[12px]">
+                    <Image src="/figma/check-turquoise.svg" alt="" width={12} height={12} unoptimized className="mt-[3px] size-[12px] shrink-0" />
+                    <span>{benefit}</span>
+                  </li>
+                ))}
               </ul>
             </article>
 
