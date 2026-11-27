@@ -1,9 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { allFunFactSentences, equivalences } from "@/src/lib/funfacts";
-import { ArrowButton } from "../components/ArrowButton";
 import type { Result as R } from "../state";
 
 const fmt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 1 });
@@ -60,7 +59,8 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
   );
   const equivalent = useMemo(() => equivalences(result.totalKg), [result.totalKg]);
   const [slide, setSlide] = useState(0);
-  const absorbTargetRef = useRef<HTMLDivElement>(null);
+  const [dragOffset, setDragOffset] = useState(0);
+  const touchGesture = useRef<{ x: number; y: number; locked: "x" | "y" | null } | null>(null);
 
   const allSeries = [
     { key: "ground", label: "Land Travel", kg: result.groundKg, color: "#0A3E6D" },
@@ -77,10 +77,38 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
   });
   const donutBackground = donutStops.length > 0 ? `conic-gradient(${donutStops.join(", ")})` : "#EAF6FD";
   const treeLabel = `${equivalent.mangroveTrees} ${equivalent.mangroveTrees === 1 ? "mangrove" : "mangroves"}`;
-  const activity = ACTIVITY_META[slide];
 
   function changeSlide(next: number) {
     setSlide((next + comparisonSentences.length) % comparisonSentences.length);
+  }
+
+  function handleTouchStart(event: TouchEvent<HTMLElement>) {
+    const touch = event.touches[0];
+    if (!touch) return;
+    touchGesture.current = { x: touch.clientX, y: touch.clientY, locked: null };
+  }
+
+  function handleTouchMove(event: TouchEvent<HTMLElement>) {
+    const gesture = touchGesture.current;
+    const touch = event.touches[0];
+    if (!gesture || !touch) return;
+    const dx = touch.clientX - gesture.x;
+    const dy = touch.clientY - gesture.y;
+    if (!gesture.locked && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+      gesture.locked = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+    }
+    if (gesture.locked === "x") {
+      setDragOffset(Math.max(-120, Math.min(120, dx)));
+    }
+  }
+
+  function handleTouchEnd() {
+    const gesture = touchGesture.current;
+    if (gesture?.locked === "x" && Math.abs(dragOffset) >= 36) {
+      changeSlide(dragOffset < 0 ? slide + 1 : slide - 1);
+    }
+    touchGesture.current = null;
+    setDragOffset(0);
   }
 
   return (
@@ -165,35 +193,69 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
               <h2 className="w-full text-left text-[16px] font-medium leading-[24px] text-[#403b3c] landscape-ui:text-[15px] landscape-ui:leading-[22px]">
                 Daily Activities Comparison
               </h2>
-              <article className="flex w-full flex-1 flex-col gap-[12px] rounded-[20px] border border-[#e0e0e0] bg-[#fdfdfd] p-[20px] min-[390px]:p-[24px] landscape-ui:rounded-none landscape-ui:border-0 landscape-ui:bg-transparent landscape-ui:p-0">
-                <div className="flex items-center gap-[12px]">
-                  <span className="flex size-[36px] shrink-0 items-center justify-center rounded-[8px] bg-[#fdf8e5] p-[8px]">
-                    {activity.icon}
-                  </span>
-                  <p className="text-[12px] font-medium uppercase leading-[16px] tracking-[0.36px] text-[#7d7983]">
-                    {activity.label}
-                  </p>
+              <article
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
+                onTouchCancel={handleTouchEnd}
+                className="flex w-full flex-1 flex-col overflow-hidden rounded-[20px] border border-[#e0e0e0] bg-[#fdfdfd] p-[20px] min-[390px]:p-[24px] landscape-ui:rounded-none landscape-ui:border-0 landscape-ui:bg-transparent landscape-ui:p-0"
+              >
+                <div className="overflow-hidden">
+                  <div
+                    data-testid="comparison-track"
+                    style={{
+                      transform:
+                        dragOffset === 0
+                          ? `translate3d(-${slide * 100}%, 0, 0)`
+                          : `translate3d(calc(-${slide * 100}% + ${dragOffset}px), 0, 0)`,
+                    }}
+                    className={`flex will-change-transform motion-reduce:transition-none ${
+                      dragOffset === 0 ? "transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]" : ""
+                    }`}
+                  >
+                    {comparisonSentences.map((sentence, index) => {
+                      const meta = ACTIVITY_META[index];
+                      const active = index === slide;
+                      return (
+                        <div
+                          key={meta.label}
+                          aria-hidden={!active}
+                          className={`flex w-full shrink-0 flex-col gap-[12px] transition-opacity duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                            active ? "opacity-100" : "opacity-35"
+                          }`}
+                        >
+                          <div className="flex items-center gap-[12px]">
+                            <span className="flex size-[36px] shrink-0 items-center justify-center rounded-[8px] bg-[#fdf8e5] p-[8px]">
+                              {meta.icon}
+                            </span>
+                            <p className="text-[12px] font-medium uppercase leading-[16px] tracking-[0.36px] text-[#7d7983]">
+                              {meta.label}
+                            </p>
+                          </div>
+                          <p
+                            role={active ? "status" : undefined}
+                            aria-live={active ? "polite" : undefined}
+                            aria-atomic={active ? "true" : undefined}
+                            className="text-[14px] font-light leading-[22px] tracking-[0.14px] text-[#2a2728] landscape-ui:text-[15px] landscape-ui:leading-[24px]"
+                          >
+                            {renderHighlightedSentence(sentence)}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-                <p
-                  role="status"
-                  aria-live="polite"
-                  aria-atomic="true"
-                  className="text-[14px] font-light leading-[22px] tracking-[0.14px] text-[#2a2728] landscape-ui:text-[15px] landscape-ui:leading-[24px]"
-                >
-                  {renderHighlightedSentence(comparisonSentences[slide])}
-                </p>
               </article>
               <div
-                ref={absorbTargetRef}
                 role="group"
                 aria-label="Comparison pages"
-                className="scroll-mt-4 flex items-center justify-center gap-4 min-[390px]:gap-[28px] landscape-ui:border-t landscape-ui:border-[#f0f0f0] landscape-ui:pt-[12px]"
+                className="flex items-center justify-center gap-4 min-[390px]:gap-[28px] landscape-ui:border-t landscape-ui:border-[#f0f0f0] landscape-ui:pt-[12px]"
               >
                 <button
                   type="button"
                   aria-label="Previous comparison"
                   onClick={() => changeSlide(slide - 1)}
-                  className="flex size-[32px] cursor-pointer items-center justify-center rounded-full outline-none transition hover:bg-[#eaf6fd] focus-visible:ring-2 focus-visible:ring-navy/30"
+                  className="flex size-[32px] cursor-pointer items-center justify-center rounded-full outline-none transition hover:bg-[#eaf6fd] active:scale-95 focus-visible:ring-2 focus-visible:ring-navy/30"
                 >
                   <Image src="/figma/chevron-left.svg" alt="" width={22} height={22} unoptimized className="size-[22px]" />
                 </button>
@@ -209,7 +271,7 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
                     >
                       <span
                         aria-hidden
-                        className={`block h-[8px] rounded-[8px] transition-all ${
+                        className={`block h-[8px] rounded-[8px] transition-[width,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                           index === slide ? "w-[40px] bg-[#0a3e6d]" : "w-[8px] bg-[#d8d8d8]"
                         }`}
                       />
@@ -220,7 +282,7 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
                   type="button"
                   aria-label="Next comparison"
                   onClick={() => changeSlide(slide + 1)}
-                  className="flex size-[32px] cursor-pointer items-center justify-center rounded-full outline-none transition hover:bg-[#eaf6fd] focus-visible:ring-2 focus-visible:ring-navy/30"
+                  className="flex size-[32px] cursor-pointer items-center justify-center rounded-full outline-none transition hover:bg-[#eaf6fd] active:scale-95 focus-visible:ring-2 focus-visible:ring-navy/30"
                 >
                   <Image src="/figma/chevron-right.svg" alt="" width={22} height={22} unoptimized className="size-[22px]" />
                 </button>
@@ -271,23 +333,6 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
                   <span>Supporting local communities</span>
                 </li>
               </ul>
-
-              <a
-                href="https://www.carbonethics.co/blue-carbon-package"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex min-h-[44px] w-full items-center justify-center gap-[8px] rounded-[12px] bg-[#0a3e6d] px-[20px] py-[8px] text-[16px] font-bold leading-[24px] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 focus-visible:ring-offset-2"
-              >
-                <span>View Detail</span>
-                <Image
-                  src="/figma/circle-arrow-right.svg"
-                  alt=""
-                  width={20}
-                  height={20}
-                  unoptimized
-                  className="size-[20px] shrink-0 transition-transform group-hover:translate-x-0.5"
-                />
-              </a>
             </article>
 
             <div className="flex flex-col gap-[14px] landscape-ui:col-span-5 landscape-ui:self-start">
@@ -295,12 +340,34 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
                 {showFlight && <li>Flight emissions include non-CO₂ effects (radiative forcing).</li>}
                 <li>Factors: UK Government 2026, NZ Ministry for the Environment 2026, Greenview 2026.</li>
               </ul>
-              <div className="mt-1 flex justify-center landscape-ui:justify-start">
-                <ArrowButton type="button" variant="outline" size="compact" onClick={onRestart}>
-                  Start over
-                </ArrowButton>
-              </div>
             </div>
+          </div>
+
+          <div className="mx-auto mt-[24px] flex w-full max-w-[1040px] justify-center">
+            <button
+              type="button"
+              onClick={onRestart}
+              className="group inline-flex cursor-pointer items-center gap-[8px] rounded-[6px] border-0 bg-transparent px-2 py-1 text-[14px] font-medium leading-[20px] text-[#0a3e6d] transition hover:text-[#123f69] hover:underline hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 focus-visible:ring-offset-2"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className="size-[16px] shrink-0 transition-transform duration-300 group-hover:rotate-180"
+              >
+                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                <path d="M16 16h5v5" />
+              </svg>
+              <span>Start over</span>
+            </button>
           </div>
         </section>
       </div>
@@ -310,10 +377,11 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
         className="sticky bottom-0 z-10 shrink-0 border-t border-[#e0e0e0] bg-[#fdfdfd] px-[24px] pb-[18px] pt-[16px] min-[390px]:pb-[22px] min-[390px]:pt-[18px] landscape-ui:px-[36px] landscape-ui:py-[14px] landscape-short:py-[10px]"
       >
         <div className="mx-auto flex w-full max-w-[1040px] items-center justify-end">
-          <button
-            type="button"
-            onClick={() => absorbTargetRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            className="group flex min-h-[42px] cursor-pointer items-center justify-center gap-[8px] rounded-[12px] bg-[#0a3e6d] px-[20px] py-[8px] text-[16px] font-bold leading-[24px] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 focus-visible:ring-offset-2"
+          <a
+            href="https://www.carbonethics.co/blue-carbon-package"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex min-h-[42px] items-center justify-center gap-[8px] rounded-[12px] bg-[#0a3e6d] px-[20px] py-[8px] text-[16px] font-bold leading-[24px] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 focus-visible:ring-offset-2"
           >
             <span>Absorb Now</span>
             <Image
@@ -324,7 +392,7 @@ export function Result({ result, showFlight, onRestart }: { result: R; showFligh
               unoptimized
               className="size-[20px] shrink-0 transition-transform group-hover:translate-x-0.5"
             />
-          </button>
+          </a>
         </div>
       </aside>
     </div>

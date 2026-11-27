@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Result } from "@/src/features/calculator/screens/Result";
 
@@ -62,35 +62,38 @@ describe("Result — redesigned footprint and absorption flow", () => {
 
     const carousel = screen.getByRole("region", { name: "Daily Activities Comparison" });
     const pages = within(carousel).getAllByRole("button", { name: /Go to comparison/ });
+    const track = within(carousel).getByTestId("comparison-track");
     expect(pages[0].getAttribute("aria-current")).toBe("true");
     expect(pages[0].className).toContain("h-6");
+    expect(track.style.transform).toBe("translate3d(-0%, 0, 0)");
     expect(screen.getByRole("status").getAttribute("aria-live")).toBe("polite");
 
     fireEvent.click(within(carousel).getByRole("button", { name: "Next comparison" }));
     expect(pages[0].getAttribute("aria-current")).toBeNull();
     expect(pages[1].getAttribute("aria-current")).toBe("true");
+    expect(track.style.transform).toBe("translate3d(-100%, 0, 0)");
   });
 
-  it("keeps Absorb Now sticky and scrolls to the package pre-roll", () => {
+  it("keeps Absorb Now sticky and links it directly to the Blue Carbon Package page", () => {
     renderResult();
     const actionBar = screen.getByRole("complementary", { name: "Absorption action" });
-    const target = screen.getByRole("group", { name: "Comparison pages" });
-    const scrollIntoView = vi.fn();
-    target.scrollIntoView = scrollIntoView;
     expect(actionBar.className).toContain("sticky");
 
-    fireEvent.click(screen.getByRole("button", { name: "Absorb Now" }));
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    const absorbLink = within(actionBar).getByRole("link", { name: "Absorb Now" });
+    expect(absorbLink.getAttribute("href")).toBe("https://www.carbonethics.co/blue-carbon-package");
+    expect(absorbLink.getAttribute("target")).toBe("_blank");
+    expect(absorbLink.getAttribute("rel")).toContain("noopener");
+    expect(screen.queryByRole("link", { name: "View Detail" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Blue Carbon Package" })).toBeDefined();
   });
 
-  it("derives the mangrove quantity and links View Detail to the temporary B2C site", () => {
+  it("derives the mangrove quantity and renders Start over as a borderless centered action", () => {
     renderResult();
 
     expect(screen.getByText("4 mangroves")).toBeDefined();
     expect(screen.getByText(/Rp125\.000/)).toBeDefined();
-    const link = screen.getByRole("link", { name: "View Detail" });
-    expect(link.getAttribute("href")).toBe("https://www.carbonethics.co/blue-carbon-package");
-    expect(link.getAttribute("target")).toBe("_blank");
+    const startOver = screen.getByRole("button", { name: "Start over" });
+    expect(startOver.className).toContain("bg-transparent");
+    expect(startOver.className).toContain("border-0");
   });
 });
