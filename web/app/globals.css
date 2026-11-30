@@ -3,17 +3,16 @@
    kali di-mount, kalau tidak panel tile-nya salah posisi dan render blank. */
 @import "leaflet/dist/leaflet.css";
 
-/* Varian desain landscape dikendalikan lewat atribut `data-layout="landscape"` pada root
-   (diatur otomatis oleh threshold layar di Wizard.tsx dan bisa di-toggle user antara Mobile / Landscape).
-   Saat `data-layout="mobile"` (default di localhost:3000 & semua layar mobile/portrait),
-   seluruh style desain mobile Figma sebelumnya tetap utuh tanpa perubahan. */
-@custom-variant landscape-ui (&:where([data-layout="landscape"], [data-layout="landscape"] *));
+/* Varian desain landscape dikendalikan lewat atribut `data-layout="landscape"` pada root `<html>`
+   (diatur sebelum first paint lewat script di layout.tsx dan disinkronkan di Wizard.tsx).
+   Membaca `html[data-layout=...]` agar SSR `<main data-layout="mobile">` tidak memicu kedipan vertikal. */
+@custom-variant landscape-ui (&:where(html[data-layout="landscape"], html[data-layout="landscape"] *));
 
 /* Sub-varian landscape berlayar pendek (HP landscape atau iframe lebar-pendek <= 600px):
    kompres padding vertikal header/footer agar ruang form tetap lega. */
 @custom-variant landscape-short {
   @media (max-height: 600px) {
-    &:where([data-layout="landscape"], [data-layout="landscape"] *) {
+    &:where(html[data-layout="landscape"], html[data-layout="landscape"] *) {
       @slot;
     }
   }
@@ -23,7 +22,7 @@
    kompres ruang vertikal ringan agar konten utama & kartu tetap lega di atas fold. */
 @custom-variant portrait-compact {
   @media (max-width: 389px), (max-height: 700px) {
-    &:where([data-layout="mobile"], [data-layout="mobile"] *) {
+    &:where(html[data-layout="mobile"], html[data-layout="mobile"] *) {
       @slot;
     }
   }
@@ -141,7 +140,7 @@ h1[tabindex="-1"]:focus{
   scrollbar-color: rgba(10, 62, 109, 0.28) transparent;
 }
 
-[data-layout="landscape"] .ce-phone-input .react-international-phone-country-selector-dropdown {
+html[data-layout="landscape"] .ce-phone-input .react-international-phone-country-selector-dropdown {
   max-height: 210px;
 }
 
@@ -200,7 +199,7 @@ h1[tabindex="-1"]:focus{
 }
 
 @media (max-height: 700px) {
-  [data-layout="mobile"] .ce-phone-input .react-international-phone-country-selector-dropdown {
+  html[data-layout="mobile"] .ce-phone-input .react-international-phone-country-selector-dropdown {
     top: auto;
     bottom: calc(100% + 6px);
     max-height: 176px;
@@ -208,7 +207,7 @@ h1[tabindex="-1"]:focus{
 }
 
 @media (max-height: 600px) {
-  [data-layout="landscape"] .ce-phone-input .react-international-phone-country-selector-dropdown {
+  html[data-layout="landscape"] .ce-phone-input .react-international-phone-country-selector-dropdown {
     top: auto;
     bottom: calc(100% + 6px);
     max-height: 136px;
