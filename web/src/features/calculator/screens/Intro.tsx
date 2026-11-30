@@ -21,20 +21,32 @@ export function Intro({ event, onStart, returning = false }: { event: string; on
           className="pointer-events-none absolute bottom-[-44px] right-[-84px] size-[280px] max-w-none object-cover opacity-10 portrait-compact:bottom-[-40px] portrait-compact:right-[-72px] portrait-compact:size-[236px] landscape-ui:bottom-[-68px] landscape-ui:right-[-72px] landscape-ui:size-[276px] landscape-ui:lg:size-[340px] landscape-short:bottom-[-48px] landscape-short:right-[-48px] landscape-short:size-[190px]"
         />
 
-        <div className="relative z-10 flex items-center px-[24px] pb-[24px] pt-[32px] portrait-compact:pb-[12px] portrait-compact:pt-[20px] landscape-ui:mx-auto landscape-ui:w-full landscape-ui:max-w-[560px] landscape-ui:p-0">
+        <div className="@container relative z-10 mx-auto flex w-full max-w-[640px] flex-nowrap items-center justify-between gap-[12px] px-[24px] pb-[24px] pt-[32px] portrait-compact:pb-[12px] portrait-compact:pt-[20px] landscape-ui:max-w-[560px] landscape-ui:gap-[16px] landscape-ui:p-0">
           <Image
             src="/ce-calculator-logo.png"
             alt="CarbonEthics Carbon Calculator"
-            width={220}
-            height={26}
+            width={260}
+            height={40}
             priority
             decoding="sync"
             unoptimized
-            className="h-[26px] w-auto portrait-compact:h-[24px] landscape-ui:h-[30px] landscape-short:h-[22px]"
+            className="h-[clamp(20px,6.8cqi,40px)] w-auto min-w-0 shrink object-contain landscape-short:h-[clamp(18px,5.5cqi,28px)]"
           />
+          <span className="inline-flex shrink-0 items-center rounded-[clamp(6px,1.8cqi,10px)] bg-[#fdfdfd] px-[clamp(6px,2cqi,12px)] py-[clamp(3px,0.9cqi,5px)] shadow-[0_2px_6px_rgba(0,0,0,0.16)]">
+            <Image
+              src="/cdc-2026-logo.png"
+              alt="Carbon Digital Conference 2026"
+              width={102}
+              height={40}
+              priority
+              decoding="sync"
+              unoptimized
+              className="h-[clamp(20px,6.8cqi,40px)] w-auto landscape-short:h-[clamp(18px,5.5cqi,26px)]"
+            />
+          </span>
         </div>
 
-        <div className={`relative z-10 min-h-[252px] px-[24px] pb-[56px] pt-[16px] portrait-compact:min-h-[196px] portrait-compact:pb-[40px] portrait-compact:pt-[8px] landscape-ui:mx-auto landscape-ui:flex landscape-ui:min-h-0 landscape-ui:w-full landscape-ui:max-w-[560px] landscape-ui:flex-1 landscape-ui:flex-col landscape-ui:justify-center landscape-ui:p-0 ${returning ? "hero-return-enter" : ""}`}>
+        <div className={`relative z-10 mx-auto min-h-[252px] w-full max-w-[640px] px-[24px] pb-[56px] pt-[16px] portrait-compact:min-h-[196px] portrait-compact:pb-[40px] portrait-compact:pt-[8px] landscape-ui:flex landscape-ui:min-h-0 landscape-ui:max-w-[560px] landscape-ui:flex-1 landscape-ui:flex-col landscape-ui:justify-center landscape-ui:p-0 ${returning ? "hero-return-enter" : ""}`}>
           <div className="flex flex-col gap-[12px] portrait-compact:gap-[8px] landscape-ui:lg:gap-[16px] landscape-short:gap-[8px]">
             <h1
               className="text-[24px] font-normal leading-[32px] tracking-[-0.12px] text-[#fdfdfd] portrait-compact:text-[22px] portrait-compact:leading-[29px] landscape-ui:text-[30px] landscape-ui:leading-[38px] landscape-ui:lg:text-[36px] landscape-ui:lg:leading-[44px] landscape-ui:lg:tracking-[-0.3px] landscape-short:text-[22px] landscape-short:leading-[28px]"
@@ -66,7 +78,7 @@ export function Intro({ event, onStart, returning = false }: { event: string; on
 
       <div className="custom-scrollbar flex flex-1 flex-col landscape-ui:min-h-0 landscape-ui:overflow-y-auto landscape-ui:px-[28px] landscape-ui:py-[24px] landscape-ui:lg:px-[48px] landscape-short:py-[16px]">
         <div className="flex flex-1 flex-col landscape-ui:mx-auto landscape-ui:my-auto landscape-ui:w-full landscape-ui:max-w-[440px] landscape-ui:flex-initial">
-          <div className={`relative z-10 mx-[24px] -mt-[20px] flex flex-col portrait-compact:pb-[12px] landscape-ui:static landscape-ui:mx-0 landscape-ui:mt-0 landscape-ui:pb-0 ${returning ? "card-collapse-enter" : ""}`}>
+          <div className={`relative z-10 mx-auto -mt-[20px] flex w-full max-w-[640px] flex-col px-[24px] portrait-compact:pb-[12px] landscape-ui:static landscape-ui:mx-0 landscape-ui:mt-0 landscape-ui:max-w-none landscape-ui:px-0 landscape-ui:pb-0 ${returning ? "card-collapse-enter" : ""}`}>
             <div className="flex flex-col gap-[16px] rounded-[20px] bg-[#fdfdfd] p-[24px] shadow-[0px_4px_20px_0px_rgba(0,0,0,0.08)] portrait-compact:gap-[12px] portrait-compact:p-[18px] landscape-ui:border landscape-ui:border-[#e0e0e0] landscape-ui:shadow-[0px_4px_20px_0px_rgba(0,0,0,0.05)] landscape-short:gap-[12px] landscape-short:p-[18px]">
               <h2 className="text-[18px] font-medium leading-[26px] text-[#403b3c] portrait-compact:text-[16px] portrait-compact:leading-[22px] landscape-short:text-[16px] landscape-short:leading-[22px]">
                 Please Have the Following Details Ready
@@ -90,7 +102,7 @@ export function Intro({ event, onStart, returning = false }: { event: string; on
             <button
               type="button"
               onClick={onStart}
-              className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-[8px] rounded-[12px] bg-[#0a3e6d] px-[16px] py-[10px] text-[16px] font-bold leading-[24px] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 landscape-ui:min-h-[46px] landscape-short:min-h-[42px]"
+              className="mx-auto flex min-h-[44px] w-full max-w-[592px] cursor-pointer items-center justify-center gap-[8px] rounded-[12px] bg-[#0a3e6d] px-[16px] py-[10px] text-[16px] font-bold leading-[24px] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 landscape-ui:min-h-[46px] landscape-ui:max-w-none landscape-short:min-h-[42px]"
             >
               <span>Start Calculate</span>
               <Image src="/figma/circle-arrow-right.svg" alt="" width={20} height={20} unoptimized className="size-[20px] shrink-0" />

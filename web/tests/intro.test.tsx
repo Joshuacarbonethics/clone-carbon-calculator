@@ -8,6 +8,8 @@ describe("Intro", () => {
 
     const logo = screen.getByAltText("CarbonEthics Carbon Calculator");
     expect(logo.getAttribute("src")).toContain("ce-calculator-logo.png");
+    const cdcLogo = screen.getByAltText("Carbon Digital Conference 2026");
+    expect(cdcLogo.getAttribute("src")).toContain("cdc-2026-logo.png");
     expect(screen.getByRole("heading", { name: /Carbon Footprint Calculator/ })).toBeDefined();
     expect(screen.getAllByText(/Indonesia International Sustainability Forum/).length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Please Have the Following Details Ready" })).toBeDefined();

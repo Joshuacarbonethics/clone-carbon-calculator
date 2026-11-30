@@ -6,13 +6,11 @@ export type LayoutMode = "mobile" | "landscape";
 
 /**
  * Threshold tunggal untuk mengizinkan mode tampilan landscape di standalone:
- * - Layar landscape >= 768px (desktop, tablet landscape), ATAU
- * - HP yang diputar landscape (lebar >= 640px, tinggi <= 500px, orientasi landscape).
- * Di dalam iframe (`EMBED_LANDSCAPE_QUERY`), begitu lebar >= 560px dengan rasio landscape,
- * langsung beralih ke landscape full agar tidak pernah menyisakan ruang kosong di kiri/kanan.
+ * layar dengan lebar >= 640px dan orientasi landscape (desktop, tablet landscape, HP landscape).
+ * Di dalam iframe (`EMBED_LANDSCAPE_QUERY`), ambang lebar diturunkan ke >= 560px agar
+ * container embed yang lebih sempit tetap rapi tanpa menyisakan ruang kosong.
  */
-export const LANDSCAPE_THRESHOLD_QUERY =
-  "(min-width: 768px) and (orientation: landscape), (min-width: 640px) and (max-height: 500px) and (orientation: landscape)";
+export const LANDSCAPE_THRESHOLD_QUERY = "(min-width: 640px) and (orientation: landscape)";
 
 export const EMBED_LANDSCAPE_QUERY = "(min-width: 560px) and (orientation: landscape)";
 

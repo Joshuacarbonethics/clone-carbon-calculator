@@ -356,11 +356,7 @@ export function Wizard({
       <div className="flex min-h-0 flex-1 justify-center overflow-hidden bg-white">
         <div
           ref={frameRef}
-          className={`relative flex h-full w-full flex-col overflow-hidden bg-white ${
-            isEmbedded
-              ? "max-w-none"
-              : "max-w-[430px] landscape-ui:max-w-none md:border-x md:border-line landscape-ui:border-x-0"
-          }`}
+          className="relative flex h-full w-full max-w-none flex-col overflow-hidden bg-white"
         >
           {step === "intro" ? (
             <Intro event={event} onStart={next} returning={navDirection === "back"} />

@@ -56,8 +56,9 @@ describe("Wizard intro layout", () => {
     expect(main?.className).not.toContain("md:p-6");
     expect(desktopCanvas?.className).not.toContain("md:border");
     expect(desktopCanvas?.className).not.toContain("md:rounded");
-    expect(shellFrame?.className).toContain("max-w-[430px]");
-    expect(shellFrame?.className).toContain("landscape-ui:max-w-none");
+    expect(shellFrame?.className).toContain("max-w-none");
+    expect(shellFrame?.className).not.toContain("max-w-[430px]");
+    expect(shellFrame?.className).not.toContain("md:border-x");
     expect(screen.queryByRole("group", { name: "Layout view" })).toBeNull();
   });
 
@@ -69,8 +70,8 @@ describe("Wizard intro layout", () => {
     const shellFrame = main?.firstElementChild?.firstElementChild;
     expect(main?.getAttribute("data-layout")).toBe("landscape");
     expect(document.documentElement.dataset.layout).toBe("landscape");
-    expect(shellFrame?.className).toContain("landscape-ui:max-w-none");
-    expect(shellFrame?.className).toContain("landscape-ui:border-x-0");
+    expect(shellFrame?.className).toContain("max-w-none");
+    expect(shellFrame?.className).not.toContain("md:border-x");
     expect(screen.queryByRole("group", { name: "Layout view" })).toBeNull();
   });
 
@@ -91,8 +92,7 @@ describe("Wizard intro layout", () => {
     const main = container.querySelector("main");
     const shellFrame = main?.firstElementChild?.firstElementChild;
     expect(main?.className).toContain("bg-white");
-    expect(shellFrame?.className).toContain("max-w-[430px]");
-    expect(shellFrame?.className).toContain("landscape-ui:max-w-none");
+    expect(shellFrame?.className).toContain("max-w-none");
     expect(shellFrame?.className).not.toContain("border-navy");
     expect(screen.getByAltText("CarbonEthics Carbon Calculator")).toBeDefined();
   });
