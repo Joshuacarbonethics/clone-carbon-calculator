@@ -26,15 +26,15 @@ interface ReviewCard {
 
 function RowList({ rows }: { rows: ReviewRow[] }) {
   return (
-    <dl className="flex w-full flex-col gap-[10px]">
+    <dl className="flex w-full flex-col gap-[calc(4px_+_6_*_var(--hpx))]">
       {rows.map((row, rowIndex) => (
-        <div key={`${row.label}-${rowIndex}`} className="flex flex-col gap-[10px]">
+        <div key={`${row.label}-${rowIndex}`} className="flex flex-col gap-[calc(4px_+_6_*_var(--hpx))]">
           {rowIndex > 0 && <div className="h-px w-full bg-[#eaeaea]" />}
-          <div className="flex items-start justify-between gap-3">
-            <dt className="shrink-0 whitespace-nowrap text-[14px] font-light leading-[20px] tracking-[0.14px] text-[#727272]">
+          <div className="flex items-start justify-between gap-3 ultra-narrow:flex-col ultra-narrow:items-start ultra-narrow:gap-0.5">
+            <dt className="shrink-0 whitespace-nowrap text-[length:var(--f-rev-row)] font-light leading-[var(--f-rev-row-lh)] tracking-[0.14px] text-[#727272] ultra-narrow:whitespace-normal">
               {row.label}
             </dt>
-            <dd className="min-w-0 flex-1 break-words text-right text-[14px] font-normal leading-[20px] tracking-[0.14px] text-[#2a2728] tabular-nums">
+            <dd className="min-w-0 flex-1 break-words text-right text-[length:var(--f-rev-row)] font-normal leading-[var(--f-rev-row-lh)] tracking-[0.14px] text-[#2a2728] tabular-nums ultra-narrow:text-left">
               {row.value || "—"}
             </dd>
           </div>
@@ -61,18 +61,18 @@ function CategoryGroupCard({
   return (
     <section
       aria-labelledby={`${id}-heading`}
-      className="flex w-full flex-col gap-[16px] rounded-[12px] border border-[#e0e0e0] bg-[#fdfdfd] p-[18px] min-[390px]:p-[20px] landscape-short:p-[16px]"
+      className="flex w-full flex-col gap-[var(--f-card-gap)] rounded-[var(--f-card-r)] border border-[#e0e0e0] bg-[#fdfdfd] p-[var(--f-card-p)]"
     >
-      <h3 id={`${id}-heading`} className="text-[15px] font-medium leading-[22px] text-[#2a2728]">
+      <h3 id={`${id}-heading`} className="text-[length:var(--f-rev-h3)] font-medium leading-[1.4] text-[#2a2728]">
         {title}
       </h3>
       {cards.map((card, cardIndex) => (
         <div
           key={`${id}-${cardIndex}`}
-          className={`flex flex-col gap-[14px] ${cardIndex > 0 ? "border-t border-[#e0e0e0] pt-[16px]" : ""}`}
+          className={`flex flex-col gap-[calc(5px_+_9_*_var(--hpx))] ${cardIndex > 0 ? "border-t border-[#e0e0e0] pt-[calc(7px_+_9_*_var(--hpx))]" : ""}`}
         >
           {card.badge && (
-            <span className="inline-flex self-start rounded-[20px] border border-[#d8e9f5] bg-[#f3fbfd] px-[10px] py-[3px] text-[11px] font-medium leading-[16px] tracking-[0.36px] text-[#0a3e6d]">
+            <span className="inline-flex self-start rounded-[20px] border border-[#d8e9f5] bg-[#f3fbfd] px-[calc(7px_+_3_*_var(--wpx))] py-[calc(1px_+_2_*_var(--hpx))] text-[length:calc(9.5px_+_1.5_*_var(--tpx))] font-medium leading-[1.4] tracking-[0.36px] text-[#0a3e6d]">
               {card.badge}
             </span>
           )}
@@ -220,18 +220,18 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
   return (
     <>
       <div className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col">
-        <div className="relative mb-[20px] flex min-h-[32px] w-full items-center justify-center landscape-ui:mb-[20px] landscape-ui:justify-start landscape-ui:gap-[8px] landscape-short:mb-[12px]">
+        <div className="relative mb-[calc(4px_+_16_*_var(--hpx))] flex min-h-[var(--f-back-btn)] w-full items-center justify-center landscape-ui:justify-start landscape-ui:gap-[8px]">
           <button
             type="button"
             aria-label="Back"
             onClick={onBack}
             disabled={saving}
-            className="absolute -left-[8px] inline-flex size-[32px] cursor-pointer items-center justify-center rounded-full outline-none transition hover:bg-[#eaf6fd]/80 focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50 landscape-ui:static landscape-ui:-ml-[8px]"
+            className="absolute -left-[calc(4px_+_4_*_var(--wpx))] inline-flex size-[var(--f-back-btn)] cursor-pointer items-center justify-center rounded-full outline-none transition hover:bg-[#eaf6fd]/80 focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50 landscape-ui:static landscape-ui:-ml-[calc(4px_+_4_*_var(--wpx))]"
           >
-            <Image src="/figma/arrow-left.svg" alt="" width={16} height={16} unoptimized className="size-[16px]" />
+            <Image src="/figma/arrow-left.svg" alt="" width={16} height={16} unoptimized className="size-[var(--f-back-icon)]" />
           </button>
           <h1
-            className="text-center text-[16px] font-medium leading-[24px] text-[#2a2728] landscape-ui:text-left landscape-ui:text-[20px] landscape-ui:leading-[28px] landscape-ui:tracking-[-0.1px]"
+            className="text-center text-[length:var(--f-rev-h1)] font-medium leading-[1.4] tracking-[-0.1px] text-[#2a2728] landscape-ui:text-left"
             tabIndex={-1}
           >
             Submission Review
@@ -248,13 +248,13 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-[28px] pb-[24px] landscape-ui:grid-cols-[minmax(336px,5fr)_minmax(0,7fr)] landscape-ui:items-start landscape-ui:gap-[24px] landscape-short:gap-[16px]">
+        <div className="grid grid-cols-1 gap-[calc(8px_+_20_*_var(--hpx))] pb-[calc(6px_+_18_*_var(--hpx))] landscape-ui:grid-cols-[minmax(336px,5fr)_minmax(0,7fr)] landscape-ui:items-start landscape-ui:gap-x-[calc(14px_+_10_*_var(--wpx))]">
           <section
             aria-labelledby="review-about-heading"
-            className="flex min-w-0 flex-col gap-[12px] landscape-ui:lg:sticky landscape-ui:lg:top-0"
+            className="flex min-w-0 flex-col gap-[calc(4px_+_8_*_var(--hpx))] landscape-ui:lg:sticky landscape-ui:lg:top-0"
           >
             <div className="flex items-center justify-between">
-              <h2 id="review-about-heading" className="text-[16px] font-medium leading-[24px] text-[#403b3c]">
+              <h2 id="review-about-heading" className="text-[length:var(--f-rev-h2)] font-medium leading-[1.4] text-[#403b3c]">
                 Participant Details
               </h2>
               <button
@@ -262,20 +262,20 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
                 aria-label="Edit Participant Details"
                 onClick={() => onEdit("about")}
                 disabled={saving}
-                className="-mr-[6px] inline-flex cursor-pointer items-center gap-[5px] rounded-[6px] px-[6px] py-[4px] text-[12px] font-normal leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2 transition hover:bg-[#eaf6fd]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50"
+                className="-mr-[6px] inline-flex cursor-pointer items-center gap-[5px] rounded-[6px] px-[6px] py-[calc(2px_+_2_*_var(--hpx))] text-[length:var(--f-label-fs)] font-normal leading-[var(--f-label-lh)] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2 transition hover:bg-[#eaf6fd]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Image src="/figma/edit-02.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
+                <Image src="/figma/edit-02.svg" alt="" width={12} height={12} unoptimized className="size-[calc(10px_+_2_*_var(--tpx))]" />
                 Edit
               </button>
             </div>
-            <div className="rounded-[12px] border border-[#e0e0e0] bg-[#fdfdfd] p-[18px] min-[390px]:p-[20px] landscape-short:p-[16px]">
+            <div className="rounded-[var(--f-card-r)] border border-[#e0e0e0] bg-[#fdfdfd] p-[var(--f-card-p)]">
               <RowList rows={aboutRows} />
             </div>
           </section>
 
-          <div className="flex min-w-0 flex-col gap-[12px]">
+          <div className="flex min-w-0 flex-col gap-[calc(4px_+_8_*_var(--hpx))]">
             <div className="flex items-center justify-between">
-              <h2 className="text-[16px] font-medium leading-[24px] text-[#403b3c]">
+              <h2 className="text-[length:var(--f-rev-h2)] font-medium leading-[1.4] text-[#403b3c]">
                 Category (<span className="text-[#0a3e6d]">{selectedCount}</span>)
               </h2>
               <button
@@ -284,9 +284,9 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
                 aria-label="Edit Category"
                 onClick={onAddCategory}
                 disabled={saving}
-                className="-mr-[6px] inline-flex cursor-pointer items-center gap-[5px] rounded-[6px] px-[6px] py-[4px] text-[12px] font-normal leading-[16px] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2 transition hover:bg-[#eaf6fd]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50"
+                className="-mr-[6px] inline-flex cursor-pointer items-center gap-[5px] rounded-[6px] px-[6px] py-[calc(2px_+_2_*_var(--hpx))] text-[length:var(--f-label-fs)] font-normal leading-[var(--f-label-lh)] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2 transition hover:bg-[#eaf6fd]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Image src="/figma/edit-02.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
+                <Image src="/figma/edit-02.svg" alt="" width={12} height={12} unoptimized className="size-[calc(10px_+_2_*_var(--tpx))]" />
                 Edit
               </button>
             </div>
@@ -323,22 +323,22 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
         />
       </div>
 
-      <div className="sticky bottom-0 -mx-[24px] mt-auto border-t border-[#e0e0e0] bg-[#fdfdfd] px-[24px] pb-[18px] pt-[16px] min-[390px]:pb-[22px] min-[390px]:pt-[18px] landscape-ui:-mx-[36px] landscape-ui:px-[36px] landscape-ui:py-[14px] landscape-short:py-[10px]">
+      <div className="sticky bottom-0 -mx-[var(--f-shell-px)] mt-auto border-t border-[#e0e0e0] bg-[#fdfdfd] px-[var(--f-shell-px)] py-[var(--f-footer-py)] nano-short:static nano-short:mx-0 nano-short:border-t-0 nano-short:px-0 nano-short:py-[5px]">
         <div className="mx-auto flex w-full max-w-[1040px] items-center justify-end">
           <button
             type="button"
             onClick={submit}
             disabled={saving}
-            className="group flex min-h-[42px] cursor-pointer items-center justify-center gap-[8px] rounded-[12px] bg-[#0a3e6d] px-[20px] py-[8px] text-[16px] font-bold leading-[24px] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            className="group flex min-h-[var(--f-cta-h)] cursor-pointer items-center justify-center gap-[calc(5px_+_3_*_var(--wpx))] whitespace-nowrap rounded-[var(--f-cta-r)] bg-[#0a3e6d] px-[calc(12px_+_8_*_var(--wpx))] py-[calc(2px_+_6_*_var(--hpx))] text-[length:var(--f-cta-fs)] font-bold leading-[var(--f-cta-lh)] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <span>{saving ? "Calculating…" : "Submit"}</span>
+            <span className="whitespace-nowrap">{saving ? "Calculating…" : "Submit"}</span>
             <Image
               src="/figma/circle-arrow-right.svg"
               alt=""
               width={20}
               height={20}
               unoptimized
-              className="size-[20px] shrink-0 transition-transform group-hover:translate-x-0.5"
+              className="size-[var(--f-cta-icon)] shrink-0 transition-transform group-hover:translate-x-0.5"
             />
           </button>
         </div>

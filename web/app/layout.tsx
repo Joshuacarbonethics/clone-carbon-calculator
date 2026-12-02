@@ -25,7 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: LAYOUT_INIT_SCRIPT }} />
       </head>
-      <body className="font-sans antialiased bg-white text-ink">{children}</body>
+      <body className="font-sans antialiased bg-white text-ink micro-widget:bg-transparent">{children}</body>
     </html>
   );
 }

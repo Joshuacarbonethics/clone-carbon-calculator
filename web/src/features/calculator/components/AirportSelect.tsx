@@ -57,18 +57,29 @@ function measureDropdownPlacement(anchor: HTMLElement | null): DropdownPlacement
   const bounds = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
   const viewportBottom = Math.min(bounds.bottom, window.innerHeight);
   const viewportTop = Math.max(bounds.top, 0);
-  // Reserve space for the sticky CarbonFooter so the floating listbox never paints over it.
-  const footerClearance = window.innerHeight <= 600 ? 72 : 92;
+  const ultraShort = window.innerHeight <= 360;
+  // Reserve space for the sticky CarbonFooter on normal heights; on ultra-short (<= 360px),
+  // allow the z-30 listbox to float over the z-20 footer while staying inside the scroll container.
+  const footerClearance = ultraShort ? 6 : window.innerHeight <= 600 ? 72 : 92;
+  const gap = ultraShort ? 6 : 10;
   const spaceBelow = viewportBottom - footerClearance - rect.bottom;
   const spaceAbove = rect.top - viewportTop;
-  const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
-  const available = Math.floor((openUpward ? spaceAbove : spaceBelow) - 10);
-  const cap = window.innerHeight <= 600
-    ? 132
-    : window.innerHeight <= 700 || window.innerWidth <= 389
-      ? 168
-      : 200;
-  const maxHeight = available > 72 ? Math.min(cap, available) : cap;
+  const openUpward = ultraShort
+    ? spaceBelow < 84 && spaceAbove > spaceBelow
+    : spaceBelow < 180 && spaceAbove > spaceBelow;
+  const available = Math.floor((openUpward ? spaceAbove : spaceBelow) - gap);
+  const cap = ultraShort
+    ? 96
+    : window.innerHeight <= 600
+      ? 132
+      : window.innerHeight <= 700 || window.innerWidth <= 389
+        ? 168
+        : 200;
+  const maxHeight = ultraShort
+    ? Math.max(36, Math.min(cap, available))
+    : available > 56
+      ? Math.min(cap, available)
+      : cap;
   return { openUpward, maxHeight };
 }
 
@@ -168,7 +179,7 @@ export function AirportSelect({ label, value, selectedAirport, onChange, pinCgk,
     >
       <label
         htmlFor={inputId}
-        className={`mb-[6px] block text-[12px] font-semibold leading-[16px] tracking-[0.36px] ${shown ? "text-coral-700" : "text-[#2a2728]"}`}
+        className={`mb-[var(--f-label-mb)] block text-[length:var(--f-label-fs)] font-semibold leading-[var(--f-label-lh)] tracking-[0.36px] ${shown ? "text-coral-700" : "text-[#2a2728]"}`}
       >
         {label}
       </label>
@@ -176,7 +187,7 @@ export function AirportSelect({ label, value, selectedAirport, onChange, pinCgk,
         <button
           type="button"
           aria-label={`Change ${label} airport`}
-          className="flex min-h-[38px] w-full cursor-pointer items-center justify-between gap-[8px] rounded-[8px] border border-[#e0e0e0] bg-[#fdfdfd] px-[12px] py-[7px] text-left text-[14px] font-normal leading-[22px] tracking-[0.14px] text-[#403b3c] outline-none transition hover:border-[#0a3e6d]/45 hover:bg-[#f8fcff] focus-visible:border-[#0a3e6d] focus-visible:ring-2 focus-visible:ring-navy/25"
+          className="flex min-h-[var(--f-input-h)] w-full cursor-pointer items-center justify-between gap-[8px] rounded-[var(--f-input-r)] border border-[#e0e0e0] bg-[#fdfdfd] px-[var(--f-input-px)] py-[calc(2px_+_5_*_var(--hpx))] text-left text-[length:var(--f-input-fs)] font-normal leading-[var(--f-input-lh)] tracking-[0.14px] text-[#403b3c] outline-none transition hover:border-[#0a3e6d]/45 hover:bg-[#f8fcff] focus-visible:border-[#0a3e6d] focus-visible:ring-2 focus-visible:ring-navy/25"
           onClick={() => {
             focusAfterChange.current = true;
             setQ("");
@@ -186,7 +197,7 @@ export function AirportSelect({ label, value, selectedAirport, onChange, pinCgk,
           }}
         >
           <span className="min-w-0 flex-1 truncate">{selectedAirport ? `${selectedAirport.city} (${value})` : value}</span>
-          <Image src="/figma/chevron-down.svg" alt="" width={16} height={16} unoptimized className="size-[16px] flex-none" />
+          <Image src="/figma/chevron-down.svg" alt="" width={16} height={16} unoptimized className="size-[calc(12px_+_4_*_var(--tpx))] flex-none" />
         </button>
       ) : (
         <div ref={anchorRef} className="relative">
@@ -237,7 +248,7 @@ export function AirportSelect({ label, value, selectedAirport, onChange, pinCgk,
             placeholder="City or airport code"
             autoComplete="off"
             aria-invalid={shown ? true : undefined}
-            className="h-[38px] w-full rounded-[8px] border border-[#e0e0e0] bg-[#fdfdfd] py-[8px] pl-[12px] pr-[36px] text-[14px] font-normal leading-[22px] tracking-[0.14px] text-[#403b3c] placeholder:text-[#949494] outline-none transition hover:border-[#0a3e6d]/40 focus:border-[#0a3e6d] focus:shadow-[0px_0px_0px_4px_rgba(157,209,255,0.2),0px_1px_2px_0px_rgba(0,0,0,0.25)] aria-[invalid=true]:border-coral-500"
+            className="h-[var(--f-input-h)] w-full rounded-[var(--f-input-r)] border border-[#e0e0e0] bg-[#fdfdfd] py-[calc(2px_+_6_*_var(--hpx))] pl-[var(--f-input-px)] pr-[calc(28px_+_8_*_var(--tpx))] text-[length:var(--f-input-fs)] font-normal leading-[var(--f-input-lh)] tracking-[0.14px] text-[#403b3c] placeholder:text-[#949494] outline-none transition hover:border-[#0a3e6d]/40 focus:border-[#0a3e6d] focus:shadow-[0px_0px_0px_4px_rgba(157,209,255,0.2),0px_1px_2px_0px_rgba(0,0,0,0.25)] aria-[invalid=true]:border-coral-500"
           />
           <Image
             src="/figma/chevron-down.svg"
@@ -245,7 +256,7 @@ export function AirportSelect({ label, value, selectedAirport, onChange, pinCgk,
             width={16}
             height={16}
             unoptimized
-            className={`pointer-events-none absolute right-[12px] top-1/2 size-[16px] -translate-y-1/2 transition-transform duration-150 ${results.length > 0 ? "rotate-180" : ""}`}
+            className={`pointer-events-none absolute right-[var(--f-input-px)] top-1/2 size-[calc(12px_+_4_*_var(--tpx))] -translate-y-1/2 transition-transform duration-150 ${results.length > 0 ? "rotate-180" : ""}`}
           />
           {results.length > 0 && (
             <ul
@@ -254,7 +265,7 @@ export function AirportSelect({ label, value, selectedAirport, onChange, pinCgk,
               aria-label={`${label} airport options`}
               style={placement.maxHeight ? { maxHeight: `${placement.maxHeight}px` } : undefined}
               className={`custom-scrollbar absolute left-0 right-0 z-30 max-h-[200px] portrait-compact:max-h-[168px] landscape-short:max-h-[132px] overflow-y-auto rounded-[8px] border border-frost-300 bg-white shadow-[0_8px_24px_rgba(10,62,109,0.12)] ${
-                placement.openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
+                placement.openUpward ? "bottom-full mb-1.5 ultra-short:mb-1" : "top-full mt-1.5 ultra-short:mt-1"
               }`}
             >
               {results.map((airport, index) => (
@@ -266,7 +277,7 @@ export function AirportSelect({ label, value, selectedAirport, onChange, pinCgk,
                   onMouseDown={(event) => event.preventDefault()}
                   onMouseEnter={() => setActiveIndex(index)}
                   onClick={() => selectAirport(airport)}
-                  className={`cursor-pointer border-t border-frost-200 px-3 py-2.5 text-left text-[13px] leading-[18px] text-[#403b3c] transition-colors first:border-t-0 hover:bg-frost-50 ${activeIndex === index ? "bg-frost-50" : "bg-white"}`}
+                  className={`cursor-pointer border-t border-frost-200 px-[calc(9px_+_3_*_var(--wpx))] py-[calc(5px_+_5_*_var(--hpx))] text-left text-[length:calc(11px_+_2_*_var(--tpx))] leading-[calc(14px_+_4_*_var(--tpx))] text-[#403b3c] transition-colors first:border-t-0 hover:bg-frost-50 ${activeIndex === index ? "bg-frost-50" : "bg-white"}`}
                 >
                   <b className="font-semibold text-[#2a2728]">{airport.city} ({airport.iata})</b>{" "}
                   <span className="text-muted">· {airport.name}</span>

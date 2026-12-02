@@ -213,27 +213,27 @@ export function Ground({ rateCard, value, onChange, onNext, onRemoveCategory, pr
   return (
     <>
       <div className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col">
-        <div className="mb-[20px] landscape-ui:mb-[16px] landscape-short:mb-[10px] flex flex-col gap-[6px] landscape-short:gap-[4px] text-[#403b3c]">
-          <h1 className="text-[24px] font-normal leading-[32px] tracking-[-0.12px] text-[#403b3c]" tabIndex={-1}>
+        <div className="mb-[calc(2px_+_18_*_var(--hpx))] flex flex-col gap-[calc(2px_+_4_*_var(--hpx))] text-[#403b3c] ultra-short:mb-0">
+          <h1 className="f-step-h1 text-[24px] font-normal leading-[32px] tracking-[-0.12px] text-[#403b3c] ultra-short:sr-only" tabIndex={-1}>
             Land Travel
           </h1>
-          <p className="text-[13px] font-light leading-[18px] tracking-[0.14px] text-[#564e50]">
+          <p className="text-[length:calc(11px_+_2_*_var(--tpx))] font-light leading-[calc(14px_+_4_*_var(--tpx))] tracking-[0.14px] text-[#564e50] ultra-short:hidden">
             Enter each trip you made by road. We automatically calculate a round trip based on your starting location.
           </p>
         </div>
-        <div className="flex flex-col gap-[16px] pb-[24px] landscape-ui:pb-[16px]">
+        <div className="flex flex-col gap-[var(--f-card-gap)] pb-[calc(4px_+_16_*_var(--hpx))]">
           {trips.map((t, i) => {
             const mode = rateCard.groundModes.find((m) => m.id === t.mode);
             const hasMultipleChoices = Boolean(mode && mode.choices.length > 1);
             return (
-              <div key={t.id} className="flex flex-col gap-[16px] rounded-[12px] border border-[#e0e0e0] bg-[#fdfdfd] p-[20px] shadow-[0_1px_3px_rgba(10,62,109,0.04)] landscape-short:gap-[12px] landscape-short:p-[16px]">
-                <div className="flex items-center justify-between border-b border-[#f0f0f0] pb-[10px] landscape-short:pb-[8px]">
-                  <h2 className="text-[12px] font-semibold uppercase leading-[16px] tracking-[0.6px] text-[#495f72]">
+              <div key={t.id} className="flex flex-col gap-[var(--f-card-gap)] rounded-[var(--f-card-r)] border border-[#e0e0e0] bg-[#fdfdfd] p-[var(--f-card-p)] shadow-[0_1px_3px_rgba(10,62,109,0.04)]">
+                <div className="flex items-center justify-between border-b border-[#f0f0f0] pb-[calc(3px_+_7_*_var(--hpx))]">
+                  <h2 className="text-[length:var(--f-label-fs)] font-semibold uppercase leading-[var(--f-label-lh)] tracking-[0.6px] text-[#495f72]">
                     TRIP {i + 1}
                   </h2>
                   <button
                     type="button"
-                    className="-my-1 -mr-1.5 cursor-pointer rounded-[4px] px-1.5 py-1 text-[12px] font-medium leading-[16px] tracking-[0.24px] text-[#0a3e6d] underline underline-offset-2 transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30"
+                    className="-my-1 -mr-1.5 cursor-pointer rounded-[4px] px-1.5 py-[calc(0px_+_4_*_var(--hpx))] text-[length:var(--f-label-fs)] font-medium leading-[var(--f-label-lh)] tracking-[0.24px] text-[#0a3e6d] underline underline-offset-2 transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30"
                     onClick={() => {
                       if (trips.length === 1 && onRemoveCategory) {
                         onRemoveCategory();
@@ -245,8 +245,8 @@ export function Ground({ rateCard, value, onChange, onNext, onRemoveCategory, pr
                     Remove
                   </button>
                 </div>
-                <div className="flex flex-col gap-[16px] landscape-short:gap-[12px]">
-                  <div className="grid grid-cols-1 gap-[16px] landscape-ui:grid-cols-2 landscape-ui:items-start landscape-ui:gap-[20px] landscape-short:gap-[12px]">
+                <div className="flex flex-col gap-[var(--f-card-gap)]">
+                  <div className="grid grid-cols-1 gap-[var(--f-card-gap)] landscape-ui:grid-cols-2 landscape-ui:items-start landscape-ui:gap-x-[calc(8px_+_12_*_var(--wpx))] landscape-ui:gap-y-[var(--f-card-gap)]">
                     <div className={hasMultipleChoices ? "" : "landscape-ui:col-span-2"}>
                       <ChipGroup
                         legend="How did you travel?"
@@ -268,7 +268,7 @@ export function Ground({ rateCard, value, onChange, onNext, onRemoveCategory, pr
                       />
                     )}
                   </div>
-                  <div className="grid grid-cols-1 gap-[16px] landscape-ui:grid-cols-2 landscape-ui:items-start landscape-ui:gap-[20px] landscape-short:gap-[12px]">
+                  <div className="grid grid-cols-1 gap-[var(--f-card-gap)] landscape-ui:grid-cols-2 landscape-ui:items-start landscape-ui:gap-x-[calc(8px_+_12_*_var(--wpx))] landscape-ui:gap-y-[var(--f-card-gap)]">
                     <PlaceField
                       label="From"
                       value={t.from}
@@ -284,12 +284,12 @@ export function Ground({ rateCard, value, onChange, onNext, onRemoveCategory, pr
                     />
                   </div>
                   {t.km !== null && (
-                    <p className="inline-flex w-fit items-center rounded-[6px] bg-[#f3fbfd] px-[10px] py-[5px] text-[12px] font-medium leading-[16px] tracking-[0.2px] text-[#0a3e6d] tabular-nums">
+                    <p className="inline-flex w-fit items-center rounded-[6px] bg-[#f3fbfd] px-[var(--f-input-px)] py-[calc(2px_+_3_*_var(--hpx))] text-[length:var(--f-label-fs)] font-medium leading-[var(--f-label-lh)] tracking-[0.2px] text-[#0a3e6d] tabular-nums">
                       ≈ {t.km} km each way{t.estimated ? " (estimated)" : ""}
                     </p>
                   )}
                   {errors[`${t.id}.km`] && (t.km === null || t.km > LIMITS.oneWayKm.max) && (
-                    <p className="text-[12px] font-semibold leading-[16px] text-coral-700">{errors[`${t.id}.km`]}</p>
+                    <p className="text-[length:var(--f-label-fs)] font-semibold leading-[var(--f-label-lh)] text-coral-700">{errors[`${t.id}.km`]}</p>
                   )}
                 </div>
               </div>
@@ -299,9 +299,9 @@ export function Ground({ rateCard, value, onChange, onNext, onRemoveCategory, pr
             type="button"
             disabled={!canAddItem(trips.length, LIMITS.itemsPerScope.max)}
             onClick={() => setTrips((current) => appendItemWithinLimit(current, empty, LIMITS.itemsPerScope.max))}
-            className="flex min-h-[36px] w-full cursor-pointer items-center justify-center gap-[6px] rounded-[10px] px-[16px] py-[8px] text-[13px] font-medium leading-[18px] tracking-[0.2px] text-[#0a3e6d] transition hover:bg-[#eaf6fd]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex min-h-[var(--f-add-h)] w-full cursor-pointer items-center justify-center gap-[6px] rounded-[10px] px-[12px] py-[calc(2px_+_6_*_var(--hpx))] text-[length:var(--f-add-fs)] font-medium leading-[1.35] tracking-[0.2px] text-[#0a3e6d] transition hover:bg-[#eaf6fd]/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Image src="/figma/plus-12.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
+            <Image src="/figma/plus-12.svg" alt="" width={12} height={12} unoptimized className="size-[calc(10px_+_2_*_var(--tpx))]" />
             <span>Add another trip</span>
           </button>
         </div>

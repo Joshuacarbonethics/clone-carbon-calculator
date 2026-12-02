@@ -61,7 +61,7 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
 
   return (
     <div
-      className="modal-backdrop-enter absolute inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[rgba(52,64,84,0.6)] px-[24px] py-6 landscape-ui:px-[32px] landscape-short:py-3"
+      className="modal-backdrop-enter no-scrollbar absolute inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[rgba(52,64,84,0.6)] px-[var(--f-shell-px)] py-[calc(4px_+_20_*_var(--hpx))]"
       data-testid="category-modal-backdrop"
       onClick={onClose}
     >
@@ -70,15 +70,15 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="category-modal-title"
-        className="modal-panel-enter my-auto w-full max-w-[382px] rounded-[20px] bg-[#0a3e6d] shadow-[0_20px_48px_rgba(10,62,109,0.28)] landscape-ui:max-w-[620px]"
+        className="modal-panel-enter my-auto flex max-h-[calc(100dvh-6px-42*var(--hpx))] w-full max-w-[382px] flex-col overflow-hidden rounded-[var(--f-modal-r)] bg-[#0a3e6d] shadow-[0_20px_48px_rgba(10,62,109,0.28)] landscape-ui:max-w-[620px] nano-short:max-h-none"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between rounded-t-[20px] bg-[#0a3e6d] p-[24px] text-[#fdfdfd] portrait-compact:p-[18px] landscape-ui:px-[24px] landscape-ui:py-[18px] landscape-short:py-[14px]">
+        <div className="flex shrink-0 items-center justify-between rounded-t-[var(--f-modal-r)] bg-[#0a3e6d] px-[calc(10px_+_14_*_var(--wpx))] py-[calc(3px_+_17_*_var(--hpx))] text-[#fdfdfd]">
           <div className="flex max-w-[291px] flex-col gap-[4px] landscape-ui:max-w-none landscape-ui:pr-4">
-            <h2 id="category-modal-title" className="text-[16px] font-medium leading-[24px] text-[#fdfdfd]">
+            <h2 id="category-modal-title" className="text-[length:var(--f-modal-h2)] font-medium leading-[1.35] text-[#fdfdfd]">
               Choose category
             </h2>
-            <p className="text-[12px] font-light leading-[16px] tracking-[0.36px] text-[#fdfdfd]/90">
+            <p className="text-[length:var(--f-label-fs)] font-light leading-[var(--f-label-lh)] tracking-[0.36px] text-[#fdfdfd]/90 ultra-short:hidden">
               Choose the activity categories that apply to you to calculate your carbon footprint.
             </p>
           </div>
@@ -87,28 +87,28 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
             type="button"
             aria-label="Close category selection"
             onClick={onClose}
-            className="relative -mr-[4px] -mt-[4px] inline-flex size-[32px] shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/70"
+            className="relative -mr-[calc(4_*_var(--tpx))] inline-flex size-[var(--f-modal-close-btn)] shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/70"
           >
-            <Image src="/figma/modal-close.svg" alt="" width={24} height={24} unoptimized className="size-[24px]" />
+            <Image src="/figma/modal-close.svg" alt="" width={24} height={24} unoptimized className="size-[var(--f-modal-close-svg)]" />
           </button>
         </div>
 
-        <div className="flex w-full flex-col items-end gap-[24px] rounded-[20px] bg-white p-[24px] portrait-compact:gap-[18px] portrait-compact:p-[18px] landscape-ui:gap-[20px] landscape-short:gap-[14px] landscape-short:p-[18px]">
-          <fieldset className="grid w-full grid-cols-1 gap-[12px] border-0 p-0 landscape-ui:grid-cols-3 landscape-ui:gap-[12px]">
+        <div className="custom-scrollbar flex min-h-0 w-full flex-1 flex-col items-end gap-[calc(4px_+_20_*_var(--hpx))] overflow-y-auto rounded-[var(--f-modal-r)] bg-white px-[calc(8px_+_16_*_var(--wpx))] py-[calc(4px_+_20_*_var(--hpx))]">
+          <fieldset className="grid w-full grid-cols-1 gap-[calc(3px_+_9_*_var(--hpx))] border-0 p-0 landscape-ui:grid-cols-3 landscape-ui:gap-[calc(6px_+_6_*_var(--wpx))]">
             <legend className="sr-only">Travel categories</legend>
             {CATEGORY_OPTIONS.map((option) => (
               <label
                 key={option.key}
-                className={`flex w-full cursor-pointer items-center gap-[12px] rounded-[10px] border p-[16px] transition focus-within:border-[#0a3e6d] focus-within:ring-2 focus-within:ring-navy/15 portrait-compact:p-[14px] landscape-ui:relative landscape-ui:flex-col landscape-ui:items-start landscape-ui:gap-[12px] landscape-short:p-[12px] ${
+                className={`flex w-full cursor-pointer items-center gap-[calc(8px_+_4_*_var(--tpx))] rounded-[calc(8px_+_2_*_var(--tpx))] border px-[calc(8px_+_8_*_var(--wpx))] py-[var(--f-modal-opt-p)] transition focus-within:border-[#0a3e6d] focus-within:ring-2 focus-within:ring-navy/15 landscape-ui:relative landscape-ui:flex-col landscape-ui:items-start landscape-ui:gap-[calc(6px_+_6_*_var(--hpx))] ${
                   pending[option.key]
                     ? "border-[#0a3e6d] bg-[#f8fcff] shadow-[0_1px_3px_rgba(10,62,109,0.08)]"
                     : "border-[#e0e0e0] bg-white hover:border-[#0a3e6d]/45 hover:bg-[#f8fcff]/40"
                 }`}
               >
-                <span className="flex size-[32px] flex-none items-center justify-center rounded-[8px] bg-[#eaf6fd] p-[8px]">
-                  <Image src={option.icon} alt="" width={16} height={16} unoptimized className="size-[16px]" />
+                <span className="flex size-[var(--f-modal-opt-box)] flex-none items-center justify-center rounded-[calc(6px_+_2_*_var(--tpx))] bg-[#eaf6fd] p-[calc(4px_+_4_*_var(--tpx))]">
+                  <Image src={option.icon} alt="" width={16} height={16} unoptimized className="size-[var(--f-modal-opt-svg)]" />
                 </span>
-                <span className="flex-1 text-[14px] font-medium leading-[22px] text-[#403b3c] landscape-ui:flex-initial">
+                <span className="flex-1 text-[length:var(--f-modal-opt-fs)] font-medium leading-[1.4] text-[#403b3c] landscape-ui:flex-initial">
                   {option.label}
                 </span>
                 <input
@@ -123,26 +123,26 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
                 />
                 <span
                   aria-hidden
-                  className={`flex size-[16px] flex-none items-center justify-center rounded-[4px] border transition-colors landscape-ui:absolute landscape-ui:right-[14px] landscape-ui:top-[14px] landscape-short:right-[12px] landscape-short:top-[12px] ${
+                  className={`flex size-[calc(14px_+_2_*_var(--tpx))] flex-none items-center justify-center rounded-[4px] border transition-colors landscape-ui:absolute landscape-ui:right-[calc(8px_+_6_*_var(--wpx))] landscape-ui:top-[calc(8px_+_6_*_var(--hpx))] ${
                     pending[option.key]
                       ? "border-[#0a3e6d] bg-[#eaf6fd]"
                       : "border-[#d0d5dd] bg-white"
                   }`}
                 >
                   {pending[option.key] && (
-                    <Image src="/figma/checkbox-check.svg" alt="" width={12} height={12} unoptimized className="size-[12px]" />
+                    <Image src="/figma/checkbox-check.svg" alt="" width={12} height={12} unoptimized className="size-[calc(10px_+_2_*_var(--tpx))]" />
                   )}
                 </span>
               </label>
             ))}
           </fieldset>
 
-          {error && <p role="alert" className="-mt-3 self-start text-[12px] font-semibold text-coral-700 landscape-ui:-mt-2">{error}</p>}
+          {error && <p role="alert" className="-mt-1.5 self-start text-[length:var(--f-label-fs)] font-semibold text-coral-700">{error}</p>}
 
           <button
             type="button"
             onClick={save}
-            className="min-h-[38px] cursor-pointer rounded-[10px] bg-[#0a3e6d] px-[20px] py-[8px] text-[13px] font-semibold leading-[18px] tracking-[0.2px] text-white transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 landscape-ui:min-w-[120px]"
+            className="min-h-[var(--f-modal-save-h)] shrink-0 cursor-pointer rounded-[var(--f-cta-r)] bg-[#0a3e6d] px-[calc(14px_+_6_*_var(--wpx))] py-[calc(3px_+_5_*_var(--hpx))] text-[length:var(--f-add-fs)] font-semibold leading-[1.35] tracking-[0.2px] text-white transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 landscape-ui:min-w-[calc(84px_+_36_*_var(--wpx))]"
           >
             Save
           </button>

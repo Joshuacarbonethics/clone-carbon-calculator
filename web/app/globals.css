@@ -28,6 +28,56 @@
   }
 }
 
+/* Sub-varian iframe/viewport sangat pendek (mis. height 171px-360px seperti OneCompiler height="200"):
+   kompres seluruh ruang vertikal, logo, tipografi, dan pin CTA agar muat tanpa tabrakan. */
+@custom-variant ultra-short {
+  @media (max-height: 360px) {
+    & {
+      @slot;
+    }
+  }
+}
+
+/* Sub-varian sempit + sangat pendek (mis. 360x200 saat layout vertikal):
+   ganti kartu checklist vertikal menjadi chip 1 baris agar muat penuh tanpa scrollbar/sliver. */
+@custom-variant portrait-ultra-short {
+  @media (max-height: 360px) {
+    &:where(html[data-layout="mobile"], html[data-layout="mobile"] *) {
+      @slot;
+    }
+  }
+}
+
+/* Sub-varian ekstrem super pendek (mis. height 100px-170px):
+   lepas sticky bottom bar agar scroll tetap lega dan tidak menjepit area konten menjadi 0px. */
+@custom-variant nano-short {
+  @media (max-height: 170px) {
+    & {
+      @slot;
+    }
+  }
+}
+
+/* Sub-varian layar sangat sempit (mis. widget sidebar <= 319px):
+   kurangi padding horizontal dan susun grid/baris agar tidak overflow. */
+@custom-variant ultra-narrow {
+  @media (max-width: 319px) {
+    & {
+      @slot;
+    }
+  }
+}
+
+/* Sub-varian kotak mikro super kecil (mis. 150x100 widget iframe <= 280x170):
+   tampilkan judul event, tanggal, lokasi, dan CTA biru di atas latar belakang transparan. */
+@custom-variant micro-widget {
+  @media (max-width: 280px) and (max-height: 170px) {
+    & {
+      @slot;
+    }
+  }
+}
+
 :root{
   --navy:#0A3E6D; --ink:#2A2728; --label:#564E50; --muted:#949494;
   --line:#E0E0E0; --white:#FDFDFD;
@@ -37,6 +87,169 @@
   --turquoise-500:#5EB7A9; --coral-100:#FDEAEC; --coral-500:#BC787A; --coral-700:#825050;
   --radius:0.625rem;
   --font-sans: var(--font-public-sans), system-ui, -apple-system, sans-serif;
+
+  /* Continuous per-pixel fluid scale factors (0px at tiny iframe -> 1px at full design size) */
+  --wpx: clamp(0px, calc((100vw - 200px) / 190), 1px);
+  --hpx: clamp(0px, calc((100dvh - 100px) / 600), 1px);
+  --tpx: min(var(--wpx), var(--hpx));
+
+  /* Global shell & header tokens */
+  --f-shell-px: calc(10px + 14 * var(--wpx));
+  --f-step-pt: calc(1.5px + 20.5 * var(--hpx));
+  --f-sheet-overlap: calc(6px + 14 * var(--hpx));
+  --f-sheet-r: calc(8px + 12 * var(--tpx));
+  --f-hdr-pt: calc(2px + 26 * var(--hpx));
+  --f-hdr-pb: calc(5px + 37 * var(--hpx));
+  --f-hdr-logo: calc(10.5px + 15.5 * var(--tpx));
+
+  /* Intro screen tokens (mobile default) */
+  --f-intro-logo: min(clamp(12px, 6.8cqi, 38px), calc(12px + 26 * var(--hpx)));
+  --f-intro-wm: calc(112px + 168 * var(--tpx));
+  --f-intro-hdr-pt: calc(6px + 26 * var(--tpx));
+  --f-intro-hdr-pb: calc(16px + 40 * var(--tpx));
+  --f-intro-h1: calc(12.5px + 11.5 * var(--tpx));
+  --f-intro-h1-lh: calc(16px + 16 * var(--tpx));
+  --f-intro-sub: calc(10px + 4 * var(--tpx));
+  --f-intro-sub-lh: calc(13.5px + 6.5 * var(--tpx));
+  --f-intro-meta-fs: calc(9.5px + 2.5 * var(--tpx));
+  --f-intro-meta-lh: calc(12px + 4 * var(--tpx));
+  --f-intro-meta-icon: calc(10px + 6 * var(--tpx));
+  --f-intro-meta-mt: calc(3px + 25 * var(--tpx));
+  --f-intro-card-p: calc(6px + 18 * var(--tpx));
+  --f-intro-card-r: calc(10px + 10 * var(--tpx));
+  --f-intro-card-gap: calc(3px + 13 * var(--tpx));
+  --f-intro-card-h2: calc(11px + 7 * var(--tpx));
+  --f-intro-card-h2-lh: calc(14px + 12 * var(--tpx));
+  --f-intro-item-fs: calc(10px + 4 * var(--tpx));
+  --f-intro-item-lh: calc(13.5px + 6.5 * var(--tpx));
+  --f-intro-icon-box: calc(15px + 17 * var(--tpx));
+  --f-intro-icon-svg: calc(10px + 6 * var(--tpx));
+
+  /* CTA & footer controls */
+  --f-cta-h: calc(25px + 19 * var(--tpx));
+  --f-cta-fs: calc(10.5px + 5.5 * var(--tpx));
+  --f-cta-lh: calc(14px + 10 * var(--tpx));
+  --f-cta-r: calc(8px + 4 * var(--tpx));
+  --f-cta-icon: calc(13px + 7 * var(--tpx));
+  --f-footer-py: calc(2px + 14 * var(--tpx));
+  --f-cf-h: calc(23px + 29 * var(--hpx));
+  --f-cf-label: calc(10px + 2 * var(--tpx));
+  --f-cf-num: calc(12px + 6 * var(--tpx));
+  --f-cf-unit: calc(9.5px + 2.5 * var(--tpx));
+
+  /* JourneyProgress */
+  --f-jp-title: calc(12px + 4 * var(--tpx));
+  --f-jp-h: calc(25px + 47 * var(--hpx));
+  --f-jp-circle: calc(18px + 28 * var(--tpx));
+  --f-jp-icon: calc(11px + 11 * var(--tpx));
+  --f-jp-badge: calc(9px + 7 * var(--tpx));
+  --f-jp-label: calc(9.5px + 1.5 * var(--tpx));
+  --f-back-btn: calc(22px + 10 * var(--tpx));
+  --f-back-icon: calc(12px + 4 * var(--tpx));
+
+  /* Form controls & cards */
+  --f-step-h1: calc(15px + 9 * var(--tpx));
+  --f-step-h1-lh: calc(20px + 12 * var(--tpx));
+  --f-about-h1: calc(13.5px + 10.5 * var(--tpx));
+  --f-about-h1-lh: calc(17px + 15 * var(--tpx));
+  --f-label-fs: calc(10px + 2 * var(--tpx));
+  --f-label-lh: calc(12.5px + 3.5 * var(--tpx));
+  --f-label-mb: calc(1px + 5 * var(--hpx));
+  --f-input-h: calc(24px + 14 * var(--hpx));
+  --f-input-fs: calc(11px + 3 * var(--tpx));
+  --f-input-lh: calc(14px + 8 * var(--tpx));
+  --f-input-px: calc(8px + 4 * var(--wpx));
+  --f-input-r: calc(6px + 2 * var(--tpx));
+  --f-flag-sz: calc(15px + 5 * var(--tpx));
+  --f-chip-h: calc(20px + 14 * var(--hpx));
+  --f-chip-fs: calc(10.5px + 2.5 * var(--tpx));
+  --f-chip-lh: calc(13px + 5 * var(--tpx));
+  --f-chip-px: calc(8px + 6 * var(--wpx));
+  --f-chip-py: calc(1px + 5 * var(--hpx));
+  --f-chip-gap: calc(4px + 4 * var(--tpx));
+  --f-card-p: calc(4.5px + 15.5 * var(--tpx));
+  --f-card-gap: calc(3px + 13 * var(--hpx));
+  --f-card-r: calc(9px + 3 * var(--tpx));
+  --f-add-h: calc(19px + 17 * var(--hpx));
+  --f-add-fs: calc(10.5px + 2.5 * var(--tpx));
+
+  /* Modals */
+  --f-modal-r: calc(11px + 9 * var(--tpx));
+  --f-modal-h2: calc(12px + 4 * var(--tpx));
+  --f-modal-close-btn: calc(19px + 13 * var(--tpx));
+  --f-modal-close-svg: calc(13px + 11 * var(--tpx));
+  --f-modal-opt-p: calc(2px + 14 * var(--hpx));
+  --f-modal-opt-box: calc(18px + 14 * var(--tpx));
+  --f-modal-opt-svg: calc(10.5px + 5.5 * var(--tpx));
+  --f-modal-opt-fs: calc(11px + 3 * var(--tpx));
+  --f-modal-save-h: calc(23px + 15 * var(--hpx));
+
+  /* Review & Result screens */
+  --f-rev-h1: calc(13px + 3 * var(--tpx));
+  --f-rev-h2: calc(12px + 4 * var(--tpx));
+  --f-rev-h3: calc(11.5px + 3.5 * var(--tpx));
+  --f-rev-row: calc(10.5px + 3.5 * var(--tpx));
+  --f-rev-row-lh: calc(14px + 6 * var(--tpx));
+  --f-res-h1: calc(12.5px + 7.5 * var(--tpx));
+  --f-res-h1-lh: calc(16px + 12 * var(--tpx));
+  --f-res-total: calc(18px + 26 * var(--tpx));
+  --f-res-total-lh: calc(21px + 27 * var(--tpx));
+  --f-res-unit: calc(10.5px + 7.5 * var(--tpx));
+  --f-res-donut: calc(42px + 42 * var(--tpx));
+  --f-res-donut-in: calc(10.5px + 10.5 * var(--tpx));
+  --f-res-dot: calc(7px + 5 * var(--tpx));
+  --f-res-legend: calc(10px + 4 * var(--tpx));
+  --f-res-box: calc(22px + 14 * var(--tpx));
+  --f-res-box-svg: calc(13px + 7 * var(--tpx));
+  --f-res-body: calc(10.5px + 3.5 * var(--tpx));
+  --f-res-body-lh: calc(14.5px + 7.5 * var(--tpx));
+  --f-res-strong: calc(12.5px + 5.5 * var(--tpx));
+  --f-res-pkg-intro: calc(11.5px + 6.5 * var(--tpx));
+  --f-res-pkg-h2: calc(14px + 10 * var(--tpx));
+  --f-res-pkg-price: calc(13px + 7 * var(--tpx));
+  --f-res-arrow-btn: calc(22px + 10 * var(--tpx));
+  --f-res-arrow-svg: calc(15px + 7 * var(--tpx));
+  --f-res-dot-bar: calc(20px + 20 * var(--wpx));
+  --f-res-dot-h: calc(5.5px + 2.5 * var(--tpx));
+}
+
+html[data-layout="landscape"] {
+  --wpx: clamp(0px, calc((100vw - 320px) / 720), 1px);
+  --hpx: clamp(0px, calc((100dvh - 100px) / 580), 1px);
+  --tpx: min(var(--wpx), var(--hpx));
+
+  --f-shell-px: calc(14px + 22 * var(--wpx));
+  --f-hdr-pt: calc(2px + 16 * var(--hpx));
+  --f-hdr-pb: calc(5px + 33 * var(--hpx));
+  --f-hdr-logo: calc(10.5px + 19.5 * var(--tpx));
+
+  --f-intro-logo: min(clamp(12px, 6.8cqi, 40px), calc(12px + 28 * var(--hpx)));
+  --f-intro-wm: calc(110px + 230 * var(--tpx));
+  --f-intro-h1: calc(13.5px + 22.5 * var(--tpx));
+  --f-intro-h1-lh: calc(17px + 27 * var(--tpx));
+  --f-intro-sub: calc(10.5px + 4.5 * var(--tpx));
+  --f-intro-sub-lh: calc(13.5px + 10.5 * var(--tpx));
+  --f-intro-meta-fs: calc(10px + 3 * var(--tpx));
+  --f-intro-meta-lh: calc(13px + 5 * var(--tpx));
+
+  --f-cta-h: calc(26px + 20 * var(--hpx));
+  --f-cf-label: calc(10.5px + 2.5 * var(--tpx));
+  --f-cf-num: calc(12.5px + 7.5 * var(--tpx));
+  --f-cf-unit: calc(9.5px + 3.5 * var(--tpx));
+
+  --f-jp-h: calc(25px + 33 * var(--hpx));
+  --f-jp-circle: calc(19px + 15 * var(--tpx));
+  --f-jp-icon: calc(11px + 7 * var(--tpx));
+  --f-jp-badge: calc(9px + 5 * var(--tpx));
+  --f-jp-label: calc(10px + 2 * var(--tpx));
+
+  --f-rev-h1: calc(13px + 7 * var(--tpx));
+  --f-res-h1: calc(12.5px + 11.5 * var(--tpx));
+  --f-res-h1-lh: calc(16px + 16 * var(--tpx));
+  --f-res-donut: calc(44px + 60 * var(--tpx));
+  --f-res-donut-in: calc(11px + 15 * var(--tpx));
+  --f-res-body: calc(11px + 4 * var(--tpx));
+  --f-res-body-lh: calc(15px + 9 * var(--tpx));
 }
 @theme inline{
   --breakpoint-lg: 64.0625rem;
@@ -53,23 +266,58 @@
   --font-sans:var(--font-sans);
 }
 
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+@media (max-width: 280px) and (max-height: 170px) {
+  html,
+  body {
+    background: transparent !important;
+  }
+}
+
 /* Headings receive programmatic focus after each wizard transition for screen readers. */
 h1[tabindex="-1"]:focus{
   outline:none;
 }
 
-/* Custom vertical scrollbar matching the Navy palette without top/bottom arrows */
+.f-step-h1 {
+  font-size: var(--f-step-h1);
+  line-height: var(--f-step-h1-lh);
+}
+
+/* Replace browser-default OS vertical/horizontal scrollbars globally so iframes never show thick native arrows */
 @supports not selector(::-webkit-scrollbar) {
+  *,
   .custom-scrollbar {
     scrollbar-width: thin;
     scrollbar-color: rgba(10, 62, 109, 0.28) transparent;
   }
 }
 
+*::-webkit-scrollbar,
 .custom-scrollbar::-webkit-scrollbar {
   width: 5px;
+  height: 5px;
 }
 
+*::-webkit-scrollbar-button,
+*::-webkit-scrollbar-button:single-button,
+*::-webkit-scrollbar-button:start:decrement,
+*::-webkit-scrollbar-button:end:increment,
 .custom-scrollbar::-webkit-scrollbar-button,
 .custom-scrollbar::-webkit-scrollbar-button:single-button,
 .custom-scrollbar::-webkit-scrollbar-button:start:decrement,
@@ -79,20 +327,24 @@ h1[tabindex="-1"]:focus{
   height: 0;
 }
 
+*::-webkit-scrollbar-track,
 .custom-scrollbar::-webkit-scrollbar-track {
   background: transparent;
   margin-block: 6px;
 }
 
+*::-webkit-scrollbar-thumb,
 .custom-scrollbar::-webkit-scrollbar-thumb {
   background-color: rgba(10, 62, 109, 0.28);
   border-radius: 9999px;
 }
 
+*::-webkit-scrollbar-thumb:hover,
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background-color: rgba(10, 62, 109, 0.48);
 }
 
+*::-webkit-scrollbar-thumb:active,
 .custom-scrollbar::-webkit-scrollbar-thumb:active {
   background-color: rgba(10, 62, 109, 0.65);
 }
@@ -106,9 +358,19 @@ h1[tabindex="-1"]:focus{
   position: static;
 }
 
+.ce-phone-input .react-international-phone-input {
+  font-size: var(--f-input-fs) !important;
+  line-height: var(--f-input-lh) !important;
+  height: calc(18px + 4 * var(--hpx)) !important;
+}
+
+.ce-phone-input .react-international-phone-country-selector-button {
+  height: calc(18px + 4 * var(--hpx)) !important;
+}
+
 .ce-phone-input .react-international-phone-flag-emoji {
-  width: 20px;
-  height: 20px;
+  width: var(--f-flag-sz);
+  height: var(--f-flag-sz);
 }
 
 .ce-phone-input .react-international-phone-country-selector-button__flag-emoji {
@@ -125,9 +387,9 @@ h1[tabindex="-1"]:focus{
   left: -1px;
   top: calc(100% + 6px);
   width: calc(100% + 2px);
-  min-width: 260px;
-  max-width: min(360px, calc(100vw - 48px));
-  max-height: 184px;
+  min-width: clamp(180px, 55vw, 260px);
+  max-width: min(360px, calc(100vw - 32px));
+  max-height: clamp(72px, 42dvh, 210px);
   padding: 4px;
   border: 1px solid #e0e0e0;
   border-radius: 10px;
@@ -136,12 +398,6 @@ h1[tabindex="-1"]:focus{
   font-family: var(--font-sans);
   color: #403b3c;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(10, 62, 109, 0.28) transparent;
-}
-
-html[data-layout="landscape"] .ce-phone-input .react-international-phone-country-selector-dropdown {
-  max-height: 210px;
 }
 
 .ce-phone-input .react-international-phone-country-selector-dropdown::-webkit-scrollbar {
@@ -201,16 +457,21 @@ html[data-layout="landscape"] .ce-phone-input .react-international-phone-country
 @media (max-height: 700px) {
   html[data-layout="mobile"] .ce-phone-input .react-international-phone-country-selector-dropdown {
     top: auto;
-    bottom: calc(100% + 6px);
-    max-height: 176px;
+    bottom: calc(100% + 4px);
   }
 }
 
 @media (max-height: 600px) {
   html[data-layout="landscape"] .ce-phone-input .react-international-phone-country-selector-dropdown {
     top: auto;
-    bottom: calc(100% + 6px);
-    max-height: 136px;
+    bottom: calc(100% + 4px);
+  }
+}
+
+@media (max-height: 360px) {
+  .ce-phone-input .react-international-phone-country-selector-dropdown {
+    top: auto;
+    bottom: calc(100% + 4px);
   }
 }
 
@@ -221,6 +482,8 @@ html[data-layout="landscape"] .ce-phone-input .react-international-phone-country
 
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+  width: 0;
+  height: 0;
 }
 
 /* Smooth directional stage & modal transitions */

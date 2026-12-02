@@ -52,17 +52,27 @@ function measureDropdownPlacement(anchor: HTMLElement | null): DropdownPlacement
   const bounds = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
   const viewportBottom = Math.min(bounds.bottom, window.innerHeight);
   const viewportTop = Math.max(bounds.top, 0);
-  const footerClearance = window.innerHeight <= 600 ? 72 : 92;
+  const ultraShort = window.innerHeight <= 360;
+  const footerClearance = ultraShort ? 6 : window.innerHeight <= 600 ? 72 : 92;
+  const gap = ultraShort ? 6 : 10;
   const spaceBelow = viewportBottom - footerClearance - rect.bottom;
   const spaceAbove = rect.top - viewportTop;
-  const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
-  const available = Math.floor((openUpward ? spaceAbove : spaceBelow) - 10);
-  const cap = window.innerHeight <= 600
-    ? 132
-    : window.innerHeight <= 700 || window.innerWidth <= 389
-      ? 168
-      : 200;
-  const maxHeight = available > 72 ? Math.min(cap, available) : cap;
+  const openUpward = ultraShort
+    ? spaceBelow < 84 && spaceAbove > spaceBelow
+    : spaceBelow < 180 && spaceAbove > spaceBelow;
+  const available = Math.floor((openUpward ? spaceAbove : spaceBelow) - gap);
+  const cap = ultraShort
+    ? 96
+    : window.innerHeight <= 600
+      ? 132
+      : window.innerHeight <= 700 || window.innerWidth <= 389
+        ? 168
+        : 200;
+  const maxHeight = ultraShort
+    ? Math.max(36, Math.min(cap, available))
+    : available > 56
+      ? Math.min(cap, available)
+      : cap;
   return { openUpward, maxHeight };
 }
 
@@ -202,17 +212,17 @@ export function PlaceField({ label, value, onChange, error, pinnedPlace }: Props
   if (value) {
     return (
       <div className="w-full">
-        <span className="mb-[6px] block text-[12px] font-semibold leading-[16px] tracking-[0.36px] text-[#2a2728]">
+        <span className="mb-[var(--f-label-mb)] block text-[length:var(--f-label-fs)] font-semibold leading-[var(--f-label-lh)] tracking-[0.36px] text-[#2a2728]">
           {label}
         </span>
-        <div className="flex min-h-[38px] items-center justify-between gap-[10px] rounded-[8px] border border-[#d9f1f8] bg-[#eaf6fd] px-[12px] py-[7px]">
-          <span className="min-w-0 flex-1 truncate text-[14px] font-normal leading-[22px] tracking-[0.14px] text-[#403b3c]">
+        <div className="flex min-h-[var(--f-input-h)] items-center justify-between gap-[10px] rounded-[var(--f-input-r)] border border-[#d9f1f8] bg-[#eaf6fd] px-[var(--f-input-px)] py-[calc(2px_+_5_*_var(--hpx))]">
+          <span className="min-w-0 flex-1 truncate text-[length:var(--f-input-fs)] font-normal leading-[var(--f-input-lh)] tracking-[0.14px] text-[#403b3c]">
             {value.label}
           </span>
           <button
             ref={changeRef}
             type="button"
-            className="shrink-0 cursor-pointer rounded-[4px] py-0.5 text-[12px] font-medium leading-[16px] tracking-[0.24px] text-[#0a3e6d] underline underline-offset-2 transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30"
+            className="shrink-0 cursor-pointer rounded-[4px] py-0.5 text-[length:var(--f-label-fs)] font-medium leading-[var(--f-label-lh)] tracking-[0.24px] text-[#0a3e6d] underline underline-offset-2 transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30"
             onClick={() => {
               onChange(null);
               setCandidates(null);
@@ -235,17 +245,17 @@ export function PlaceField({ label, value, onChange, error, pinnedPlace }: Props
         if (!(next instanceof Node) || !event.currentTarget.contains(next)) setFocused(false);
       }}
     >
-      <div className="mb-[6px] flex items-center justify-between gap-2">
+      <div className="mb-[var(--f-label-mb)] flex items-center justify-between gap-2">
         <label
           htmlFor={inputId}
-          className={`text-[12px] font-semibold leading-[16px] tracking-[0.36px] ${shown ? "text-coral-700" : "text-[#2a2728]"}`}
+          className={`text-[length:var(--f-label-fs)] font-semibold leading-[var(--f-label-lh)] tracking-[0.36px] ${shown ? "text-coral-700" : "text-[#2a2728]"}`}
         >
           {label}
         </label>
         <button
           type="button"
           onClick={() => setShowMap(true)}
-          className="-my-0.5 inline-flex cursor-pointer items-center gap-1 rounded-[4px] py-0.5 text-[12px] font-medium leading-[16px] tracking-[0.24px] text-[#0a3e6d] underline underline-offset-2 transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30"
+          className="-my-0.5 inline-flex cursor-pointer items-center gap-1 rounded-[4px] py-0.5 text-[length:var(--f-label-fs)] font-medium leading-[var(--f-label-lh)] tracking-[0.24px] text-[#0a3e6d] underline underline-offset-2 transition hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30"
         >
           <svg
             width="13"
@@ -257,7 +267,7 @@ export function PlaceField({ label, value, onChange, error, pinnedPlace }: Props
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden
-            className="shrink-0"
+            className="size-[calc(10px_+_3_*_var(--tpx))] shrink-0"
           >
             <path d="M9 20 4 18V4l5 2 6-2 5 2v14l-5-2-6 2Z" />
             <path d="M9 6v14M15 4v14" />
@@ -281,21 +291,21 @@ export function PlaceField({ label, value, onChange, error, pinnedPlace }: Props
             updatePlacement();
             setFocused(true);
           }}
-          className="h-[38px] w-full rounded-[8px] border border-[#e0e0e0] bg-[#fdfdfd] px-[12px] py-[8px] text-[14px] font-normal leading-[22px] tracking-[0.14px] text-[#403b3c] placeholder:text-[#949494] outline-none transition hover:border-[#0a3e6d]/40 focus:border-[#0a3e6d] focus:shadow-[0px_0px_0px_4px_rgba(157,209,255,0.2),0px_1px_2px_0px_rgba(0,0,0,0.25)] aria-[invalid=true]:border-coral-500"
+          className="h-[var(--f-input-h)] w-full rounded-[var(--f-input-r)] border border-[#e0e0e0] bg-[#fdfdfd] px-[var(--f-input-px)] py-[calc(2px_+_6_*_var(--hpx))] text-[length:var(--f-input-fs)] font-normal leading-[var(--f-input-lh)] tracking-[0.14px] text-[#403b3c] placeholder:text-[#949494] outline-none transition hover:border-[#0a3e6d]/40 focus:border-[#0a3e6d] focus:shadow-[0px_0px_0px_4px_rgba(157,209,255,0.2),0px_1px_2px_0px_rgba(0,0,0,0.25)] aria-[invalid=true]:border-coral-500"
         />
 
         {pinned && (
           <div
             style={placement.maxHeight ? { maxHeight: `${placement.maxHeight}px` } : undefined}
             className={`custom-scrollbar absolute left-0 right-0 z-30 max-h-[200px] portrait-compact:max-h-[168px] landscape-short:max-h-[132px] overflow-y-auto rounded-[8px] border border-frost-300 bg-white shadow-[0_8px_24px_rgba(10,62,109,0.12)] ${
-              placement.openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
+              placement.openUpward ? "bottom-full mb-1.5 ultra-short:mb-1" : "top-full mt-1.5 ultra-short:mt-1"
             }`}
             onMouseDown={(event) => event.preventDefault()}
           >
             <button
               type="button"
               onClick={() => onChange({ typed: "", ...pinned })}
-              className="block w-full cursor-pointer px-3 py-2.5 text-left text-[13px] leading-[18px] text-[#403b3c] transition-colors hover:bg-[#f3fbfd] focus-visible:bg-[#f3fbfd] focus-visible:outline-none"
+              className="block w-full cursor-pointer px-[calc(9px_+_3_*_var(--wpx))] py-[calc(5px_+_5_*_var(--hpx))] text-left text-[length:calc(11px_+_2_*_var(--tpx))] leading-[calc(14px_+_4_*_var(--tpx))] text-[#403b3c] transition-colors hover:bg-[#f3fbfd] focus-visible:bg-[#f3fbfd] focus-visible:outline-none"
             >
               {pinned.label}
             </button>
@@ -305,7 +315,7 @@ export function PlaceField({ label, value, onChange, error, pinnedPlace }: Props
           <div
             style={placement.maxHeight ? { maxHeight: `${placement.maxHeight}px` } : undefined}
             className={`custom-scrollbar absolute left-0 right-0 z-30 max-h-[200px] portrait-compact:max-h-[168px] landscape-short:max-h-[132px] overflow-y-auto rounded-[8px] border border-frost-300 bg-white shadow-[0_8px_24px_rgba(10,62,109,0.12)] ${
-              placement.openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
+              placement.openUpward ? "bottom-full mb-1.5 ultra-short:mb-1" : "top-full mt-1.5 ultra-short:mt-1"
             }`}
           >
             {candidates.map((candidate, index) => (
@@ -313,7 +323,7 @@ export function PlaceField({ label, value, onChange, error, pinnedPlace }: Props
                 key={`${candidate.label}-${candidate.lat}-${candidate.lng}-${index}`}
                 type="button"
                 onClick={() => selectCandidate(candidate)}
-                className="block w-full cursor-pointer border-t border-frost-200 px-3 py-2.5 text-left text-[13px] leading-[18px] text-[#403b3c] transition-colors first:border-t-0 hover:bg-[#f3fbfd] focus-visible:bg-[#f3fbfd] focus-visible:outline-none"
+                className="block w-full cursor-pointer border-t border-frost-200 px-[calc(9px_+_3_*_var(--wpx))] py-[calc(5px_+_5_*_var(--hpx))] text-left text-[length:calc(11px_+_2_*_var(--tpx))] leading-[calc(14px_+_4_*_var(--tpx))] text-[#403b3c] transition-colors first:border-t-0 hover:bg-[#f3fbfd] focus-visible:bg-[#f3fbfd] focus-visible:outline-none"
               >
                 {candidate.label}
               </button>
@@ -323,7 +333,7 @@ export function PlaceField({ label, value, onChange, error, pinnedPlace }: Props
                 type="button"
                 onClick={() => void runSearch(query.trim(), "google")}
                 disabled={loading}
-                className="flex w-full cursor-pointer items-center gap-2 border-t border-frost-200 px-3 py-2.5 text-left text-[13px] font-semibold leading-[18px] text-navy transition-colors hover:bg-[#f3fbfd] focus-visible:bg-[#f3fbfd] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex w-full cursor-pointer items-center gap-2 border-t border-frost-200 px-[calc(9px_+_3_*_var(--wpx))] py-[calc(5px_+_5_*_var(--hpx))] text-left text-[length:calc(11px_+_2_*_var(--tpx))] font-semibold leading-[calc(14px_+_4_*_var(--tpx))] text-navy transition-colors hover:bg-[#f3fbfd] focus-visible:bg-[#f3fbfd] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <svg
                   width="12"

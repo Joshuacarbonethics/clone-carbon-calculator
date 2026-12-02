@@ -352,11 +352,11 @@ export function Wizard({
   }
 
   return (
-    <main data-layout={activeLayout} className="relative flex h-dvh w-full flex-col bg-white">
-      <div className="flex min-h-0 flex-1 justify-center overflow-hidden bg-white">
+    <main data-layout={activeLayout} className="relative flex h-dvh w-full flex-col bg-white micro-widget:bg-transparent">
+      <div className="flex min-h-0 flex-1 justify-center overflow-hidden bg-white micro-widget:bg-transparent">
         <div
           ref={frameRef}
-          className="relative flex h-full w-full max-w-none flex-col overflow-hidden bg-white"
+          className="relative flex h-full w-full max-w-none flex-col overflow-hidden bg-white micro-widget:bg-transparent"
         >
           {step === "intro" ? (
             <Intro event={event} onStart={next} returning={navDirection === "back"} />
@@ -365,11 +365,11 @@ export function Wizard({
               <div
                 aria-hidden={step === "modes" ? true : undefined}
                 inert={step === "modes" ? true : undefined}
-                className="flex min-h-0 flex-1 flex-col bg-[#0a3e6d]"
+                className="custom-scrollbar flex min-h-0 flex-1 flex-col bg-[#0a3e6d] nano-short:overflow-y-auto"
               >
                 <AppHeader />
                 <div
-                  className={`-mt-[20px] landscape-short:-mt-[16px] flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[20px] bg-[#fdfdfd] ${
+                  className={`-mt-[var(--f-sheet-overlap)] flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[var(--f-sheet-r)] bg-[#fdfdfd] nano-short:flex-none nano-short:shrink-0 nano-short:overflow-visible ${
                     expandFromIntro ? "sheet-expand-enter" : ""
                   }`}
                 >
@@ -384,7 +384,7 @@ export function Wizard({
                       />
                       <section
                         ref={scrollRef}
-                        className="custom-scrollbar flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-[24px] pt-[24px] portrait-compact:pt-[16px] landscape-ui:px-[36px] landscape-ui:pt-[24px] landscape-short:pt-[14px]"
+                        className="custom-scrollbar flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-[var(--f-shell-px)] pt-[var(--f-step-pt)] nano-short:flex-none nano-short:shrink-0 nano-short:overflow-visible"
                       >
                         {selectedTravelSteps(draft.modes).map((travelStep) => {
                           const current = step === travelStep;
@@ -395,7 +395,7 @@ export function Wizard({
                               hidden={!current}
                               aria-hidden={!current || undefined}
                               inert={!current || undefined}
-                              className={current ? `${stageEnterClass} flex min-h-full flex-col` : "hidden"}
+                              className={current ? `${stageEnterClass} flex min-h-full shrink-0 flex-col nano-short:min-h-0` : "hidden"}
                             >
                               {travelScreens[travelStep]}
                             </div>
@@ -408,13 +408,13 @@ export function Wizard({
                       ref={scrollRef}
                       className={`flex min-h-0 flex-1 flex-col overflow-x-hidden ${
                         step === "result"
-                          ? "overflow-hidden"
-                          : `${step === "about" ? "no-scrollbar landscape-ui:custom-scrollbar" : "custom-scrollbar"} overflow-y-auto px-[24px] pt-[22px] portrait-compact:pt-[16px] landscape-ui:px-[36px] landscape-ui:pt-[20px] landscape-short:pt-[14px]`
+                          ? "overflow-hidden nano-short:flex-none nano-short:shrink-0 nano-short:overflow-visible"
+                          : `${step === "about" || step === "modes" ? "no-scrollbar landscape-ui:custom-scrollbar" : "custom-scrollbar"} overflow-y-auto px-[var(--f-shell-px)] pt-[var(--f-step-pt)] nano-short:flex-none nano-short:shrink-0 nano-short:overflow-visible`
                       }`}
                     >
                       <div
                         key={step}
-                        className={`${stageEnterClass} flex flex-col ${step === "result" ? "min-h-0 flex-1" : "min-h-full"}`}
+                        className={`${stageEnterClass} flex flex-col ${step === "result" ? "min-h-0 flex-1 nano-short:flex-none" : "min-h-full shrink-0 nano-short:min-h-0"}`}
                       >
                         {activeScreen}
                       </div>
