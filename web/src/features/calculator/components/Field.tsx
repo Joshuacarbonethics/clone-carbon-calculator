@@ -22,8 +22,8 @@ export function Field({ label, hint, error, children }: Props) {
       {hint && <p className="-mt-0.5 mb-2 text-[length:var(--f-label-fs)] leading-[var(--f-label-lh)] text-muted">{hint}</p>}
       {children({ id, ...(error ? { "aria-invalid": true as const, "aria-describedby": errId } : {}) })}
       {error && (
-        <p id={errId} className="mt-1 flex items-start gap-1.5 text-[length:var(--f-label-fs)] font-semibold leading-[var(--f-label-lh)] text-coral-700">
-          <span aria-hidden className="grid size-[calc(12px_+_4_*_var(--tpx))] flex-none place-items-center rounded-full bg-coral-700 text-[9px] font-bold leading-none text-white">!</span>
+        <p id={errId} className="mt-1 flex items-start gap-1.5 text-[length:var(--f-label-fs)] font-semibold leading-[var(--f-label-lh)] text-coral-700 micro-widget:mt-[2px] micro-widget:gap-[3px]">
+          <span aria-hidden className="grid size-[calc(12px_+_4_*_var(--tpx))] flex-none place-items-center rounded-full bg-coral-700 text-[9px] font-bold leading-none text-white micro-widget:size-[10px] micro-widget:text-[7px]">!</span>
           {error}
         </p>
       )}

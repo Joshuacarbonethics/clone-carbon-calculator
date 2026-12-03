@@ -358,16 +358,6 @@ h1[tabindex="-1"]:focus{
   position: static;
 }
 
-.ce-phone-input .react-international-phone-input {
-  font-size: var(--f-input-fs) !important;
-  line-height: var(--f-input-lh) !important;
-  height: calc(18px + 4 * var(--hpx)) !important;
-}
-
-.ce-phone-input .react-international-phone-country-selector-button {
-  height: calc(18px + 4 * var(--hpx)) !important;
-}
-
 .ce-phone-input .react-international-phone-flag-emoji {
   width: var(--f-flag-sz);
   height: var(--f-flag-sz);
@@ -475,6 +465,132 @@ h1[tabindex="-1"]:focus{
   }
 }
 
+@media (max-width: 280px) and (max-height: 170px) {
+  html:root {
+    --f-shell-px: 6px;
+    --f-step-pt: 3px;
+    --f-sheet-overlap: 3px;
+    --f-sheet-r: 6px;
+    --f-hdr-pt: 2px;
+    --f-hdr-pb: 5px;
+    --f-hdr-logo: 8px;
+
+    --f-cta-h: 22px;
+    --f-cta-fs: 9.5px;
+    --f-cta-lh: 12px;
+    --f-cta-r: 6px;
+    --f-cta-icon: 11px;
+    --f-footer-py: 3px;
+    --f-cf-h: 18px;
+    --f-cf-label: 8.5px;
+    --f-cf-num: 10.5px;
+    --f-cf-unit: 8.5px;
+
+    --f-jp-title: 10px;
+    --f-jp-h: 20px;
+    --f-jp-circle: 14px;
+    --f-jp-icon: 8.5px;
+    --f-jp-badge: 7px;
+    --f-jp-label: 8.5px;
+    --f-back-btn: 15px;
+    --f-back-icon: 9px;
+
+    --f-step-h1: 11px;
+    --f-step-h1-lh: 13px;
+    --f-about-h1: 11px;
+    --f-about-h1-lh: 13px;
+    --f-label-fs: 8.5px;
+    --f-label-lh: 10px;
+    --f-label-mb: 1px;
+    --f-input-h: 20px;
+    --f-input-fs: 9.5px;
+    --f-input-lh: 12px;
+    --f-input-px: 6px;
+    --f-input-r: 5px;
+    --f-flag-sz: 12px;
+
+    --f-chip-h: 18px;
+    --f-chip-fs: 9px;
+    --f-chip-lh: 11px;
+    --f-chip-px: 6px;
+    --f-chip-py: 1px;
+    --f-chip-gap: 3px;
+    --f-card-p: 5px;
+    --f-card-gap: 4px;
+    --f-card-r: 6px;
+    --f-add-h: 18px;
+    --f-add-fs: 9px;
+
+    --f-modal-r: 8px;
+    --f-modal-h2: 10.5px;
+    --f-modal-close-btn: 16px;
+    --f-modal-close-svg: 10px;
+    --f-modal-opt-p: 3px;
+    --f-modal-opt-box: 16px;
+    --f-modal-opt-svg: 9.5px;
+    --f-modal-opt-fs: 9.5px;
+    --f-modal-save-h: 20px;
+
+    --f-rev-h1: 10.5px;
+    --f-rev-h2: 9.5px;
+    --f-rev-h3: 9px;
+    --f-rev-row: 9px;
+    --f-rev-row-lh: 11.5px;
+    --f-res-h1: 10.5px;
+    --f-res-h1-lh: 13px;
+    --f-res-total: 15px;
+    --f-res-total-lh: 18px;
+    --f-res-unit: 9px;
+    --f-res-donut: 34px;
+    --f-res-donut-in: 9px;
+    --f-res-dot: 6px;
+    --f-res-legend: 8.5px;
+    --f-res-box: 18px;
+    --f-res-box-svg: 10px;
+    --f-res-body: 9px;
+    --f-res-body-lh: 12px;
+    --f-res-strong: 10px;
+    --f-res-pkg-intro: 9.5px;
+    --f-res-pkg-h2: 11px;
+    --f-res-pkg-price: 10.5px;
+    --f-res-arrow-btn: 18px;
+    --f-res-arrow-svg: 12px;
+    --f-res-dot-bar: 16px;
+    --f-res-dot-h: 4px;
+  }
+
+  .ce-phone-input .react-international-phone-country-selector-button__flag-emoji {
+    margin: 0 3px 0 0;
+  }
+
+  .ce-phone-input .react-international-phone-country-selector-dropdown {
+    left: 0;
+    top: auto;
+    bottom: calc(100% + 2px);
+    width: 100%;
+    min-width: 120px;
+    max-width: calc(100vw - 12px);
+    max-height: 52px;
+    padding: 2px;
+    border-radius: 6px;
+  }
+
+  .ce-phone-input .react-international-phone-country-selector-dropdown__list-item {
+    min-height: 20px;
+    padding: 2px 5px;
+    gap: 4px;
+    border-radius: 4px;
+  }
+
+  .ce-phone-input .react-international-phone-country-selector-dropdown__list-item-country-name {
+    font-size: 9.5px;
+  }
+
+  .ce-phone-input .react-international-phone-country-selector-dropdown__list-item-dial-code {
+    font-size: 9px;
+  }
+}
+
 .no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -569,6 +685,17 @@ h1[tabindex="-1"]:focus{
   }
 }
 
+@keyframes toast-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .stage-enter-forward {
   animation: stage-enter-forward 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -603,6 +730,10 @@ h1[tabindex="-1"]:focus{
   animation: modal-panel-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.toast-pop-enter {
+  animation: toast-pop-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .stage-enter-forward,
   .stage-enter-back,
@@ -611,7 +742,8 @@ h1[tabindex="-1"]:focus{
   .hero-return-enter,
   .sheet-content-enter,
   .modal-backdrop-enter,
-  .modal-panel-enter {
+  .modal-panel-enter,
+  .toast-pop-enter {
     animation: none;
   }
 }

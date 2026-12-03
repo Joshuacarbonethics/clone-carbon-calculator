@@ -9,6 +9,7 @@ import { AirportSelect } from "../components/AirportSelect";
 import { CarbonFooter } from "../components/CarbonFooter";
 import { ChipGroup } from "../components/ChipGroup";
 import { appendItemWithinLimit, canAddItem } from "../components/itemLimits";
+import { incompleteMessage, useToast } from "../components/Toast";
 import { useAutoSaveValidItems } from "../components/useAutoSaveValidItems";
 
 type F = Submission["flights"][number];
@@ -57,6 +58,7 @@ export function Flight({
 }: Props) {
   const [items, setItems] = useState<Local[]>(() => (value.length ? value.map(toLocal) : [empty()]));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const { showToast, dismissToast } = useToast();
   // Dikunci per id, bukan index array, supaya menghapus satu penerbangan tidak membuat
   // update field penerbangan lain (atau AirportSelect yang sedang mencari) nyasar ke baris salah.
   const update = (id: string, p: Partial<Local>) => {
@@ -82,7 +84,11 @@ export function Flight({
       if (!f.cabinClass) e[`${f.id}.cabin`] = "Choose your cabin class";
     });
     setErrors(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length) {
+      showToast(incompleteMessage(e));
+      return;
+    }
+    dismissToast();
     onChange(items.map(toFlight).filter((flight): flight is F => flight !== null));
     onNext();
   }

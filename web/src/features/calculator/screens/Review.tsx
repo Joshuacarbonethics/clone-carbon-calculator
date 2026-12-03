@@ -34,7 +34,7 @@ function RowList({ rows }: { rows: ReviewRow[] }) {
             <dt className="shrink-0 whitespace-nowrap text-[length:var(--f-rev-row)] font-light leading-[var(--f-rev-row-lh)] tracking-[0.14px] text-[#727272] ultra-narrow:whitespace-normal">
               {row.label}
             </dt>
-            <dd className="min-w-0 flex-1 break-words text-right text-[length:var(--f-rev-row)] font-normal leading-[var(--f-rev-row-lh)] tracking-[0.14px] text-[#2a2728] tabular-nums ultra-narrow:text-left">
+            <dd className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-right text-[length:var(--f-rev-row)] font-normal leading-[var(--f-rev-row-lh)] tracking-[0.14px] text-[#2a2728] tabular-nums ultra-narrow:w-full ultra-narrow:text-left">
               {row.value || "—"}
             </dd>
           </div>
@@ -220,18 +220,18 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
   return (
     <>
       <div className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col">
-        <div className="relative mb-[calc(4px_+_16_*_var(--hpx))] flex min-h-[var(--f-back-btn)] w-full items-center justify-center landscape-ui:justify-start landscape-ui:gap-[8px]">
+        <div className="relative mb-[calc(4px_+_16_*_var(--hpx))] flex min-h-[var(--f-back-btn)] w-full items-center justify-center landscape-ui:justify-start landscape-ui:gap-[8px] micro-widget:mb-[3px] micro-widget:justify-start micro-widget:gap-[3px]">
           <button
             type="button"
             aria-label="Back"
             onClick={onBack}
             disabled={saving}
-            className="absolute -left-[calc(4px_+_4_*_var(--wpx))] inline-flex size-[var(--f-back-btn)] cursor-pointer items-center justify-center rounded-full outline-none transition hover:bg-[#eaf6fd]/80 focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50 landscape-ui:static landscape-ui:-ml-[calc(4px_+_4_*_var(--wpx))]"
+            className="absolute -left-[calc(4px_+_4_*_var(--wpx))] inline-flex size-[var(--f-back-btn)] cursor-pointer items-center justify-center rounded-full outline-none transition hover:bg-[#eaf6fd]/80 focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50 landscape-ui:static landscape-ui:-ml-[calc(4px_+_4_*_var(--wpx))] micro-widget:static micro-widget:-ml-[2px] micro-widget:shrink-0"
           >
             <Image src="/figma/arrow-left.svg" alt="" width={16} height={16} unoptimized className="size-[var(--f-back-icon)]" />
           </button>
           <h1
-            className="text-center text-[length:var(--f-rev-h1)] font-medium leading-[1.4] tracking-[-0.1px] text-[#2a2728] landscape-ui:text-left"
+            className="text-center text-[length:var(--f-rev-h1)] font-medium leading-[1.4] tracking-[-0.1px] text-[#2a2728] landscape-ui:text-left micro-widget:text-left"
             tabIndex={-1}
           >
             Submission Review
@@ -239,7 +239,7 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
         </div>
 
         {error && (
-          <div role="alert" className="mb-4 rounded-lg border-l-4 border-coral-700 bg-coral-100 px-3.5 py-3 text-sm text-coral-700">
+          <div role="alert" className="mb-4 rounded-lg border-l-4 border-coral-700 bg-coral-100 px-3.5 py-3 text-sm text-coral-700 micro-widget:mb-[4px] micro-widget:px-[6px] micro-widget:py-[4px] micro-widget:text-[9px] micro-widget:leading-[1.3]">
             <b>{error}</b>
             <br />
             {verificationBlocked
@@ -248,10 +248,10 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-[calc(8px_+_20_*_var(--hpx))] pb-[calc(6px_+_18_*_var(--hpx))] landscape-ui:grid-cols-[minmax(336px,5fr)_minmax(0,7fr)] landscape-ui:items-start landscape-ui:gap-x-[calc(14px_+_10_*_var(--wpx))]">
+        <div className="grid grid-cols-1 gap-[calc(8px_+_20_*_var(--hpx))] pb-[calc(6px_+_18_*_var(--hpx))] landscape-ui:grid-cols-[minmax(336px,5fr)_minmax(0,7fr)] landscape-ui:items-start landscape-ui:gap-x-[calc(14px_+_10_*_var(--wpx))] micro-widget:grid-cols-1 micro-widget:gap-[5px] micro-widget:pb-[4px]">
           <section
             aria-labelledby="review-about-heading"
-            className="flex min-w-0 flex-col gap-[calc(4px_+_8_*_var(--hpx))] landscape-ui:lg:sticky landscape-ui:lg:top-0"
+            className="flex min-w-0 flex-col gap-[calc(4px_+_8_*_var(--hpx))] landscape-ui:lg:sticky landscape-ui:lg:top-0 micro-widget:gap-[3px]"
           >
             <div className="flex items-center justify-between">
               <h2 id="review-about-heading" className="text-[length:var(--f-rev-h2)] font-medium leading-[1.4] text-[#403b3c]">
@@ -262,7 +262,7 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
                 aria-label="Edit Participant Details"
                 onClick={() => onEdit("about")}
                 disabled={saving}
-                className="-mr-[6px] inline-flex cursor-pointer items-center gap-[5px] rounded-[6px] px-[6px] py-[calc(2px_+_2_*_var(--hpx))] text-[length:var(--f-label-fs)] font-normal leading-[var(--f-label-lh)] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2 transition hover:bg-[#eaf6fd]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50"
+                className="-mr-[6px] inline-flex cursor-pointer items-center gap-[5px] rounded-[6px] px-[6px] py-[calc(2px_+_2_*_var(--hpx))] text-[length:var(--f-label-fs)] font-normal leading-[var(--f-label-lh)] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2 transition hover:bg-[#eaf6fd]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50 micro-widget:mr-0 micro-widget:gap-[3px] micro-widget:px-[3px]"
               >
                 <Image src="/figma/edit-02.svg" alt="" width={12} height={12} unoptimized className="size-[calc(10px_+_2_*_var(--tpx))]" />
                 Edit
@@ -273,7 +273,7 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
             </div>
           </section>
 
-          <div className="flex min-w-0 flex-col gap-[calc(4px_+_8_*_var(--hpx))]">
+          <div className="flex min-w-0 flex-col gap-[calc(4px_+_8_*_var(--hpx))] micro-widget:gap-[3px]">
             <div className="flex items-center justify-between">
               <h2 className="text-[length:var(--f-rev-h2)] font-medium leading-[1.4] text-[#403b3c]">
                 Category (<span className="text-[#0a3e6d]">{selectedCount}</span>)
@@ -284,7 +284,7 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
                 aria-label="Edit Category"
                 onClick={onAddCategory}
                 disabled={saving}
-                className="-mr-[6px] inline-flex cursor-pointer items-center gap-[5px] rounded-[6px] px-[6px] py-[calc(2px_+_2_*_var(--hpx))] text-[length:var(--f-label-fs)] font-normal leading-[var(--f-label-lh)] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2 transition hover:bg-[#eaf6fd]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50"
+                className="-mr-[6px] inline-flex cursor-pointer items-center gap-[5px] rounded-[6px] px-[6px] py-[calc(2px_+_2_*_var(--hpx))] text-[length:var(--f-label-fs)] font-normal leading-[var(--f-label-lh)] tracking-[0.36px] text-[#0a3e6d] underline underline-offset-2 transition hover:bg-[#eaf6fd]/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 disabled:cursor-not-allowed disabled:opacity-50 micro-widget:mr-0 micro-widget:gap-[3px] micro-widget:px-[3px]"
               >
                 <Image src="/figma/edit-02.svg" alt="" width={12} height={12} unoptimized className="size-[calc(10px_+_2_*_var(--tpx))]" />
                 Edit
@@ -323,13 +323,13 @@ export function Review({ draft, onEdit, onAddCategory, onBack, onDone, addCatego
         />
       </div>
 
-      <div className="sticky bottom-0 -mx-[var(--f-shell-px)] mt-auto border-t border-[#e0e0e0] bg-[#fdfdfd] px-[var(--f-shell-px)] py-[var(--f-footer-py)] nano-short:static nano-short:mx-0 nano-short:border-t-0 nano-short:px-0 nano-short:py-[5px]">
+      <div className="sticky bottom-0 -mx-[var(--f-shell-px)] mt-auto border-t border-[#e0e0e0] bg-[#fdfdfd] px-[var(--f-shell-px)] py-[var(--f-footer-py)] nano-short:static nano-short:mx-0 nano-short:border-t-0 nano-short:px-0 nano-short:py-[5px] micro-widget:py-[2px]">
         <div className="mx-auto flex w-full max-w-[1040px] items-center justify-end">
           <button
             type="button"
             onClick={submit}
             disabled={saving}
-            className="group flex min-h-[var(--f-cta-h)] cursor-pointer items-center justify-center gap-[calc(5px_+_3_*_var(--wpx))] whitespace-nowrap rounded-[var(--f-cta-r)] bg-[#0a3e6d] px-[calc(12px_+_8_*_var(--wpx))] py-[calc(2px_+_6_*_var(--hpx))] text-[length:var(--f-cta-fs)] font-bold leading-[var(--f-cta-lh)] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            className="group flex min-h-[var(--f-cta-h)] cursor-pointer items-center justify-center gap-[calc(5px_+_3_*_var(--wpx))] whitespace-nowrap rounded-[var(--f-cta-r)] bg-[#0a3e6d] px-[calc(12px_+_8_*_var(--wpx))] py-[calc(2px_+_6_*_var(--hpx))] text-[length:var(--f-cta-fs)] font-bold leading-[var(--f-cta-lh)] text-[#fdfdfd] transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/35 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 micro-widget:w-full"
           >
             <span className="whitespace-nowrap">{saving ? "Calculating…" : "Submit"}</span>
             <Image

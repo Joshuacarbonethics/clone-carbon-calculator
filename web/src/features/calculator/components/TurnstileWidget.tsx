@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 declare global {
   interface Window {
@@ -16,8 +16,25 @@ declare global {
         },
       ) => string;
       reset: (id?: string) => void;
+      remove?: (id?: string) => void;
     };
   }
+}
+
+const COMPACT_QUERY = "(max-width: 319px)";
+
+function subscribeCompact(onChange: () => void) {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const mq = window.matchMedia(COMPACT_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+
+function getCompactSnapshot() {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia(COMPACT_QUERY).matches;
 }
 
 const SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js";
@@ -33,11 +50,8 @@ export function TurnstileWidget({ onVerify, onUnavailable }: {
   onUnavailable?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  // Ref "callback terbaru": widget Turnstile hanya di-render sekali (effect di bawah, deps []),
-  // tapi callback-nya bisa terpanggil jauh setelah itu — jadi ia membaca cb.current, bukan
-  // onVerify yang tertangkap saat mount. Penugasannya di effect, bukan saat render: menulis ref
-  // selagi render dilarang (react-hooks/refs) dan tidak aman di render konkuren. Effect ini
-  // dideklarasikan LEBIH DULU sehingga sudah berjalan sebelum effect render widget di bawah.
+  const isCompact = useSyncExternalStore(subscribeCompact, getCompactSnapshot, () => false);
+  // Ref "callback terbaru": callback membaca cb.current agar tidak perlu render ulang widget saat handler berubah.
   const cb = useRef(onVerify);
   useEffect(() => { cb.current = onVerify; });
   const unavailableCb = useRef(onUnavailable);
@@ -45,17 +59,18 @@ export function TurnstileWidget({ onVerify, onUnavailable }: {
 
   useEffect(() => {
     const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "";
+    const container = ref.current;
     let widgetId: string | undefined;
     const timer = setTimeout(() => {
       if (!widgetId) unavailableCb.current?.();
     }, UNAVAILABLE_AFTER_MS);
     const render = () => {
-      if (!ref.current || !window.turnstile || widgetId) return;
+      if (!container || !window.turnstile || widgetId) return;
       try {
-        widgetId = window.turnstile.render(ref.current, {
+        widgetId = window.turnstile.render(container, {
           sitekey,
           theme: "light",
-          size: "flexible",
+          size: isCompact ? "compact" : "flexible",
           callback: (t) => cb.current(t),
           "expired-callback": () => cb.current(""), // token kedaluwarsa -> kosongkan
         });
@@ -64,9 +79,21 @@ export function TurnstileWidget({ onVerify, onUnavailable }: {
         console.warn("Turnstile failed to render", err);
       }
     };
+    const cleanupWidget = () => {
+      clearTimeout(timer);
+      if (widgetId) {
+        try {
+          window.turnstile?.remove?.(widgetId);
+        } catch {
+          // Abaikan bila mock atau instance sudah terlepas
+        }
+        container?.replaceChildren();
+        widgetId = undefined;
+      }
+    };
     if (window.turnstile) {
       render();
-      return () => clearTimeout(timer);
+      return cleanupWidget;
     }
     let s = document.querySelector<HTMLScriptElement>(`script[src="${SRC}"]`);
     if (!s) {
@@ -76,10 +103,19 @@ export function TurnstileWidget({ onVerify, onUnavailable }: {
     }
     s.addEventListener("load", render);
     return () => {
-      clearTimeout(timer);
       s?.removeEventListener("load", render);
+      cleanupWidget();
     };
-  }, []);
+  }, [isCompact]);
 
-  return <div ref={ref} className="mb-[24px] w-full" />;
+  return (
+    <div
+      ref={ref}
+      className={`mb-[calc(4px_+_20_*_var(--hpx))] w-full ${
+        isCompact
+          ? "flex justify-center micro-widget:-mx-[var(--f-shell-px)] micro-widget:w-[calc(100%+2*var(--f-shell-px))]"
+          : ""
+      }`}
+    />
+  );
 }

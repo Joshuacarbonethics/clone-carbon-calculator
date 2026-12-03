@@ -9,6 +9,7 @@ import { CarbonFooter } from "../components/CarbonFooter";
 import { ChipGroup } from "../components/ChipGroup";
 import { appendItemWithinLimit, canAddItem } from "../components/itemLimits";
 import { PlaceField, type Place } from "../components/PlaceField";
+import { incompleteMessage, useToast } from "../components/Toast";
 import { useAutoSaveValidItems } from "../components/useAutoSaveValidItems";
 
 export const EVENT_VENUE = {
@@ -90,6 +91,7 @@ export function Ground({ rateCard, value, onChange, onNext, onRemoveCategory, pr
   // dan menekan Continue lagi akan menimpa Submission.ground dengan array kosong/salah.
   const [trips, setTrips] = useState<Local[]>(() => (value.length ? value.map(toLocal) : [empty()]));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const { showToast, dismissToast } = useToast();
   // Menandai trip mana yang sedang punya request /api/distance berjalan -- dan UNTUK PASANGAN
   // from/to yang mana -- supaya perubahan state lain (mis. mengetik km manual di trip lain)
   // tidak memicu fetch duplikat selama pasangan from/to-nya belum berubah. Kalau pasangannya
@@ -199,7 +201,11 @@ export function Ground({ rateCard, value, onChange, onNext, onRemoveCategory, pr
       }
     });
     setErrors(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length) {
+      showToast(incompleteMessage(e));
+      return;
+    }
+    dismissToast();
     onChange(trips.map(toTrip).filter((x): x is Trip => x !== null));
     onNext();
   }

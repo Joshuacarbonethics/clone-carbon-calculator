@@ -7,6 +7,7 @@ import type { RateCard } from "@/src/lib/ratecard";
 import type { Submission } from "@/src/lib/schema";
 import { AppHeader } from "./components/AppHeader";
 import { JourneyProgress, type JourneyNavStep } from "./components/JourneyProgress";
+import { ToastProvider, ToastViewport } from "./components/Toast";
 import { EMBED_LANDSCAPE_QUERY, isInIframe, LANDSCAPE_THRESHOLD_QUERY, postEmbedMessage, type LayoutMode } from "./embed";
 import { About } from "./screens/About";
 import { Flight } from "./screens/Flight";
@@ -352,20 +353,22 @@ export function Wizard({
   }
 
   return (
-    <main data-layout={activeLayout} className="relative flex h-dvh w-full flex-col bg-white micro-widget:bg-transparent">
-      <div className="flex min-h-0 flex-1 justify-center overflow-hidden bg-white micro-widget:bg-transparent">
-        <div
-          ref={frameRef}
-          className="relative flex h-full w-full max-w-none flex-col overflow-hidden bg-white micro-widget:bg-transparent"
-        >
-          {step === "intro" ? (
+    <ToastProvider>
+      <main data-layout={activeLayout} className="relative flex h-dvh w-full flex-col bg-white micro-widget:bg-transparent">
+        <div className="flex min-h-0 flex-1 justify-center overflow-hidden bg-white micro-widget:bg-transparent">
+          <div
+            ref={frameRef}
+            className="relative flex h-full w-full max-w-none flex-col overflow-hidden bg-white micro-widget:bg-transparent"
+          >
+            <ToastViewport resetKey={step} />
+            {step === "intro" ? (
             <Intro event={event} onStart={next} returning={navDirection === "back"} />
           ) : (
             <>
               <div
                 aria-hidden={step === "modes" ? true : undefined}
                 inert={step === "modes" ? true : undefined}
-                className="custom-scrollbar flex min-h-0 flex-1 flex-col bg-[#0a3e6d] nano-short:overflow-y-auto"
+                className="no-scrollbar flex min-h-0 flex-1 flex-col bg-[#0a3e6d] nano-short:overflow-y-auto"
               >
                 <AppHeader />
                 <div
@@ -428,8 +431,9 @@ export function Wizard({
               )}
             </>
           )}
+          </div>
         </div>
-      </div>
-    </main>
+      </main>
+    </ToastProvider>
   );
 }

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { Modes } from "../state";
+import { useToast } from "./Toast";
 
 const CATEGORY_OPTIONS = [
   { key: "ground", label: "Land Travel", icon: "/figma/car-16.svg" },
@@ -17,6 +18,7 @@ interface Props {
 export function CategoryModal({ value, onSave, onClose }: Props) {
   const [pending, setPending] = useState<Modes>(value);
   const [error, setError] = useState("");
+  const { showToast, dismissToast } = useToast();
   const closeRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -53,15 +55,17 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
   function save() {
     if (!pending.ground && !pending.flight && !pending.hotel) {
       setError("Select at least one category");
+      showToast("Please select at least one category");
       return;
     }
     setError("");
+    dismissToast();
     onSave(pending);
   }
 
   return (
     <div
-      className="modal-backdrop-enter no-scrollbar absolute inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[rgba(52,64,84,0.6)] px-[var(--f-shell-px)] py-[calc(4px_+_20_*_var(--hpx))]"
+      className="modal-backdrop-enter no-scrollbar absolute inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[rgba(52,64,84,0.6)] px-[var(--f-shell-px)] py-[calc(4px_+_20_*_var(--hpx))] micro-widget:py-[4px]"
       data-testid="category-modal-backdrop"
       onClick={onClose}
     >
@@ -70,10 +74,10 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="category-modal-title"
-        className="modal-panel-enter my-auto flex max-h-[calc(100dvh-6px-42*var(--hpx))] w-full max-w-[382px] flex-col overflow-hidden rounded-[var(--f-modal-r)] bg-[#0a3e6d] shadow-[0_20px_48px_rgba(10,62,109,0.28)] landscape-ui:max-w-[620px] nano-short:max-h-none"
+        className="modal-panel-enter my-auto flex max-h-[calc(100dvh-6px-42*var(--hpx))] w-full max-w-[382px] flex-col overflow-hidden rounded-[var(--f-modal-r)] bg-[#0a3e6d] shadow-[0_20px_48px_rgba(10,62,109,0.28)] landscape-ui:max-w-[620px] nano-short:max-h-none micro-widget:max-w-none"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex shrink-0 items-center justify-between rounded-t-[var(--f-modal-r)] bg-[#0a3e6d] px-[calc(10px_+_14_*_var(--wpx))] py-[calc(3px_+_17_*_var(--hpx))] text-[#fdfdfd]">
+        <div className="flex shrink-0 items-center justify-between rounded-t-[var(--f-modal-r)] bg-[#0a3e6d] px-[calc(10px_+_14_*_var(--wpx))] py-[calc(3px_+_17_*_var(--hpx))] text-[#fdfdfd] micro-widget:px-[8px] micro-widget:py-[3px]">
           <div className="flex max-w-[291px] flex-col gap-[4px] landscape-ui:max-w-none landscape-ui:pr-4">
             <h2 id="category-modal-title" className="text-[length:var(--f-modal-h2)] font-medium leading-[1.35] text-[#fdfdfd]">
               Choose category
@@ -93,22 +97,22 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
           </button>
         </div>
 
-        <div className="custom-scrollbar flex min-h-0 w-full flex-1 flex-col items-end gap-[calc(4px_+_20_*_var(--hpx))] overflow-y-auto rounded-[var(--f-modal-r)] bg-white px-[calc(8px_+_16_*_var(--wpx))] py-[calc(4px_+_20_*_var(--hpx))]">
-          <fieldset className="grid w-full grid-cols-1 gap-[calc(3px_+_9_*_var(--hpx))] border-0 p-0 landscape-ui:grid-cols-3 landscape-ui:gap-[calc(6px_+_6_*_var(--wpx))]">
+        <div className="custom-scrollbar flex min-h-0 w-full flex-1 flex-col items-end gap-[calc(4px_+_20_*_var(--hpx))] overflow-y-auto rounded-[var(--f-modal-r)] bg-white px-[calc(8px_+_16_*_var(--wpx))] py-[calc(4px_+_20_*_var(--hpx))] micro-widget:gap-[4px] micro-widget:px-[6px] micro-widget:py-[5px]">
+          <fieldset className="grid w-full grid-cols-1 gap-[calc(3px_+_9_*_var(--hpx))] border-0 p-0 landscape-ui:grid-cols-3 landscape-ui:gap-[calc(6px_+_6_*_var(--wpx))] micro-widget:grid-cols-1 micro-widget:gap-[3px]">
             <legend className="sr-only">Travel categories</legend>
             {CATEGORY_OPTIONS.map((option) => (
               <label
                 key={option.key}
-                className={`flex w-full cursor-pointer items-center gap-[calc(8px_+_4_*_var(--tpx))] rounded-[calc(8px_+_2_*_var(--tpx))] border px-[calc(8px_+_8_*_var(--wpx))] py-[var(--f-modal-opt-p)] transition focus-within:border-[#0a3e6d] focus-within:ring-2 focus-within:ring-navy/15 landscape-ui:relative landscape-ui:flex-col landscape-ui:items-start landscape-ui:gap-[calc(6px_+_6_*_var(--hpx))] ${
+                className={`flex w-full cursor-pointer items-center gap-[calc(8px_+_4_*_var(--tpx))] rounded-[calc(8px_+_2_*_var(--tpx))] border px-[calc(8px_+_8_*_var(--wpx))] py-[var(--f-modal-opt-p)] transition focus-within:border-[#0a3e6d] focus-within:ring-2 focus-within:ring-navy/15 landscape-ui:relative landscape-ui:flex-col landscape-ui:items-start landscape-ui:gap-[calc(6px_+_6_*_var(--hpx))] micro-widget:static micro-widget:flex-row micro-widget:items-center micro-widget:gap-[5px] micro-widget:px-[6px] ${
                   pending[option.key]
                     ? "border-[#0a3e6d] bg-[#f8fcff] shadow-[0_1px_3px_rgba(10,62,109,0.08)]"
                     : "border-[#e0e0e0] bg-white hover:border-[#0a3e6d]/45 hover:bg-[#f8fcff]/40"
                 }`}
               >
-                <span className="flex size-[var(--f-modal-opt-box)] flex-none items-center justify-center rounded-[calc(6px_+_2_*_var(--tpx))] bg-[#eaf6fd] p-[calc(4px_+_4_*_var(--tpx))]">
+                <span className="flex size-[var(--f-modal-opt-box)] flex-none items-center justify-center rounded-[calc(6px_+_2_*_var(--tpx))] bg-[#eaf6fd] p-[calc(4px_+_4_*_var(--tpx))] micro-widget:p-[2px]">
                   <Image src={option.icon} alt="" width={16} height={16} unoptimized className="size-[var(--f-modal-opt-svg)]" />
                 </span>
-                <span className="flex-1 text-[length:var(--f-modal-opt-fs)] font-medium leading-[1.4] text-[#403b3c] landscape-ui:flex-initial">
+                <span className="flex-1 text-[length:var(--f-modal-opt-fs)] font-medium leading-[1.4] text-[#403b3c] landscape-ui:flex-initial micro-widget:flex-1">
                   {option.label}
                 </span>
                 <input
@@ -123,7 +127,7 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
                 />
                 <span
                   aria-hidden
-                  className={`flex size-[calc(14px_+_2_*_var(--tpx))] flex-none items-center justify-center rounded-[4px] border transition-colors landscape-ui:absolute landscape-ui:right-[calc(8px_+_6_*_var(--wpx))] landscape-ui:top-[calc(8px_+_6_*_var(--hpx))] ${
+                  className={`flex size-[calc(14px_+_2_*_var(--tpx))] flex-none items-center justify-center rounded-[4px] border transition-colors landscape-ui:absolute landscape-ui:right-[calc(8px_+_6_*_var(--wpx))] landscape-ui:top-[calc(8px_+_6_*_var(--hpx))] micro-widget:static ${
                     pending[option.key]
                       ? "border-[#0a3e6d] bg-[#eaf6fd]"
                       : "border-[#d0d5dd] bg-white"
@@ -142,7 +146,7 @@ export function CategoryModal({ value, onSave, onClose }: Props) {
           <button
             type="button"
             onClick={save}
-            className="min-h-[var(--f-modal-save-h)] shrink-0 cursor-pointer rounded-[var(--f-cta-r)] bg-[#0a3e6d] px-[calc(14px_+_6_*_var(--wpx))] py-[calc(3px_+_5_*_var(--hpx))] text-[length:var(--f-add-fs)] font-semibold leading-[1.35] tracking-[0.2px] text-white transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 landscape-ui:min-w-[calc(84px_+_36_*_var(--wpx))]"
+            className="min-h-[var(--f-modal-save-h)] shrink-0 cursor-pointer rounded-[var(--f-cta-r)] bg-[#0a3e6d] px-[calc(14px_+_6_*_var(--wpx))] py-[calc(3px_+_5_*_var(--hpx))] text-[length:var(--f-add-fs)] font-semibold leading-[1.35] tracking-[0.2px] text-white transition hover:bg-[#123f69] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-navy/30 landscape-ui:min-w-[calc(84px_+_36_*_var(--wpx))] micro-widget:w-full micro-widget:min-w-0 micro-widget:py-[2px]"
           >
             Save
           </button>

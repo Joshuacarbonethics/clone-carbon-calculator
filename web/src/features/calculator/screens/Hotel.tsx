@@ -8,6 +8,7 @@ import { CarbonFooter } from "../components/CarbonFooter";
 import { ChipGroup } from "../components/ChipGroup";
 import { Field } from "../components/Field";
 import { appendItemWithinLimit, canAddItem } from "../components/itemLimits";
+import { incompleteMessage, useToast } from "../components/Toast";
 import { useAutoSaveValidItems } from "../components/useAutoSaveValidItems";
 
 type H = Submission["hotels"][number];
@@ -41,6 +42,7 @@ interface Props {
 export function Hotel({ rateCard, value, onChange, onNext, onRemoveCategory, previewTotal = () => 0 }: Props) {
   const [items, setItems] = useState<Local[]>(() => (value.length ? value.map(toLocal) : [empty()]));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const { showToast, dismissToast } = useToast();
   const update = (id: string, p: Partial<Local>) => {
     setItems((x) => x.map((it) => (it.id === id ? { ...it, ...p } : it)));
     setErrors((current) => {
@@ -76,7 +78,11 @@ export function Hotel({ rateCard, value, onChange, onNext, onRemoveCategory, pre
       if (nights) e[`${h.id}.nights`] = nights;
     });
     setErrors(e);
-    if (Object.keys(e).length) return;
+    if (Object.keys(e).length) {
+      showToast(incompleteMessage(e));
+      return;
+    }
+    dismissToast();
     onChange(items.map(toHotel).filter((hotel): hotel is H => hotel !== null));
     onNext();
   }
